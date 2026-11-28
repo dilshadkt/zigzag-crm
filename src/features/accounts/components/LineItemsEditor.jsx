@@ -1,7 +1,7 @@
-import React from "react";
-import { FiPlus, FiTrash2 } from "react-icons/fi";
+import React, { useState } from "react";
+import { FiAlignLeft, FiPlus, FiTrash2 } from "react-icons/fi";
 import { UNITS, blankItem, fmtMoney, round2 } from "../utils/format";
-import { btnSmall, inputCls, selectCls } from "./ui";
+import { btnSmall, inputCls } from "./ui";
 import ItemPicker from "./ItemPicker";
 
 const lineAmount = (i) => {
@@ -9,7 +9,11 @@ const lineAmount = (i) => {
   return round2(gross - (gross * (Number(i.discountPercent) || 0)) / 100);
 };
 
+const small = "block text-[10px] font-semibold text-slate-500 mb-0.5";
+
 const LineItemsEditor = ({ items, onChange, taxRates = [0, 5, 12, 18, 28], showTax = true, allowOptional = false, symbol = "₹", defaultTaxRate = 18 }) => {
+  // Lines whose HSN and details row has been opened
+  const [opened, setOpened] = useState({});
   const update = (index, patch) => onChange(items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   const remove = (index) => onChange(items.filter((_, i) => i !== index));
 
@@ -30,90 +34,77 @@ const LineItemsEditor = ({ items, onChange, taxRates = [0, 5, 12, 18, 28], showT
 
   return (
     <div className="space-y-3">
-      {items.map((item, index) => (
-        <div key={item._id || index} className="border border-slate-200 rounded-xl p-3 bg-slate-50/50">
-          <div className="grid grid-cols-12 gap-2">
-            <div className="col-span-12 md:col-span-6">
-              <input
-                className={inputCls}
-                placeholder="Item or service (e.g. Social media management)"
-                value={item.description}
-                onChange={(e) => update(index, { description: e.target.value })}
-                aria-label="Description"
-              />
-            </div>
-            <div className="col-span-6 md:col-span-3">
-              <input
-                className={inputCls}
-                placeholder="HSN / SAC"
-                value={item.hsnSac}
-                onChange={(e) => update(index, { hsnSac: e.target.value })}
-                aria-label="HSN or SAC code"
-              />
-            </div>
-            <div className="col-span-6 md:col-span-3 flex items-center justify-end gap-2">
-              <span className="text-sm font-bold text-slate-800 tabular-nums">{fmtMoney(lineAmount(item), symbol)}</span>
-              <button
-                type="button"
-                onClick={() => remove(index)}
-                disabled={items.length === 1}
-                className="w-8 h-8 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 disabled:opacity-30 flex items-center justify-center"
-                aria-label="Remove item"
-              >
-                <FiTrash2 className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="col-span-4 md:col-span-2">
-              <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Qty</label>
-              <input type="number" min="0" step="any" className={inputCls} value={item.quantity} onChange={(e) => update(index, { quantity: e.target.value })} />
-            </div>
-            <div className="col-span-4 md:col-span-2">
-              <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Unit</label>
-              <select className={selectCls} value={item.unit} onChange={(e) => update(index, { unit: e.target.value })}>
-                {UNITS.map((u) => (
-                  <option key={u} value={u}>{u || "—"}</option>
-                ))}
-              </select>
-            </div>
-            <div className="col-span-4 md:col-span-2">
-              <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Rate</label>
-              <input type="number" min="0" step="any" className={inputCls} value={item.rate} placeholder="0.00" onChange={(e) => update(index, { rate: e.target.value })} />
-            </div>
-            <div className="col-span-4 md:col-span-2">
-              <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Disc. %</label>
-              <input type="number" min="0" max="100" step="any" className={inputCls} value={item.discountPercent} onChange={(e) => update(index, { discountPercent: e.target.value })} />
-            </div>
-            {showTax && (
-              <div className="col-span-4 md:col-span-2">
-                <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Tax %</label>
-                <select className={selectCls} value={item.taxRate} onChange={(e) => update(index, { taxRate: Number(e.target.value) })}>
-                  {[...new Set([...taxRates, Number(item.taxRate)])].sort((a, b) => a - b).map((r) => (
-                    <option key={r} value={r}>{r}%</option>
+      {items.map((item, index) => {
+        const more = allowOptional || opened[index] || item.details || item.hsnSac;
+        return (
+          <div key={item._id || index} className="border border-slate-200 rounded-xl p-2.5 bg-slate-50/50">
+            {/* One row per line on wider screens */}
+            <div className="grid grid-cols-12 gap-2 items-end">
+              <div className={`col-span-12 ${showTax ? "md:col-span-4" : "md:col-span-5"}`}>
+                <label className={small}>Item or service</label>
+                <input className={inputCls} placeholder="e.g. Social media management" value={item.description} onChange={(e) => update(index, { description: e.target.value })} aria-label="Description" />
+              </div>
+              <div className="col-span-4 md:col-span-1">
+                <label className={small}>Qty</label>
+                <input type="number" min="0" step="any" className={`${inputCls} !px-2`} value={item.quantity} onChange={(e) => update(index, { quantity: e.target.value })} aria-label="Quantity" />
+              </div>
+              <div className="col-span-4 md:col-span-1">
+                <label className={small}>Unit</label>
+                <select className={`${inputCls} !px-1`} value={item.unit} onChange={(e) => update(index, { unit: e.target.value })} aria-label="Unit">
+                  {UNITS.map((u) => (
+                    <option key={u} value={u}>{u || "—"}</option>
                   ))}
                 </select>
               </div>
-            )}
-            {allowOptional && (
-              <div className="col-span-4 md:col-span-2 flex items-end pb-2">
-                <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-                  <input type="checkbox" checked={item.optional} onChange={(e) => update(index, { optional: e.target.checked })} />
-                  Optional
-                </label>
+              <div className="col-span-4 md:col-span-2">
+                <label className={small}>Rate</label>
+                <input type="number" min="0" step="any" className={`${inputCls} !px-2`} value={item.rate} placeholder="0.00" onChange={(e) => update(index, { rate: e.target.value })} aria-label="Rate" />
               </div>
-            )}
-            <div className="col-span-12">
-              <input
-                className={`${inputCls} !text-xs`}
-                placeholder="Details shown under the item (optional)"
-                value={item.details}
-                onChange={(e) => update(index, { details: e.target.value })}
-                aria-label="Details"
-              />
+              <div className="col-span-4 md:col-span-1">
+                <label className={small}>Disc. %</label>
+                <input type="number" min="0" max="100" step="any" className={`${inputCls} !px-2`} value={item.discountPercent} onChange={(e) => update(index, { discountPercent: e.target.value })} aria-label="Discount percent" />
+              </div>
+              {showTax && (
+                <div className="col-span-4 md:col-span-1">
+                  <label className={small}>Tax %</label>
+                  <select className={`${inputCls} !px-1`} value={item.taxRate} onChange={(e) => update(index, { taxRate: Number(e.target.value) })} aria-label="Tax percent">
+                    {[...new Set([...taxRates, Number(item.taxRate)])].sort((a, b) => a - b).map((r) => (
+                      <option key={r} value={r}>{r}%</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className={`${showTax ? "col-span-4" : "col-span-8"} md:col-span-2 flex items-center justify-end gap-1 h-10`}>
+                <span className="text-sm font-bold text-slate-800 tabular-nums truncate mr-auto md:mr-0">{fmtMoney(lineAmount(item), symbol)}</span>
+                {!more && (
+                  <button type="button" onClick={() => setOpened((o) => ({ ...o, [index]: true }))} className="w-7 h-7 shrink-0 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" title="HSN code and details" aria-label="Add HSN code and details">
+                    <FiAlignLeft className="w-4 h-4" />
+                  </button>
+                )}
+                <button type="button" onClick={() => remove(index)} disabled={items.length === 1} className="w-7 h-7 shrink-0 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 disabled:opacity-30 flex items-center justify-center" aria-label="Remove item">
+                  <FiTrash2 className="w-4 h-4" />
+                </button>
+              </div>
+              {more && (
+                <>
+                  <div className="col-span-4 md:col-span-2">
+                    <input className={`${inputCls} !text-xs`} placeholder="HSN / SAC" value={item.hsnSac} onChange={(e) => update(index, { hsnSac: e.target.value })} aria-label="HSN or SAC code" />
+                  </div>
+                  <div className={`col-span-8 ${allowOptional ? "md:col-span-8" : "md:col-span-10"}`}>
+                    <input className={`${inputCls} !text-xs`} placeholder="Details shown under the item (optional)" value={item.details} onChange={(e) => update(index, { details: e.target.value })} aria-label="Details" />
+                  </div>
+                  {allowOptional && (
+                    <label className="col-span-12 md:col-span-2 flex items-center gap-2 h-10 text-xs text-slate-600 cursor-pointer">
+                      <input type="checkbox" checked={item.optional} onChange={(e) => update(index, { optional: e.target.checked })} />
+                      Optional
+                    </label>
+                  )}
+                </>
+              )}
             </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={btnSmall} onClick={() => onChange([...items, blankItem(defaultTaxRate)])}>
           <FiPlus /> Add item

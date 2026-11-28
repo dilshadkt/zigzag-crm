@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { FiDollarSign, FiDownload, FiEdit2, FiPlus, FiSearch, FiTrash2, FiUsers } from "react-icons/fi";
+import { FiDollarSign, FiDownload, FiEdit2, FiPlus, FiTrash2, FiUsers } from "react-icons/fi";
 import { useAccountsContext } from "../context";
 import {
   useDeleteAdvance,
@@ -11,10 +11,12 @@ import {
   useStaff,
   useStaffMember,
   useStaffVendorMatches,
+  useUpdateStaff,
   useVendors,
 } from "../hooks/useAccounts";
-import { EXPENSE_STATUS, downloadCsv, fmtDate, fmtMoney, methodLabel, monthLabel, toInputDate } from "../utils/format";
-import { ConfirmModal, EmptyState, ErrorState, PageHeader, Spinner, StatCard, StatusBadge, Table, btnGhost, btnPrimary, btnSmall, inputCls } from "../components/ui";
+import { DIVISIONS, EXPENSE_STATUS, STAFF_TYPES, divisionLabel, downloadCsv, fmtDate, fmtMoney, methodLabel, monthLabel, toInputDate } from "../utils/format";
+import { ConfirmModal, EmptyState, ErrorState, Field, PageHeader, SegmentedTabs, Spinner, StatCard, StatusBadge, Table, btnGhost, btnPrimary, btnSmall, selectCls } from "../components/ui";
+import { DivisionBadge, StaffTypeBadge } from "../components/Division";
 import SearchableSelect from "../components/SearchableSelect";
 import { useMarkUnpaid } from "../components/MarkUnpaid";
 import { AdvanceModal } from "../components/AdvancesPanel";
@@ -74,14 +76,19 @@ const VendorMatches = () => {
   );
 };
 
-const StaffList = () => {
+/** The staff tab of Parties. */
+export const StaffList = ({ search = "" }) => {
   const navigate = useNavigate();
   const { symbol } = useAccountsContext();
   const { data, isLoading, isError, error, refetch } = useStaff();
-  const [search, setSearch] = useState("");
+  const [type, setType] = useState("");
 
   const q = search.trim().toLowerCase();
-  const staff = (data?.staff || []).filter((s) => !q || `${s.name} ${s.position || ""} ${s.email || ""} ${s.phoneNumber || ""}`.toLowerCase().includes(q));
+  const everyone = data?.staff || [];
+  const staff = everyone
+    .filter((s) => !type || s.employmentType === type)
+    .filter((s) => !q || `${s.name} ${s.position || ""} ${s.email || ""} ${s.phoneNumber || ""}`.toLowerCase().includes(q));
+  const countOf = (value) => everyone.filter((s) => s.employmentType === value).length;
   const money = (v) => (v ? fmtMoney(v, symbol) : dash);
   const salaryColumns = data?.seesSalary
     ? [
@@ -94,30 +101,29 @@ const StaffList = () => {
 
   return (
     <div>
-      <PageHeader
-        title="Staff list"
-        subtitle="Your team, and the money that moves between them and the company."
-        actions={
-          <button
-            className={btnGhost}
-            disabled={!staff.length}
-            onClick={() => downloadCsv("staff.csv", [
-              ["Name", "Position", "Email", "Phone", ...(data.seesSalary ? ["Monthly salary", "Salary paid", "Salary due", "Advance pending"] : []), "Expenses", "Reimbursement due", "Paid through Payments"],
-              ...staff.map((s) => [s.name, s.position, s.email, s.phoneNumber, ...(data.seesSalary ? [s.monthlySalary ?? "", s.totals.salaryPaid, s.totals.salaryDue, s.totals.advancesPending] : []), s.totals.expenses, s.totals.reimbursementDue, s.totals.paid]),
-            ])}
-          >
-            <FiDownload /> Export CSV
-          </button>
-        }
-      />
       <VendorMatches />
-      <div className="bg-white border border-slate-100 rounded-2xl">
-        <div className="p-4 border-b border-slate-100">
-          <div className="relative w-full sm:w-72">
-            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
-            <input className={`${inputCls} !pl-9`} placeholder="Search staff" value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-        </div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <SegmentedTabs
+          value={type}
+          onChange={setType}
+          tabs={[
+            { value: "", label: "All staff", count: everyone.length },
+            { value: "permanent", label: "Permanent", count: countOf("permanent") },
+            { value: "intern", label: "Interns", count: countOf("intern") },
+          ]}
+        />
+        <button
+          className={btnGhost}
+          disabled={!staff.length}
+          onClick={() => downloadCsv("staff.csv", [
+            ["Name", "Type", "Department", "Position", "Email", "Phone", ...(data.seesSalary ? ["Monthly salary", "Salary paid", "Salary due", "Advance pending"] : []), "Expenses", "Reimbursement due", "Paid through Payments"],
+            ...staff.map((s) => [s.name, STAFF_TYPES[s.employmentType]?.label, divisionLabel(s.division), s.position, s.email, s.phoneNumber, ...(data.seesSalary ? [s.monthlySalary ?? "", s.totals.salaryPaid, s.totals.salaryDue, s.totals.advancesPending] : []), s.totals.expenses, s.totals.reimbursementDue, s.totals.paid]),
+          ])}
+        >
+          <FiDownload /> Export CSV
+        </button>
+      </div>
+      <div className="border border-slate-100 rounded-2xl">
         {isLoading ? (
           <Spinner />
         ) : isError ? (
@@ -134,6 +140,8 @@ const StaffList = () => {
                   <p className="text-xs text-slate-400">{[s.position, s.phoneNumber || s.email].filter(Boolean).join(" · ")}</p>
                 </div>
               ) },
+              { key: "type", title: "Type", render: (s) => <StaffTypeBadge type={s.employmentType} /> },
+              { key: "division", title: "Department", render: (s) => <DivisionBadge value={s.division} /> },
               ...salaryColumns,
               { key: "exp", title: "Expenses", align: "right", render: (s) => money(s.totals.expenses) },
               { key: "due", title: "To reimburse", align: "right", render: (s) => (s.totals.reimbursementDue ? <span className="text-amber-600 font-semibold">{fmtMoney(s.totals.reimbursementDue, symbol)}</span> : dash) },
@@ -156,6 +164,8 @@ const StaffDetail = ({ staffId }) => {
   const removePayment = useDeletePayment();
   const removeAdvance = useDeleteAdvance();
   const move = useMoveVendorToStaff();
+  const updateStaff = useUpdateStaff();
+  const mayClassify = permissions.manageExpenses || permissions.managePayroll;
   const [expenseDrawer, setExpenseDrawer] = useState({ open: false, id: null });
   const editing = useExpense(expenseDrawer.id);
   const [paying, setPaying] = useState(false);
@@ -187,7 +197,8 @@ const StaffDetail = ({ staffId }) => {
       <PageHeader
         title={staff.name}
         subtitle={[staff.position, staff.email, staff.phoneNumber, staff.isArchived ? "No longer with the company" : null].filter(Boolean).join(" · ")}
-        onBack={() => navigate("/accounts/staff")}
+        onBack={() => navigate("/accounts/parties?type=staff")}
+        badge={<StaffTypeBadge type={staff.employmentType} />}
         actions={
           <>
             <button className={btnGhost} onClick={exportCsv} disabled={!transactions.length}><FiDownload /> Export CSV</button>
@@ -198,6 +209,24 @@ const StaffDetail = ({ staffId }) => {
           </>
         }
       />
+
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        {mayClassify ? (
+          <>
+            <Field label="Staff type" className="w-48">
+              <select className={selectCls} value={staff.employmentType} disabled={updateStaff.isPending} onChange={(e) => updateStaff.mutate({ id: staff._id, data: { employmentType: e.target.value } })}>
+                {Object.entries(STAFF_TYPES).map(([value, t]) => <option key={value} value={value}>{t.label}</option>)}
+              </select>
+            </Field>
+            <Field label="Department" className="w-48">
+              <select className={selectCls} value={staff.division} disabled={updateStaff.isPending} onChange={(e) => updateStaff.mutate({ id: staff._id, data: { division: e.target.value } })}>
+                {DIVISIONS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+              </select>
+            </Field>
+            <p className="text-[11px] text-slate-400 pb-3">The department decides where their salary counts in reports.</p>
+          </>
+        ) : <DivisionBadge value={staff.division} />}
+      </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         {seesSalary && (
@@ -290,9 +319,10 @@ const StaffDetail = ({ staffId }) => {
   );
 };
 
+// The list lives under Parties; this route is one person's page
 const Staff = () => {
   const { staffId } = useParams();
-  return staffId ? <StaffDetail key={staffId} staffId={staffId} /> : <StaffList />;
+  return <StaffDetail key={staffId} staffId={staffId} />;
 };
 
 export default Staff;

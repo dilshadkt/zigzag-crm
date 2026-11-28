@@ -17,7 +17,7 @@ import {
   useSetRecurring,
   useVoidInvoice,
 } from "../hooks/useAccounts";
-import { INVOICE_STATUS, PAYMENT_METHODS, fmtDate, fmtMoney, methodLabel, toInputDate } from "../utils/format";
+import { INVOICE_STATUS, PAYMENT_METHODS, divisionLabel, divisionOf, fmtDate, fmtMoney, methodLabel, toInputDate } from "../utils/format";
 import { pdfName } from "../utils/pdf";
 import { resolveTemplate } from "../utils/templates";
 import { PdfButtons, TemplatePicker } from "../components/DocumentActions";
@@ -174,11 +174,11 @@ const InvoiceDetail = () => {
   const template = resolveTemplate(invoice.templateId || defaultTemplateId, settings?.documentTemplates);
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="max-w-7xl mx-auto">
       <PageHeader
         title={invoice.number}
         badge={<StatusBadge status={status} map={INVOICE_STATUS} />}
-        subtitle={`${invoice.client?.name}${invoice.title ? ` · ${invoice.title}` : ""}`}
+        subtitle={`${fmtDate(invoice.issueDate)} · ${invoice.client?.name}${invoice.title ? ` · ${invoice.title}` : ""} · ${divisionLabel(divisionOf(invoice))}`}
         onBack={() => navigate("/accounts/invoices")}
         actions={
           <>

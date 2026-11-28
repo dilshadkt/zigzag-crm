@@ -128,6 +128,20 @@ export const ITEM_TYPES = [
   { value: "asset", label: "Assets", one: "asset item", hint: "Things you buy to keep. Pick these when adding an asset." },
 ];
 
+// The company's two departments. Records from before them belong to the agency.
+export const DIVISIONS = [
+  { value: "agency", label: "Agency" },
+  { value: "academy", label: "Academy" },
+];
+export const ACCOUNT_LINKS = [{ value: "both", label: "Both departments" }, ...DIVISIONS];
+export const divisionOf = (record) => (record?.division === "academy" ? "academy" : "agency");
+export const divisionLabel = (value) => (value === "both" ? "Both departments" : value === "academy" ? "Academy" : "Agency");
+
+export const STAFF_TYPES = {
+  permanent: { label: "Permanent staff", cls: "bg-blue-50 text-blue-700" },
+  intern: { label: "Intern", cls: "bg-fuchsia-50 text-fuchsia-700" },
+};
+
 export const ASSET_CATEGORIES = ["Computers & Laptops", "Cameras & Studio Equipment", "Furniture & Fittings", "Office Equipment", "Vehicles", "Software", "Other Assets"];
 
 export const ASSET_STATE = {

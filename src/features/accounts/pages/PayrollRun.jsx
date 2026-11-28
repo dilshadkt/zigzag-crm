@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { FiCheckCircle, FiDownload, FiRefreshCw, FiTrash2 } from "react-icons/fi";
+import { FiCheckCircle, FiDownload, FiEdit2, FiRefreshCw, FiTrash2 } from "react-icons/fi";
 import Modal from "../../../components/shared/modal";
 import { accountsApi } from "../api/accountsApi";
 import { useAccountsContext } from "../context";
-import { useApproveRun, useDeleteRun, usePayRun, useRegenerateRun, useRun } from "../hooks/useAccounts";
+import { useApproveRun, useDeleteRun, useEditRun, usePayRun, useRegenerateRun, useRun } from "../hooks/useAccounts";
 import { PAYMENT_METHODS, PAYSLIP_STATUS, RUN_STATUS, downloadCsv, errorMessage, fmtMoney, monthLabel, payslipBalance, payslipPaid, payslipStatus, toInputDate } from "../utils/format";
 import PayslipDrawer from "../components/PayslipDrawer";
 import { ConfirmModal, ErrorState, Field, PageHeader, Spinner, StatCard, StatusBadge, Table, btnGhost, btnPrimary, inputCls, selectCls } from "../components/ui";
@@ -39,7 +39,7 @@ const PayAllModal = ({ isOpen, onClose, onPay, busy, count, amount }) => {
 const PayrollRun = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { symbol } = useAccountsContext();
+  const { symbol, permissions } = useAccountsContext();
   const { data, isLoading, isError, error, refetch } = useRun(id);
   const [open, setOpen] = useState(null);
   const [modal, setModal] = useState(null);
@@ -48,6 +48,7 @@ const PayrollRun = () => {
   const approve = useApproveRun();
   const payRun = usePayRun();
   const remove = useDeleteRun();
+  const edit = useEditRun();
 
   if (isLoading) return <Spinner />;
   if (isError) return <ErrorState error={error} onRetry={refetch} />;
@@ -60,6 +61,15 @@ const PayrollRun = () => {
   const partCount = payslips.filter((p) => payslipStatus(p) === "part_paid").length;
   // An advance bigger than the pay is allowed (the rest carries forward); negative pay before that is not
   const negative = payslips.filter((p) => p.netPay + (p.advancesTaken || 0) < 0);
+  // Salary already handed over, whatever stage the payroll is at
+  const recorded = payslips.reduce((s, p) => s + payslipPaid(p), 0);
+  const month = monthLabel(run.month, true);
+  // Removing money records needs the delete permission too
+  const mayDelete = permissions.delete || (draft && !recorded);
+  // Later payrolls were worked out from this month's balances
+  const warnLater = (months) => {
+    if (months?.length) toast(`Later payroll (${months.map((m) => monthLabel(m, true)).join(", ")}) was worked out from this one. Check it too.`, { duration: 8000 });
+  };
 
   const exportBank = async () => {
     try {
@@ -90,8 +100,14 @@ const PayrollRun = () => {
             {draft && (
               <>
                 <button className={btnGhost} disabled={regenerate.isPending} onClick={() => regenerate.mutate(id)}><FiRefreshCw className={regenerate.isPending ? "animate-spin" : ""} /> Recalculate</button>
-                <button className={btnGhost} onClick={() => setModal("delete")}><FiTrash2 /> Delete</button>
+                {mayDelete && <button className={btnGhost} onClick={() => setModal("delete")}><FiTrash2 /> Delete</button>}
                 <button className={btnPrimary} disabled={approve.isPending || !payslips.some((p) => p.status === "draft")} onClick={() => setModal("approve")}><FiCheckCircle /> Approve payroll</button>
+              </>
+            )}
+            {!draft && (
+              <>
+                <button className={btnGhost} onClick={() => setModal("edit")}><FiEdit2 /> Edit payroll</button>
+                {mayDelete && <button className={btnGhost} onClick={() => setModal("delete")}><FiTrash2 /> Delete</button>}
               </>
             )}
             {run.status === "approved" && approvedCount > 0 && <button className={btnPrimary} onClick={() => setModal("pay")}>Mark all as paid</button>}
@@ -111,6 +127,12 @@ const PayrollRun = () => {
           </>
         )}
       </div>
+
+      {draft && recorded > 0 && (
+        <p className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-100 text-sm text-amber-800">
+          This payroll is open for editing. {fmtMoney(recorded, symbol)} already paid stays recorded. Salaries on draft payslips are not counted in profit until you approve again.
+        </p>
+      )}
 
       {negative.length > 0 && draft && (
         <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-100 text-sm text-red-700">
@@ -184,12 +206,21 @@ const PayrollRun = () => {
       <ConfirmModal
         isOpen={modal === "delete"}
         onClose={() => setModal(null)}
-        title="Delete this draft payroll?"
-        message="The draft payslips and any adjustments you made will be removed."
-        confirmLabel="Delete"
+        title={`Delete the ${month} payroll?`}
+        message={`Its payslips and any adjustments will be removed${recorded ? `, along with ${fmtMoney(recorded, symbol)} of recorded salary payments, which leave the Cash and Bank reports` : ""}. Advances taken off them are owed again. You can then run ${month} again.`}
+        confirmLabel="Delete payroll"
         danger
         busy={remove.isPending}
-        onConfirm={() => remove.mutateAsync(id).then(() => navigate("/accounts/payroll")).catch(() => {})}
+        onConfirm={() => remove.mutateAsync(id).then((r) => { warnLater(r.laterMonths); navigate("/accounts/payroll"); }).catch(() => setModal(null))}
+      />
+      <ConfirmModal
+        isOpen={modal === "edit"}
+        onClose={() => setModal(null)}
+        title={`Edit the ${month} payroll?`}
+        message="It becomes a draft again: change payslips or recalculate, then approve it. Salary payments already recorded are kept. Employees can't see these payslips until then."
+        confirmLabel="Edit payroll"
+        busy={edit.isPending}
+        onConfirm={() => edit.mutateAsync(id).then((r) => { setModal(null); warnLater(r.laterMonths); }).catch(() => setModal(null))}
       />
       <PayAllModal isOpen={modal === "pay"} onClose={() => setModal(null)} busy={payRun.isPending} count={approvedCount} amount={fmtMoney(pendingTotal, symbol)}onPay={(form) => payRun.mutateAsync({ id, data: form }).then(() => setModal(null)).catch(() => {})} />
     </div>

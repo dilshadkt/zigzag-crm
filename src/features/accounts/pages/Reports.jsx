@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { FiDownload } from "react-icons/fi";
 import CashBookReport from "../components/CashBookReport";
 import SalaryWarning from "../components/SalaryWarning";
+import { DivisionFilter } from "../components/Division";
 import { useAccountsContext } from "../context";
 import { useExpenseReport, useGst, usePayrollReport, usePnl, useProfitability, useReceivables } from "../hooks/useAccounts";
 import { downloadCsv, fmtDate, fmtMoney, monthLabel, rangePresets } from "../utils/format";
@@ -18,8 +19,8 @@ const ExportButton = ({ onClick }) => (
   <button className={btnGhost} onClick={onClick}><FiDownload /> Export CSV</button>
 );
 
-const Pnl = ({ range, symbol }) => {
-  const q = usePnl(range);
+const Pnl = ({ range, division, symbol }) => {
+  const q = usePnl({ ...range, division });
   return (
     <Wrap q={q}>
       {(d) => (
@@ -35,7 +36,9 @@ const Pnl = ({ range, symbol }) => {
             <table className="w-full text-sm" aria-label="Profit calculation">
               <tbody>
                 {[
-                  { label: "Sales", note: "invoiced, before tax", value: d.totals.revenue, strong: true },
+                  { label: "Sales", value: d.totals.revenue, strong: true },
+                  { label: "Invoiced sales", note: "sales bills, before tax", value: d.totals.invoiceSales, part: true },
+                  ...(division === "agency" ? [] : [{ label: "Course fees received", note: "academy", value: d.totals.fees, part: true }]),
                   { label: "General expenses", value: d.totals.general, part: true },
                   { label: "Purchases", value: d.totals.purchases, part: true },
                   { label: "Salaries", note: "from approved payroll", value: d.totals.payroll, part: true },
@@ -56,7 +59,7 @@ const Pnl = ({ range, symbol }) => {
               </tbody>
             </table>
           </Card>
-          <Card title="Month by month" padded={false} actions={<ExportButton onClick={() => downloadCsv(`profit-and-loss.csv`, [["Month", "Sales", "Collected", "General expenses", "Purchases", "Salaries", "Depreciation", "Total expenses", "Profit"], ...d.months.map((m) => [m.month, m.revenue, m.collected, m.general, m.purchases, m.payroll, m.depreciation, m.expenses, m.profit])])} />}>
+          <Card title="Month by month" padded={false} actions={<ExportButton onClick={() => downloadCsv(`profit-and-loss.csv`, [["Month", "Sales", "Invoiced sales", "Course fees", "Collected", "General expenses", "Purchases", "Salaries", "Depreciation", "Total expenses", "Profit"], ...d.months.map((m) => [m.month, m.revenue, m.invoiceSales, m.fees, m.collected, m.general, m.purchases, m.payroll, m.depreciation, m.expenses, m.profit])])} />}>
             <Table
               rows={d.months}
               rowKey={(r) => r.month}
@@ -72,16 +75,16 @@ const Pnl = ({ range, symbol }) => {
               ]}
             />
           </Card>
-          <p className="text-xs text-slate-500">Sales is what you invoiced (before GST) in each month. Expenses count paid and unpaid records, not pending or rejected ones. Salaries are the pay earned on approved payslips plus employer PF and ESI, so a payroll that is still a draft is not counted. Assets are not a cost when bought: their monthly depreciation is counted instead, up to the current month. Salaries and depreciation count by whole month.</p>
+          <p className="text-xs text-slate-500">Sales is what you invoiced (before GST) in each month, plus academy course fees on the day they are received. Expenses count paid and unpaid records, not pending or rejected ones. Salaries are the pay earned on approved payslips plus employer PF and ESI, so a payroll that is still a draft is not counted. Assets are not a cost when bought: their monthly depreciation is counted instead, up to the current month. Salaries and depreciation count by whole month.</p>
         </div>
       )}
     </Wrap>
   );
 };
 
-const Receivables = ({ symbol }) => {
+const Receivables = ({ division, symbol }) => {
   const navigate = useNavigate();
-  const q = useReceivables();
+  const q = useReceivables({ division });
   return (
     <Wrap q={q}>
       {(d) => (
@@ -117,8 +120,8 @@ const Receivables = ({ symbol }) => {
   );
 };
 
-const Gst = ({ range, symbol }) => {
-  const q = useGst(range);
+const Gst = ({ range, division, symbol }) => {
+  const q = useGst({ ...range, division });
   return (
     <Wrap q={q}>
       {(d) => (
@@ -165,8 +168,8 @@ const Gst = ({ range, symbol }) => {
   );
 };
 
-const PayrollReport = ({ range, symbol }) => {
-  const q = usePayrollReport(range);
+const PayrollReport = ({ range, division, symbol }) => {
+  const q = usePayrollReport({ ...range, division });
   return (
     <Wrap q={q}>
       {(d) => (
@@ -197,8 +200,8 @@ const PayrollReport = ({ range, symbol }) => {
   );
 };
 
-const ExpenseReport = ({ range, symbol }) => {
-  const q = useExpenseReport(range);
+const ExpenseReport = ({ range, division, symbol }) => {
+  const q = useExpenseReport({ ...range, division });
   return (
     <Wrap q={q}>
       {(d) => (
@@ -238,9 +241,9 @@ const ExpenseReport = ({ range, symbol }) => {
   );
 };
 
-const Profitability = ({ range, symbol }) => {
+const Profitability = ({ range, division, symbol }) => {
   const navigate = useNavigate();
-  const q = useProfitability(range);
+  const q = useProfitability({ ...range, division });
   return (
     <Wrap q={q}>
       {(d) => (
@@ -285,6 +288,7 @@ const Reports = () => {
   const { settings, symbol, permissions } = useAccountsContext();
   const presets = useMemo(() => rangePresets(settings?.financialYearStartMonth || 4), [settings]);
   const [tab, setTab] = useState("pnl");
+  const [division, setDivision] = useState("");
   const [range, setRange] = useState({ from: presets[3].from, to: presets[3].to });
   const tabs = REPORTS.filter((r) => (r.value === "payroll" ? permissions.viewReports || permissions.managePayroll : true));
 
@@ -293,15 +297,16 @@ const Reports = () => {
       <PageHeader title="Reports" subtitle="Numbers for you, your CA and your tax filings." />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <SegmentedTabs tabs={tabs} value={tab} onChange={setTab} />
+        <DivisionFilter value={division} onChange={setDivision} />
       </div>
       {tab !== "receivables" && <div className="mb-4"><DateRangeFilter value={range} onChange={setRange} fyStartMonth={settings?.financialYearStartMonth} /></div>}
-      {tab === "pnl" && <Pnl range={range} symbol={symbol} />}
-      {(tab === "cash" || tab === "bank") && <CashBookReport key={tab} book={tab} range={range} />}
-      {tab === "profit" && <Profitability range={range} symbol={symbol} />}
-      {tab === "receivables" && <Receivables symbol={symbol} />}
-      {tab === "gst" && <Gst range={range} symbol={symbol} />}
-      {tab === "payroll" && <PayrollReport range={range} symbol={symbol} />}
-      {tab === "expenses" && <ExpenseReport range={range} symbol={symbol} />}
+      {tab === "pnl" && <Pnl range={range} division={division} symbol={symbol} />}
+      {(tab === "cash" || tab === "bank") && <CashBookReport key={tab} book={tab} range={range} division={division} />}
+      {tab === "profit" && <Profitability range={range} division={division} symbol={symbol} />}
+      {tab === "receivables" && <Receivables division={division} symbol={symbol} />}
+      {tab === "gst" && <Gst range={range} division={division} symbol={symbol} />}
+      {tab === "payroll" && <PayrollReport range={range} division={division} symbol={symbol} />}
+      {tab === "expenses" && <ExpenseReport range={range} division={division} symbol={symbol} />}
     </div>
   );
 };

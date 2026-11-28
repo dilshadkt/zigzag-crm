@@ -4,6 +4,7 @@ import { FiCopy, FiFileText, FiPlus, FiSearch } from "react-icons/fi";
 import { useAccountsContext } from "../context";
 import { useDuplicateInvoice, useInvoiceStats, useInvoices } from "../hooks/useAccounts";
 import { INVOICE_STATUS, fmtDate, fmtMoney } from "../utils/format";
+import { DivisionBadge, DivisionFilter } from "../components/Division";
 import { EmptyState, ErrorState, PageHeader, Pagination, SegmentedTabs, Spinner, StatCard, StatusBadge, Table, btnPrimary, inputCls } from "../components/ui";
 
 const TABS = [
@@ -23,6 +24,7 @@ const Invoices = () => {
   const [page, setPage] = useState(1);
   const tab = params.get("status") || "";
   const project = params.get("project") || "";
+  const [division, setDivision] = useState("");
 
   // Debounce typing so we do not query on every keystroke
   const [debounced, setDebounced] = useState(search);
@@ -30,17 +32,18 @@ const Invoices = () => {
     const t = setTimeout(() => setDebounced(search), 300);
     return () => clearTimeout(t);
   }, [search]);
-  useEffect(() => setPage(1), [debounced, tab, project]);
+  useEffect(() => setPage(1), [debounced, tab, project, division]);
 
   const query = {
     page,
     limit: 20,
     search: debounced,
     project,
+    division,
     ...(tab === "overdue" ? { overdue: "true" } : tab ? { status: tab } : {}),
   };
   const { data, isLoading, isError, error, refetch } = useInvoices(query);
-  const { data: statsData } = useInvoiceStats();
+  const { data: statsData } = useInvoiceStats({ division });
   const duplicate = useDuplicateInvoice();
   // The copy is a new draft; open it so it can be checked and sent
   const copy = (id) => duplicate.mutateAsync(id).then((r) => navigate(`/accounts/invoices/${r.invoice._id}`)).catch(() => {});
@@ -78,7 +81,10 @@ const Invoices = () => {
 
       <div className="bg-white border border-slate-100 rounded-2xl">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-slate-100">
-          <SegmentedTabs tabs={TABS} value={tab} onChange={setTab} />
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedTabs tabs={TABS} value={tab} onChange={setTab} />
+            <DivisionFilter value={division} onChange={setDivision} />
+          </div>
           <div className="relative w-full sm:w-64">
             <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
             <input className={`${inputCls} !pl-9`} placeholder="Search number or client" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -109,7 +115,8 @@ const Invoices = () => {
                     {r.title && <p className="text-xs text-slate-400 truncate max-w-[220px]">{r.title}</p>}
                   </div>
                 ) },
-                { key: "client", title: "Client", render: (r) => <span className="text-slate-700">{r.client?.name}</span> },
+                { key: "division", title: "Department", render: (r) => <DivisionBadge value={r.division} /> },
+                { key: "client", title: "Party", render: (r) => <span className="text-slate-700">{r.client?.name}</span> },
                 { key: "issueDate", title: "Date", render: (r) => <span className="text-slate-500">{fmtDate(r.issueDate)}</span> },
                 { key: "dueDate", title: "Due", render: (r) => (
                   <span className={r.isOverdue ? "text-red-600 font-semibold" : "text-slate-500"}>

@@ -48,6 +48,7 @@ export const DOC_CSS = `
 }
 .acc-doc table.items td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .acc-doc .r { text-align: right; font-variant-numeric: tabular-nums; }
+.acc-doc table.items th.r { text-align: right; }
 .acc-doc .item-name { font-weight: 700; }
 .acc-doc .opt { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 10px; font-weight: 700; }
 .acc-doc .totals { margin-top: 14px; display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; }
@@ -77,6 +78,25 @@ export const DOC_CSS = `
 .acc-doc .kv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 18px; margin-top: 16px; padding: 12px 14px; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; }
 .acc-doc .kv b { display: block; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 
+/* ---- sales bill: dates at the top, name-only party, compact ---- */
+.acc-doc.inv { --pad-y: 28px; }
+.acc-doc .doc-dates { margin-top: 8px; display: inline-grid; gap: 2px; }
+.acc-doc .doc-dates > div { display: flex; justify-content: flex-end; gap: 10px; align-items: baseline; }
+.acc-doc .doc-dates span { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.acc-doc .doc-dates b { font-size: 13px; min-width: 86px; text-align: right; }
+.acc-doc.inv .head { padding-bottom: 14px; }
+.acc-doc.inv .meta { margin-top: 14px; padding: 10px 14px; background: var(--soft); border-radius: 8px; align-items: center; }
+.acc-doc.inv .party-name { font-size: 16px; }
+.acc-doc.inv table.items { margin-top: 12px; }
+.acc-doc.inv table.items td { padding: 7px 8px; }
+.acc-doc.inv .totals { margin-top: 10px; }
+.acc-doc.inv .totals td { padding: 3px 0; }
+.acc-doc.inv .foot-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 28px; align-items: start; }
+.acc-doc.inv .section { margin-top: 14px; }
+.acc-doc.inv .bank { width: 100%; }
+.acc-doc.inv .sign { margin-top: 14px; }
+.acc-doc.inv .footer { margin-top: 14px; }
+
 /* ---- density ---- */
 .acc-doc.dens-compact { --pad-x: 34px; --pad-y: 28px; font-size: 11.5px; line-height: 1.4; }
 .acc-doc.dens-compact table.items td { padding: 5px 8px; }
@@ -89,6 +109,7 @@ export const DOC_CSS = `
 .acc-doc.logo-right .head { flex-direction: row-reverse; }
 .acc-doc.logo-right .brand { flex-direction: row-reverse; text-align: right; }
 .acc-doc.logo-right .doc-title { text-align: left; }
+.acc-doc.logo-right .doc-dates > div { justify-content: flex-start; }
 .acc-doc.logo-center .head { flex-direction: column; align-items: center; text-align: center; gap: 12px; }
 .acc-doc.logo-center .brand { flex-direction: column; align-items: center; }
 .acc-doc.logo-center .doc-title { text-align: center; }
@@ -109,6 +130,7 @@ export const DOC_CSS = `
 .acc-doc.tpl-modern .head b { color: #fff; }
 .acc-doc.tpl-modern .doc-title h1 { color: #fff; font-weight: 800; }
 .acc-doc.tpl-modern .head .stamp { color: #fff; border-color: #fff; }
+.acc-doc.tpl-modern .head .doc-dates span { color: rgba(255,255,255,.85); }
 .acc-doc.tpl-modern .label { color: var(--accent); }
 .acc-doc.tpl-modern table.items th { background: var(--accent-soft); color: var(--accent); border-top: 0; border-bottom: 2px solid var(--accent); }
 .acc-doc.tpl-modern .totals tr.grand td { border-top: 2px solid var(--accent); color: var(--accent); }
@@ -141,6 +163,7 @@ export const DOC_CSS = `
   .acc-doc .meta, .acc-doc .grid2, .acc-doc .pay-cols, .acc-doc .kv { grid-template-columns: 1fr; }
   .acc-doc .row, .acc-doc .totals { flex-direction: column; }
   .acc-doc .doc-title { text-align: left; }
+  .acc-doc .doc-dates > div { justify-content: flex-start; }
   .acc-doc .totals .box { width: 100%; }
   .acc-doc .pay-cols > div + div { border-left: 0; border-top: 1px solid var(--line); }
 }

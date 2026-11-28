@@ -27,7 +27,7 @@ export const accountsApi = {
   clientCosting: (id, params) => get(`/clients/${id}/costing`, params),
 
   invoices: (params) => get("/invoices", params),
-  invoiceStats: () => get("/invoices/stats"),
+  invoiceStats: (params) => get("/invoices/stats", params),
   invoice: (id) => get(`/invoices/${id}`),
   createInvoice: (data) => post("/invoices", data),
   updateInvoice: (id, data) => put(`/invoices/${id}`, data),
@@ -85,6 +85,7 @@ export const accountsApi = {
 
   staff: () => get("/staff"),
   staffMember: (id) => get(`/staff/${id}`),
+  updateStaff: (id, data) => put(`/staff/${id}`, data),
   staffVendorMatches: () => get("/staff/vendor-matches"),
   moveVendorToStaff: (id, vendorId) => post(`/staff/${id}/move-vendor`, { vendorId }),
 
@@ -104,6 +105,7 @@ export const accountsApi = {
   createRun: (month) => post("/payroll/runs", { month }),
   regenerateRun: (id) => post(`/payroll/runs/${id}/regenerate`),
   deleteRun: (id) => del(`/payroll/runs/${id}`),
+  editRun: (id) => post(`/payroll/runs/${id}/edit`),
   approveRun: (id) => post(`/payroll/runs/${id}/approve`),
   payRun: (id, data) => post(`/payroll/runs/${id}/pay`, data),
   payslip: (id) => get(`/payroll/payslips/${id}`),
@@ -122,7 +124,7 @@ export const accountsApi = {
 
   dashboard: (params) => get("/reports/dashboard", params),
   pnl: (params) => get("/reports/pnl", params),
-  receivables: () => get("/reports/receivables"),
+  receivables: (params) => get("/reports/receivables", params),
   gst: (params) => get("/reports/gst", params),
   payrollReport: (params) => get("/reports/payroll", params),
   expenseReport: (params) => get("/reports/expenses", params),

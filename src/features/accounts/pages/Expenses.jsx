@@ -23,9 +23,10 @@ import VendorDrawer from "../components/VendorDrawer";
 import ItemPicker from "../components/ItemPicker";
 import ClientDrawer from "../components/ClientDrawer";
 import { useMarkUnpaid } from "../components/MarkUnpaid";
+import { DivisionBadge, DivisionFilter, DivisionSelect } from "../components/Division";
 import SearchableSelect from "../components/SearchableSelect";
 import SuggestInput from "../components/SuggestInput";
-import { ASSET_CATEGORIES, EXPENSE_STATUS, PAYMENT_METHODS, depreciationLabel, downloadCsv, errorMessage, fmtDate, fmtMoney, kindNoun, methodLabel, rangePresets, round2, toInputDate } from "../utils/format";
+import { ASSET_CATEGORIES, EXPENSE_STATUS, PAYMENT_METHODS, depreciationLabel, downloadCsv, errorMessage, fmtDate, fmtMoney, kindNoun, methodLabel, rangePresets, round2, toInputDate, divisionLabel, divisionOf } from "../utils/format";
 import { ConfirmModal, DateRangeFilter, Drawer, EmptyState, ErrorState, Field, PageHeader, Pagination, Spinner, StatCard, StatusBadge, Table, btnGhost, btnPrimary, btnSmall, inputCls, selectCls } from "../components/ui";
 
 const blankAsset = () => ({
@@ -56,6 +57,7 @@ const assetFormFor = (expense) => {
 };
 
 const blank = () => ({
+  division: "agency",
   asset: blankAsset(),
   date: toInputDate(new Date()),
   category: "",
@@ -98,6 +100,7 @@ const partyValueFor = (r) => {
 const formFor = (record) => ({
   ...blank(),
   ...record,
+  division: divisionOf(record),
   date: toInputDate(record.date),
   clientRows: clientRowsFor(record),
   sharesCustom: Boolean(record.allocations?.length),
@@ -122,7 +125,7 @@ const copyFor = (record) => {
   return {
     ...blank(),
     ...Object.fromEntries(
-      ["category", "description", "vendor", "vendorRef", "staff", "quantity", "unitPrice", "amount", "taxAmount", "clientRows", "sharesCustom", "billable", "notes"].map((k) => [k, form[k]])
+      ["division", "category", "description", "vendor", "vendorRef", "staff", "quantity", "unitPrice", "amount", "taxAmount", "clientRows", "sharesCustom", "billable", "notes"].map((k) => [k, form[k]])
     ),
     asset: { ...form.asset, inUseFrom: "", disposedOn: "" },
     payments: form.payments.map((p) => ({ ...p, reference: "" })),
@@ -184,7 +187,7 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
     if (!isOpen) return;
     if (expense) setForm(formFor(expense));
     else if (copyOf) setForm(copyFor(copyOf));
-    else setForm({ ...blank(), staff: staff?._id || "", category: kind === "asset" ? "" : settings?.expenseCategories?.[0] || "" });
+    else setForm({ ...blank(), staff: staff?._id || "", division: divisionOf(staff), category: kind === "asset" ? "" : settings?.expenseCategories?.[0] || "" });
     // `staff` is only read when the drawer opens, so it is left out on purpose
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, expense, copyOf, settings, kind]);
@@ -477,6 +480,9 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
             <span>We already own this<span className="block text-[11px] text-slate-400">No payment is recorded. Use the original purchase date and cost.</span></span>
           </label>
         )}
+        <Field label="Department" required>
+          <DivisionSelect value={form.division} onChange={(division) => set({ division })} />
+        </Field>
         {isAsset && <ItemPicker type="asset" onPick={pickItem} placeholder="Pick from the asset items" />}
         <div className="grid grid-cols-2 gap-3">
           <Field label={isAsset ? "Purchase date" : "Date"}><input type="date" className={inputCls} value={form.date} onChange={(e) => set({ date: e.target.value })} /></Field>
@@ -796,6 +802,7 @@ const Expenses = ({ view = "expenses" }) => {
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
   const [kind, setKind] = useState(config.kind);
+  const [division, setDivision] = useState("");
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [page, setPage] = useState(1);
@@ -807,9 +814,9 @@ const Expenses = ({ view = "expenses" }) => {
     const t = setTimeout(() => setDebounced(search), 300);
     return () => clearTimeout(t);
   }, [search]);
-  useEffect(() => setPage(1), [debounced, category, status, kind, range]);
+  useEffect(() => setPage(1), [debounced, category, status, kind, range, division]);
 
-  const { data, isLoading, isError, error, refetch } = useExpenses({ ...range, kind, category, status, search: debounced, page, limit: 20 });
+  const { data, isLoading, isError, error, refetch } = useExpenses({ ...range, kind, category, status, division, search: debounced, page, limit: 20 });
   const setExpenseStatus = useSetExpenseStatus();
   const unpaid = useMarkUnpaid();
   const remove = useDeleteExpense();
@@ -824,8 +831,8 @@ const Expenses = ({ view = "expenses" }) => {
   const exportCsv = () => {
     const rows = data?.expenses || [];
     downloadCsv(`${view}-${range.from}-to-${range.to}.csv`, [
-      ["Date", "Type", "Category", "Item", "Party", "Bill no", "Client", "Quantity", "Price", "Amount", "GST", "Total", "Status", "Paid by"],
-      ...rows.map((e) => [toInputDate(e.date), kindNoun(e), e.category, e.description, e.vendor, e.billNumber, e.allocations?.length ? e.allocations.map((a) => `${a.project?.name || "Unknown"} ${a.amount}`).join(" + ") : e.project?.name || "", e.quantity || 1, e.unitPrice ?? e.amount, e.amount, e.taxAmount, e.total, EXPENSE_STATUS[e.status]?.label || e.status, e.asset?.alreadyOwned ? "" : e.payments?.length > 1 ? e.payments.map((p) => `${methodLabel(p.method)} ${p.amount}`).join(" + ") : methodLabel(e.paymentMethod)]),
+      ["Date", "Department", "Type", "Category", "Item", "Party", "Bill no", "Client", "Quantity", "Price", "Amount", "GST", "Total", "Status", "Paid by"],
+      ...rows.map((e) => [toInputDate(e.date), divisionLabel(divisionOf(e)), kindNoun(e), e.category, e.description, e.vendor, e.billNumber, e.allocations?.length ? e.allocations.map((a) => `${a.project?.name || "Unknown"} ${a.amount}`).join(" + ") : e.project?.name || "", e.quantity || 1, e.unitPrice ?? e.amount, e.amount, e.taxAmount, e.total, EXPENSE_STATUS[e.status]?.label || e.status, e.asset?.alreadyOwned ? "" : e.payments?.length > 1 ? e.payments.map((p) => `${methodLabel(p.method)} ${p.amount}`).join(" + ") : methodLabel(e.paymentMethod)]),
     ]);
   };
 
@@ -859,6 +866,7 @@ const Expenses = ({ view = "expenses" }) => {
             <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
             <input className={`${inputCls} !pl-9`} placeholder={config.search} value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
+          <DivisionFilter value={division} onChange={setDivision} />
           {view === "purchases" && (
             <select className={`${selectCls} !w-auto`} value={kind} onChange={(e) => { setKind(e.target.value); setCategory(""); }} aria-label="Type">
               <option value="purchases">All purchases</option>
@@ -894,6 +902,7 @@ const Expenses = ({ view = "expenses" }) => {
                     <p className="text-xs text-slate-400">{r.category}{r.vendor ? ` · ${r.vendor}` : ""}{r.unitPrice != null && r.quantity && r.quantity !== 1 ? ` · ${r.quantity} × ${fmtMoney(r.unitPrice, symbol)}` : ""}{r.attachments?.length ? ` · ${r.attachments.length} file` : ""}{r.payments?.length > 1 ? ` · ${r.payments.map((p) => methodLabel(p.method)).join(" + ")}` : ""}</p>
                   </div>
                 ) },
+                { key: "division", title: "Department", render: (r) => <DivisionBadge value={r.division} /> },
                 { key: "client", title: "Client", render: (r) => (r.allocations?.length ? <div title={r.allocations.map((a) => `${a.project?.name || "Unknown"}: ${fmtMoney(a.amount, symbol)}`).join("\n")}><span>{r.allocations[0].project?.name || "Unknown"}</span><span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">+{r.allocations.length - 1} more</span></div> : r.project ? <div><span>{r.project.name}</span>{r.billable && <span className={`ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${r.invoice ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{r.invoice ? `Billed ${r.invoice.number}` : "Billable"}</span>}</div> : <span className="text-slate-300">—</span>) },
                 { key: "status", title: "Status", render: (r) => (
                   <div>

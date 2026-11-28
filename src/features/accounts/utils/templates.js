@@ -18,9 +18,10 @@ export const SHOW_OPTIONS = [
   { key: "signature", label: "Signature block" },
   { key: "notes", label: "Notes" },
   { key: "terms", label: "Terms & conditions" },
+  { key: "partyDetails", label: "Party address & GSTIN on sales bills (off: name only)", defaultOn: false },
 ];
 
-export const SHOW_DEFAULTS = Object.fromEntries(SHOW_OPTIONS.map((o) => [o.key, true]));
+export const SHOW_DEFAULTS = Object.fromEntries(SHOW_OPTIONS.map((o) => [o.key, o.defaultOn !== false]));
 
 const base = {
   forType: "both",

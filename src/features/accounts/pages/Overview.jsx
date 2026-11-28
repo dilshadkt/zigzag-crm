@@ -7,6 +7,7 @@ import { useDashboard } from "../hooks/useAccounts";
 import { fmtCompact, fmtDate, fmtMoney, methodLabel, monthLabel, rangePresets } from "../utils/format";
 import { Card, DateRangeFilter, ErrorState, PageHeader, Spinner, StatCard, btnGhost, btnPrimary } from "../components/ui";
 import SalaryWarning from "../components/SalaryWarning";
+import { DivisionFilter } from "../components/Division";
 
 // Categorical slots 1-3 of the reference palette (light), validated as adjacent pairs
 const C = { revenue: "#2a78d6", expenses: "#eb6834", profit: "#0b0b0b", axis: "#64748b", grid: "#e2e8f0" };
@@ -58,7 +59,8 @@ const Overview = () => {
   const { permissions, settings, symbol } = useAccountsContext();
   const presets = useMemo(() => rangePresets(settings?.financialYearStartMonth || 4), [settings]);
   const [range, setRange] = useState({ from: presets[0].from, to: presets[0].to });
-  const { data, isLoading, isError, error, refetch } = useDashboard(range);
+  const [division, setDivision] = useState("");
+  const { data, isLoading, isError, error, refetch } = useDashboard({ ...range, division });
 
   if (isLoading) return <Spinner />;
   if (isError) return <ErrorState error={error} onRetry={refetch} />;
@@ -85,10 +87,13 @@ const Overview = () => {
           </>
         }
       />
-      <div className="mb-4"><DateRangeFilter value={range} onChange={setRange} fyStartMonth={settings?.financialYearStartMonth} /></div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <DateRangeFilter value={range} onChange={setRange} fyStartMonth={settings?.financialYearStartMonth} />
+        <DivisionFilter value={division} onChange={setDivision} />
+      </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        <StatCard label="Sales" value={fmtMoney(kpis.revenue, symbol)} sub="invoiced, before tax" />
+        <StatCard label="Sales" value={fmtMoney(kpis.revenue, symbol)} sub={kpis.fees ? `includes ${fmtMoney(kpis.fees, symbol)} course fees` : "invoiced, before tax"} />
         <StatCard label={payrollVisible ? "Expenses" : "Expenses without salaries"} value={fmtMoney(kpis.expenses, symbol)} sub={includes ? `includes ${includes}` : undefined} />
         {payrollVisible ? (
           <StatCard label="Profit" value={fmtMoney(kpis.profit, symbol)} tone={kpis.profit >= 0 ? "good" : "bad"} sub="Sales − Expenses" />

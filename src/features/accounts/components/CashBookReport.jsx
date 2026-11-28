@@ -4,8 +4,9 @@ import { FiDownload, FiEdit2 } from "react-icons/fi";
 import Modal from "../../../components/shared/modal";
 import { useAccountsContext } from "../context";
 import { useCashBook, useSaveSettings } from "../hooks/useAccounts";
-import { downloadCsv, fmtDate, fmtMoney, methodLabel, toInputDate } from "../utils/format";
+import { DIVISIONS, divisionLabel, downloadCsv, fmtDate, fmtMoney, methodLabel, toInputDate } from "../utils/format";
 import { Card, ErrorState, Field, Spinner, StatCard, Table, btnGhost, btnPrimary, inputCls } from "./ui";
+import { DivisionBadge, DivisionSelect } from "./Division";
 
 const SOURCES = {
   invoice: "Invoice",
@@ -23,20 +24,31 @@ const NOTES = {
   bank: "Bank transfer, UPI, cheque and card, across all bank accounts. A cheque counts on the date it was entered.",
 };
 
-const OpeningModal = ({ book, name, saved, onClose }) => {
+const formFor = (saved) => ({
+  amount: saved?.amount ? String(saved.amount) : "",
+  date: saved?.date ? toInputDate(saved.date) : "",
+});
+
+// Each department has its own opening balance
+const OpeningModal = ({ book, name, saved, initial, onClose }) => {
   const save = useSaveSettings();
-  const [form, setForm] = useState({
-    amount: saved?.amount ? String(saved.amount) : "",
-    date: saved?.date ? toInputDate(saved.date) : "",
-  });
+  const [division, setDivision] = useState(initial);
+  const [form, setForm] = useState(() => formFor(saved?.[initial]));
+  const pick = (value) => {
+    setDivision(value);
+    setForm(formFor(saved?.[value]));
+  };
 
   const submit = async (e) => {
     e.preventDefault();
     if (save.isPending) return;
     if (form.amount === "" || !Number.isFinite(Number(form.amount))) return toast.error("Enter the opening balance (0 is fine)");
     if (!form.date) return toast.error("Choose the date it applies from");
+    const value = { amount: Number(form.amount), date: form.date };
+    // The agency's are stored by book; the academy's sit alongside
+    const openingBalances = division === "academy" ? { academy: { [book]: value } } : { [book]: value };
     try {
-      await save.mutateAsync({ openingBalances: { [book]: { amount: Number(form.amount), date: form.date } } });
+      await save.mutateAsync({ openingBalances });
       onClose();
     } catch {
       // the mutation hook already showed the error
@@ -46,6 +58,9 @@ const OpeningModal = ({ book, name, saved, onClose }) => {
   return (
     <Modal isOpen onClose={onClose} title={`${name} opening balance`}>
       <form onSubmit={submit} className="pt-4 space-y-3">
+        <Field label="Department">
+          <DivisionSelect value={division} onChange={pick} />
+        </Field>
         <Field label="Amount held" required hint={book === "bank" ? "All bank accounts together. Use a minus sign for an overdraft." : "Cash in hand."}>
           <input type="number" step="any" className={inputCls} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} autoFocus />
         </Field>
@@ -66,9 +81,9 @@ const Notice = ({ children }) => (
 );
 
 /** The cash report or the bank report: every movement with a running balance. */
-const CashBookReport = ({ book, range }) => {
+const CashBookReport = ({ book, range, division = "" }) => {
   const { symbol, permissions } = useAccountsContext();
-  const q = useCashBook(book, range);
+  const q = useCashBook(book, { ...range, division });
   const [editing, setEditing] = useState(false);
   const name = book === "cash" ? "Cash" : "Bank";
 
@@ -76,6 +91,8 @@ const CashBookReport = ({ book, range }) => {
   if (q.isError) return <ErrorState error={q.error} onRetry={q.refetch} />;
   const d = q.data;
   const money = (v) => (v === null ? "—" : fmtMoney(v, symbol));
+  const shown = division ? [division] : DIVISIONS.map((x) => x.value);
+  const missing = shown.filter((x) => !d.openingSettings?.[x]?.date);
   const showMethod = book === "bank";
 
   // The opening and closing balances sit in the table, as in a cash book
@@ -88,12 +105,12 @@ const CashBookReport = ({ book, range }) => {
       ];
 
   const exportCsv = () =>
-    downloadCsv(`${book}-report-${toInputDate(d.from)}-to-${toInputDate(d.to)}.csv`, [
-      ["Date", "Particulars", "Details", "Source", "Method", "Reference", "Receipt", "Payment", "Balance"],
+    downloadCsv(`${book}-report-${division || "all"}-${toInputDate(d.from)}-to-${toInputDate(d.to)}.csv`, [
+      ["Date", "Particulars", "Details", "Department", "Source", "Method", "Reference", "Receipt", "Payment", "Balance"],
       ...rows.map((r) =>
         r.edge
-          ? [toInputDate(r.date), r.edge, "", "", "", "", r.receipts ?? "", r.payments ?? "", r.balance]
-          : [toInputDate(r.date), r.particulars, r.details, SOURCES[r.source] || r.source, methodLabel(r.method), r.reference, r.direction === "in" ? r.amount : "", r.direction === "out" ? r.amount : "", r.balance]
+          ? [toInputDate(r.date), r.edge, "", "", "", "", "", r.receipts ?? "", r.payments ?? "", r.balance]
+          : [toInputDate(r.date), r.particulars, r.details, divisionLabel(r.division), SOURCES[r.source] || r.source, methodLabel(r.method), r.reference, r.direction === "in" ? r.amount : "", r.direction === "out" ? r.amount : "", r.balance]
       ),
     ]);
 
@@ -115,9 +132,14 @@ const CashBookReport = ({ book, range }) => {
         <StatCard label="Closing balance" value={money(d.closingBalance)} sub={d.beforeOpening ? undefined : `end of ${fmtDate(d.to)}`} tone={d.closingBalance < 0 ? "bad" : "default"} />
       </div>
 
-      {!d.openingDate && (
+      {d.accounts?.length > 0 && (
+        <p className="text-xs text-slate-600">
+          <b>{name} accounts{division ? ` for ${divisionLabel(division)}` : ""}:</b> {d.accounts.map((a) => `${a.name} (${divisionLabel(a.division)})`).join(", ")}
+        </p>
+      )}
+      {missing.length > 0 && (
         <Notice>
-          No opening balance is set for {name.toLowerCase()}, so the balance counts only what is recorded here.
+          No opening balance is set for {name.toLowerCase()} ({missing.map(divisionLabel).join(" and ")}), so that balance counts only what is recorded here.
           {permissions.manageSettings ? " Set one to match what you actually hold." : " Ask someone who manages accounts settings to set it."}
         </Notice>
       )}
@@ -157,6 +179,7 @@ const CashBookReport = ({ book, range }) => {
                 </div>
               )) },
             { key: "source", title: "From", render: (r) => !r.edge && <span className="inline-block whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{SOURCES[r.source] || r.source}</span> },
+            ...(!division ? [{ key: "division", title: "Department", render: (r) => !r.edge && <DivisionBadge value={r.division} /> }] : []),
             ...(showMethod ? [{ key: "method", title: "Method", render: (r) => !r.edge && <span className="text-xs text-slate-600 whitespace-nowrap">{methodLabel(r.method)}</span> }] : []),
             { key: "in", title: "Receipts", align: "right", render: (r) => amountCell(r, "in") },
             { key: "out", title: "Payments", align: "right", render: (r) => amountCell(r, "out") },
@@ -170,7 +193,7 @@ const CashBookReport = ({ book, range }) => {
         Anything still Unpaid is not counted until marked Paid. Moving money between cash and bank is not recorded yet.
       </p>
 
-      {editing && <OpeningModal book={book} name={name} saved={d.openingSetting} onClose={() => setEditing(false)} />}
+      {editing && <OpeningModal book={book} name={name} saved={d.openingSettings} initial={division || "agency"} onClose={() => setEditing(false)} />}
     </div>
   );
 };

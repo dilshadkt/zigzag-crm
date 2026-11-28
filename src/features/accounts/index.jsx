@@ -50,9 +50,8 @@ const Accounts = () => {
     { to: "/accounts", label: "Overview", end: true, show: p.view },
     { to: "/accounts/invoices", label: "Invoices", show: p.view },
     { to: "/accounts/proposals", label: "Proposals", show: p.view },
-    // `also`: a client's own page lives under another path but belongs to this tab
-    { to: "/accounts/parties", label: "Parties", also: "/accounts/clients/", show: p.view },
-    { to: "/accounts/staff", label: "Staff", show: p.view },
+    // `also`: a client's or staff member's page lives under another path but belongs to this tab
+    { to: "/accounts/parties", label: "Parties", also: ["/accounts/clients/", "/accounts/staff/"], show: p.view },
     { to: "/accounts/items", label: "Items", show: p.view },
     { to: "/accounts/payments", label: "Payments", show: p.view },
     { to: "/accounts/expenses", label: "Expenses", show: p.view },
@@ -79,7 +78,7 @@ const Accounts = () => {
                 end={t.end}
                 className={({ isActive }) =>
                   `px-3.5 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
-                    isActive || (t.also && pathname.startsWith(t.also)) ? "border-[#3F8CFF] text-[#3F8CFF]" : "border-transparent text-slate-500 hover:text-slate-800"
+                    isActive || t.also?.some((path) => pathname.startsWith(path)) ? "border-[#3F8CFF] text-[#3F8CFF]" : "border-transparent text-slate-500 hover:text-slate-800"
                   }`
                 }
               >
@@ -112,7 +111,7 @@ const Accounts = () => {
                 <Route path="purchases" element={<Expenses key="purchases" view="purchases" />} />
                 <Route path="assets" element={<Assets />} />
                 <Route path="items" element={<Items />} />
-                <Route path="staff" element={<Staff />} />
+                <Route path="staff" element={<Navigate to="/accounts/parties?type=staff" replace />} />
                 <Route path="staff/:staffId" element={<Staff />} />
               </>
             )}

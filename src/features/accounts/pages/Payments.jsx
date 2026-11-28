@@ -6,7 +6,8 @@ import { useAccountsContext } from "../context";
 import { useCreatePayment, useDeletePayment, useInvoices, useOpenExpenses, usePayments } from "../hooks/useAccounts";
 import { splitParty, usePartyOptions } from "../hooks/useParties";
 import SearchableSelect from "../components/SearchableSelect";
-import { PAYMENT_METHODS, downloadCsv, errorMessage, fmtDate, fmtMoney, kindNoun, methodLabel, rangePresets, toInputDate } from "../utils/format";
+import { DivisionBadge, DivisionFilter, DivisionSelect } from "../components/Division";
+import { PAYMENT_METHODS, downloadCsv, errorMessage, fmtDate, fmtMoney, kindNoun, methodLabel, rangePresets, toInputDate, divisionLabel, divisionOf } from "../utils/format";
 import { ConfirmModal, DateRangeFilter, Drawer, EmptyState, ErrorState, Field, PageHeader, Pagination, Spinner, StatCard, Table, btnGhost, btnPrimary, inputCls, selectCls } from "../components/ui";
 
 const blank = (direction = "in") => ({
@@ -14,6 +15,7 @@ const blank = (direction = "in") => ({
   party: "",
   invoice: "",
   expense: "",
+  division: "agency",
   amount: "",
   date: toInputDate(new Date()),
   method: "bank_transfer",
@@ -65,7 +67,7 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff }) => {
   const [form, setForm] = useState(blank());
 
   useEffect(() => {
-    if (isOpen) setForm({ ...blank(direction), party: staff ? `staff:${staff._id}` : "" });
+    if (isOpen) setForm({ ...blank(direction), party: staff ? `staff:${staff._id}` : "", division: divisionOf(staff) });
     // The id is enough: the staff object is re-made on every refresh
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, direction, staff?._id]);
@@ -103,6 +105,8 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff }) => {
   const chosenExpense = openExpenses.find((x) => x._id === form.expense);
 
   const chosen = chosenInvoice || chosenExpense;
+  // Money for a bill belongs to the bill's department
+  const billDivision = chosen ? divisionOf(chosen) : null;
   const chosenSymbol = chosenInvoice?.currencySymbol || symbol;
 
   const submit = async (e) => {
@@ -116,6 +120,7 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff }) => {
         party: undefined,
         ...party,
         amount: Number(form.amount),
+        division: billDivision || form.division,
         invoice: isIn && clientId ? form.invoice || undefined : undefined,
         expense: canApplyExpense ? form.expense || undefined : undefined,
       });
@@ -204,6 +209,10 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff }) => {
           </Field>
         )}
 
+        <Field label="Department" required hint={billDivision ? "Taken from the bill chosen above" : undefined}>
+          <DivisionSelect value={billDivision || form.division} disabled={!!billDivision} onChange={(division) => set({ division })} />
+        </Field>
+
         <div className="grid grid-cols-2 gap-3">
           <Field label="Amount" required hint={chosen ? `Balance due ${fmtMoney(chosen.balance, chosenSymbol)}` : undefined}>
             <input type="number" min="0" step="any" className={inputCls} value={form.amount} onChange={(e) => set({ amount: e.target.value })} />
@@ -228,6 +237,7 @@ const Payments = () => {
   const [range, setRange] = useState({ from: presets[0].from, to: presets[0].to });
   const [direction, setDirection] = useState("");
   const [party, setParty] = useState("");
+  const [division, setDivision] = useState("");
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [page, setPage] = useState(1);
@@ -239,16 +249,16 @@ const Payments = () => {
     const t = setTimeout(() => setDebounced(search), 300);
     return () => clearTimeout(t);
   }, [search]);
-  useEffect(() => setPage(1), [debounced, direction, party, range]);
+  useEffect(() => setPage(1), [debounced, direction, party, range, division]);
 
   const partyOptions = usePartyOptions();
-  const { data, isLoading, isError, error, refetch } = usePayments({ ...range, direction, ...splitParty(party), search: debounced, page, limit: 20 });
+  const { data, isLoading, isError, error, refetch } = usePayments({ ...range, direction, division, ...splitParty(party), search: debounced, page, limit: 20 });
   const remove = useDeletePayment();
 
   const exportCsv = () => {
     downloadCsv(`payments-${range.from}-to-${range.to}.csv`, [
-      ["Date", "Party", "Party type", "Status", "Amount", "Method", "Reference", "Invoice", "Expense", "Receipt", "Notes"],
-      ...(data?.payments || []).map((p) => [toInputDate(p.date), partyOf(p).name, partyType(p), statusLabel(p), p.amount, methodLabel(p.method), p.reference, p.invoice?.number || "", p.expense?.description || "", p.receiptNumber, p.notes]),
+      ["Date", "Department", "Party", "Party type", "Status", "Amount", "Method", "Reference", "Invoice", "Expense", "Receipt", "Notes"],
+      ...(data?.payments || []).map((p) => [toInputDate(p.date), divisionLabel(divisionOf(p)), partyOf(p).name, partyType(p), statusLabel(p), p.amount, methodLabel(p.method), p.reference, p.invoice?.number || "", p.expense?.description || "", p.receiptNumber, p.notes]),
     ]);
   };
 
@@ -298,6 +308,7 @@ const Payments = () => {
               emptyText="No party found"
             />
           </div>
+          <DivisionFilter value={division} onChange={setDivision} />
           <div className="flex gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Direction">
             {DIRECTIONS.map((d) => (
               <button
@@ -336,6 +347,7 @@ const Payments = () => {
                     {statusLabel(r)}
                   </span>
                 ) },
+                { key: "division", title: "Department", render: (r) => <DivisionBadge value={r.division} /> },
                 { key: "method", title: "Method", render: (r) => (
                   <span className="inline-block whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">{methodLabel(r.method)}</span>
                 ) },

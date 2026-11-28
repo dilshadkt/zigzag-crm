@@ -6,6 +6,8 @@ import { useAccountsContext } from "../context";
 import { useAccountClients, useClient, useClientLookup } from "../hooks/useAccounts";
 import { INDIAN_STATES, TAX_MODES, blankItem, computeTotals, errorMessage, fmtMoney, toInputDate } from "../utils/format";
 import LineItemsEditor from "./LineItemsEditor";
+import ClientDrawer from "./ClientDrawer";
+import { DivisionSelect } from "./Division";
 import { Card, Field, PageHeader, btnGhost, btnPrimary, btnSmall, inputCls, selectCls } from "./ui";
 
 const emptyParty = { name: "", contactName: "", email: "", phone: "", gstin: "", address: { line1: "", city: "", state: "", pincode: "" } };
@@ -35,6 +37,7 @@ const DocumentForm = ({ type, initial, onSubmit, saving, onCancel, title, defaul
     const base = {
       project: defaults.project || "",
       accountClient: "",
+      division: "agency",
       client: emptyParty,
       title: "",
       reference: "",
@@ -63,6 +66,7 @@ const DocumentForm = ({ type, initial, onSubmit, saving, onCancel, title, defaul
       ...base,
       project: initial.project?._id || initial.project || "",
       accountClient: initial.accountClient || "",
+      division: initial.division === "academy" ? "academy" : "agency",
       client: { ...emptyParty, ...initial.client, address: { ...emptyParty.address, ...(initial.client?.address || {}) } },
       title: initial.title || "",
       reference: initial.reference || "",
@@ -87,6 +91,7 @@ const DocumentForm = ({ type, initial, onSubmit, saving, onCancel, title, defaul
     };
   });
   const [errors, setErrors] = useState({});
+  const [addingParty, setAddingParty] = useState(false);
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const setParty = (patch) => setForm((f) => ({ ...f, client: { ...f.client, ...patch } }));
   const setAddress = (patch) => setForm((f) => ({ ...f, client: { ...f.client, address: { ...f.client.address, ...patch } } }));
@@ -110,7 +115,12 @@ const DocumentForm = ({ type, initial, onSubmit, saving, onCancel, title, defaul
       return;
     }
     const picked = otherClients.find((c) => `account:${c._id}` === value);
-    if (!picked) return;
+    if (picked) applyParty(picked);
+  };
+
+  // A party added here, or picked from those without a project
+  const applyParty = (picked) => {
+    appliedFor.current = null;
     set({
       project: "",
       accountClient: picked._id,
@@ -178,7 +188,7 @@ const DocumentForm = ({ type, initial, onSubmit, saving, onCancel, title, defaul
 
   const validate = () => {
     const e = {};
-    if (!form.client.name.trim()) e.client = "Choose a client or type a name";
+    if (!form.client.name.trim()) e.client = isInvoice ? "Choose a party or type a name" : "Choose a client or type a name";
     if (!form.items.some((i) => i.description.trim())) e.items = "Add at least one item";
     if (form.items.some((i) => i.description.trim() && !(Number(i.rate) >= 0))) e.items = "Check the item rates";
     if (!isInvoice && !form.title.trim()) e.title = "Give the proposal a title";
@@ -218,6 +228,7 @@ const DocumentForm = ({ type, initial, onSubmit, saving, onCancel, title, defaul
     };
     if (isInvoice) {
       Object.assign(payload, {
+        division: form.division,
         reference: form.reference,
         dueDate: form.dueDate,
         periodStart: form.periodStart || null,
@@ -242,8 +253,33 @@ const DocumentForm = ({ type, initial, onSubmit, saving, onCancel, title, defaul
     }
   };
 
+  const partySelect = (
+    <select
+      className={selectCls}
+      value={form.accountClient ? `account:${form.accountClient}` : form.project}
+      onChange={(e) => pickClient(e.target.value)}
+      aria-label={isInvoice ? "Party" : "Client"}
+    >
+      <option value="">{isInvoice ? "One-off party (type the name)" : "New prospect (type details below)"}</option>
+      {(clientList?.clients || []).map((c) => (
+        <option key={c._id} value={c._id}>{c.name}</option>
+      ))}
+      {otherClients.length > 0 && (
+        <optgroup label="Clients without a project">
+          {otherClients.map((c) => (
+            <option key={c._id} value={`account:${c._id}`}>{c.name}</option>
+          ))}
+        </optgroup>
+      )}
+      {/* Just added, before the list has caught up */}
+      {form.accountClient && !otherClients.some((c) => c._id === form.accountClient) && (
+        <option value={`account:${form.accountClient}`}>{form.client.name}</option>
+      )}
+    </select>
+  );
+
   return (
-    <form onSubmit={submit} className="max-w-6xl mx-auto">
+    <form onSubmit={submit} className="max-w-7xl mx-auto">
       <PageHeader
         title={title}
         subtitle={isInvoice ? "Taxes and totals are worked out as you type." : "Describe the work, price it, and send it for approval."}
@@ -260,29 +296,37 @@ const DocumentForm = ({ type, initial, onSubmit, saving, onCancel, title, defaul
         }
       />
 
+      {/* A sales bill names the party only. Their address is kept with the party. */}
+      {isInvoice && (
+        <Card className="mb-4">
+          <div className="grid grid-cols-2 lg:grid-cols-12 gap-3 items-start">
+            <Field label="Invoice date" className="lg:col-span-2">
+              <input type="date" className={inputCls} value={form.issueDate} onChange={(e) => set({ issueDate: e.target.value })} />
+            </Field>
+            <Field label="Due date" className="lg:col-span-2" error={errors.dueDate}>
+              <input type="date" className={inputCls} value={form.dueDate} min={form.issueDate} onChange={(e) => set({ dueDate: e.target.value })} />
+            </Field>
+            <Field label="Department" required className="lg:col-span-2">
+              <DivisionSelect value={form.division} onChange={(division) => set({ division })} />
+            </Field>
+            <div className="col-span-2 lg:col-span-3">
+              <Field label="Party" error={errors.client}>{partySelect}</Field>
+              <button type="button" className="mt-1 text-xs font-semibold text-[#3F8CFF]" onClick={() => setAddingParty(true)}>+ Add new party</button>
+            </div>
+            <Field label="Party name on bill" required className="col-span-2 lg:col-span-3">
+              <input className={inputCls} value={form.client.name} onChange={(e) => setParty({ name: e.target.value })} />
+            </Field>
+          </div>
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
         <div className="lg:col-span-2 space-y-4">
-          <Card title={isInvoice ? "Bill to" : "Prepare for"}>
+          {!isInvoice && (
+          <>
+          <Card title="Prepare for">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <Field label="Client" className="md:col-span-2" error={errors.client}>
-                <select
-                  className={selectCls}
-                  value={form.accountClient ? `account:${form.accountClient}` : form.project}
-                  onChange={(e) => pickClient(e.target.value)}
-                >
-                  <option value="">{isInvoice ? "One-off client (type details below)" : "New prospect (type details below)"}</option>
-                  {(clientList?.clients || []).map((c) => (
-                    <option key={c._id} value={c._id}>{c.name}</option>
-                  ))}
-                  {otherClients.length > 0 && (
-                    <optgroup label="Clients without a project">
-                      {otherClients.map((c) => (
-                        <option key={c._id} value={`account:${c._id}`}>{c.name}</option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-              </Field>
+              <Field label="Client" className="md:col-span-2" error={errors.client}>{partySelect}</Field>
               <Field label="Name on document" required>
                 <input className={inputCls} value={form.client.name} onChange={(e) => setParty({ name: e.target.value })} />
               </Field>
@@ -325,36 +369,19 @@ const DocumentForm = ({ type, initial, onSubmit, saving, onCancel, title, defaul
 
           <Card title="Details">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <Field label={isInvoice ? "Invoice title (optional)" : "Proposal title"} className="md:col-span-2" error={errors.title} required={!isInvoice}>
-                <input className={inputCls} value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder={isInvoice ? "e.g. Social media retainer, June" : "e.g. Brand launch campaign"} />
+              <Field label="Proposal title" className="md:col-span-2" error={errors.title} required>
+                <input className={inputCls} value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Brand launch campaign" />
               </Field>
-              <Field label={isInvoice ? "Invoice date" : "Date"}>
+              <Field label="Date">
                 <input type="date" className={inputCls} value={form.issueDate} onChange={(e) => set({ issueDate: e.target.value })} />
               </Field>
-              {isInvoice ? (
-                <Field label="Due date" error={errors.dueDate}>
-                  <input type="date" className={inputCls} value={form.dueDate} min={form.issueDate} onChange={(e) => set({ dueDate: e.target.value })} />
-                </Field>
-              ) : (
-                <Field label="Valid until" error={errors.validUntil}>
-                  <input type="date" className={inputCls} value={form.validUntil} min={form.issueDate} onChange={(e) => set({ validUntil: e.target.value })} />
-                </Field>
-              )}
-              {isInvoice && (
-                <>
-                  <Field label="Service period from" hint="For retainers">
-                    <input type="date" className={inputCls} value={form.periodStart} onChange={(e) => set({ periodStart: e.target.value })} />
-                  </Field>
-                  <Field label="Service period to">
-                    <input type="date" className={inputCls} value={form.periodEnd} min={form.periodStart} onChange={(e) => set({ periodEnd: e.target.value })} />
-                  </Field>
-                  <Field label="PO / reference number" className="md:col-span-2">
-                    <input className={inputCls} value={form.reference} onChange={(e) => set({ reference: e.target.value })} />
-                  </Field>
-                </>
-              )}
+              <Field label="Valid until" error={errors.validUntil}>
+                <input type="date" className={inputCls} value={form.validUntil} min={form.issueDate} onChange={(e) => set({ validUntil: e.target.value })} />
+              </Field>
             </div>
           </Card>
+          </>
+          )}
 
           <Card title="Items" subtitle={errors.items ? undefined : "Prices exclude tax. Tax is added per item."}>
             {errors.items && <p className="text-xs text-red-500 mb-2">{errors.items}</p>}
@@ -448,16 +475,45 @@ const DocumentForm = ({ type, initial, onSubmit, saving, onCancel, title, defaul
             </>
           )}
 
-          <Card title="Notes & terms">
-            <div className="space-y-3">
-              <Field label={isInvoice ? "Note to client" : "Closing note"}>
-                <textarea className={inputCls} rows={2} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
-              </Field>
-              <Field label="Terms & conditions">
-                <textarea className={inputCls} rows={3} value={form.terms} onChange={(e) => set({ terms: e.target.value })} />
-              </Field>
-            </div>
-          </Card>
+          {isInvoice ? (
+            // Rarely changed, so closed until needed
+            <details className="bg-white border border-slate-100 rounded-2xl group">
+              <summary className="cursor-pointer select-none px-5 py-3 text-sm font-bold text-slate-800">
+                More options <span className="font-normal text-slate-400">title, reference, service period, notes and terms</span>
+              </summary>
+              <div className="px-5 pb-5 grid grid-cols-1 md:grid-cols-2 gap-3">
+                <Field label="Invoice title (optional)">
+                  <input className={inputCls} value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Social media retainer, June" />
+                </Field>
+                <Field label="PO / reference number">
+                  <input className={inputCls} value={form.reference} onChange={(e) => set({ reference: e.target.value })} />
+                </Field>
+                <Field label="Service period from" hint="For retainers">
+                  <input type="date" className={inputCls} value={form.periodStart} onChange={(e) => set({ periodStart: e.target.value })} />
+                </Field>
+                <Field label="Service period to">
+                  <input type="date" className={inputCls} value={form.periodEnd} min={form.periodStart} onChange={(e) => set({ periodEnd: e.target.value })} />
+                </Field>
+                <Field label="Note to client">
+                  <textarea className={inputCls} rows={3} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
+                </Field>
+                <Field label="Terms & conditions">
+                  <textarea className={inputCls} rows={3} value={form.terms} onChange={(e) => set({ terms: e.target.value })} />
+                </Field>
+              </div>
+            </details>
+          ) : (
+            <Card title="Notes & terms">
+              <div className="space-y-3">
+                <Field label="Closing note">
+                  <textarea className={inputCls} rows={2} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
+                </Field>
+                <Field label="Terms & conditions">
+                  <textarea className={inputCls} rows={3} value={form.terms} onChange={(e) => set({ terms: e.target.value })} />
+                </Field>
+              </div>
+            </Card>
+          )}
         </div>
 
         <div className="lg:sticky lg:top-0 space-y-4">
@@ -524,6 +580,7 @@ const DocumentForm = ({ type, initial, onSubmit, saving, onCancel, title, defaul
           </Card>
         </div>
       </div>
+      {isInvoice && <ClientDrawer isOpen={addingParty} onClose={() => setAddingParty(false)} onSaved={applyParty} />}
     </form>
   );
 };

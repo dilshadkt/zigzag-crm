@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import { FiPlus, FiTrash2, FiX } from "react-icons/fi";
 import { useAccountSettings, useSaveSettings } from "../hooks/useAccounts";
-import { INDIAN_STATES, errorMessage } from "../utils/format";
+import { ACCOUNT_LINKS, INDIAN_STATES, errorMessage } from "../utils/format";
 import ImageUpload from "../components/ImageUpload";
 import TemplatesEditor from "../components/TemplatesEditor";
 import { Card, ErrorState, Field, PageHeader, SegmentedTabs, Spinner, btnPrimary, btnSmall, inputCls, selectCls } from "../components/ui";
@@ -51,6 +51,7 @@ const Settings = () => {
     const payload = {
       business: s.business,
       bankAccounts: s.bankAccounts,
+      cashAccounts: s.cashAccounts || [],
       currency: s.currency,
       currencySymbol: s.currencySymbol,
       financialYearStartMonth: Number(s.financialYearStartMonth),
@@ -88,6 +89,15 @@ const Settings = () => {
 
   const banks = s.bankAccounts || [];
   const setBank = (i, p) => patch("bankAccounts", banks.map((b, j) => (j === i ? { ...b, ...p } : b.isDefault && p.isDefault ? { ...b, isDefault: false } : b)));
+  const cashBoxes = s.cashAccounts || [];
+  const setCash = (i, p) => patch("cashAccounts", cashBoxes.map((c, j) => (j === i ? { ...c, ...p } : c)));
+  const usedBy = (value, onChange) => (
+    <Field label="Used by">
+      <select className={selectCls} value={value || "both"} onChange={(e) => onChange(e.target.value)}>
+        {ACCOUNT_LINKS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+      </select>
+    </Field>
+  );
 
   return (
     <div className={tab === "templates" ? "max-w-7xl" : "max-w-4xl"}>
@@ -127,8 +137,9 @@ const Settings = () => {
       )}
 
       {tab === "bank" && (
-        <Card title="Bank accounts" subtitle="The default account is printed on invoices so clients know where to pay"
-          actions={<button className={btnSmall} onClick={() => patch("bankAccounts", [...banks, { label: "", accountHolder: "", accountNumber: "", ifsc: "", bankName: "", branch: "", upiId: "", isDefault: banks.length === 0 }])}><FiPlus /> Add account</button>}>
+        <div className="space-y-4">
+        <Card title="Bank accounts" subtitle="A sales bill prints the default account of its department, or the first one linked to it"
+          actions={<button className={btnSmall} onClick={() => patch("bankAccounts", [...banks, { label: "", accountHolder: "", accountNumber: "", ifsc: "", bankName: "", branch: "", upiId: "", division: "both", isDefault: banks.length === 0 }])}><FiPlus /> Add account</button>}>
           {banks.length === 0 && <p className="text-sm text-slate-400 py-4">No bank accounts yet.</p>}
           <div className="space-y-4">
             {banks.map((b, i) => (
@@ -147,11 +158,26 @@ const Settings = () => {
                   <Field label="Bank"><input className={inputCls} value={b.bankName} onChange={(e) => setBank(i, { bankName: e.target.value })} /></Field>
                   <Field label="Branch"><input className={inputCls} value={b.branch} onChange={(e) => setBank(i, { branch: e.target.value })} /></Field>
                   <Field label="UPI ID"><input className={inputCls} value={b.upiId} onChange={(e) => setBank(i, { upiId: e.target.value })} /></Field>
+                  {usedBy(b.division, (division) => setBank(i, { division }))}
                 </div>
               </div>
             ))}
           </div>
         </Card>
+        <Card title="Cash accounts" subtitle="Cash boxes or tills, and the department that uses each"
+          actions={<button className={btnSmall} onClick={() => patch("cashAccounts", [...cashBoxes, { label: "", division: "both" }])}><FiPlus /> Add cash account</button>}>
+          {cashBoxes.length === 0 && <p className="text-sm text-slate-400 py-4">No cash accounts yet.</p>}
+          <div className="space-y-3">
+            {cashBoxes.map((c, i) => (
+              <div key={c._id || i} className="flex flex-wrap items-end gap-3">
+                <Field label="Name" className="flex-1 min-w-[180px]"><input className={inputCls} value={c.label} onChange={(e) => setCash(i, { label: e.target.value })} placeholder="e.g. Academy front desk" /></Field>
+                <div className="w-48">{usedBy(c.division, (division) => setCash(i, { division }))}</div>
+                <button className="h-10 w-10 text-slate-400 hover:text-red-500 flex items-center justify-center" onClick={() => patch("cashAccounts", cashBoxes.filter((_, j) => j !== i))} aria-label="Remove cash account"><FiTrash2 /></button>
+              </div>
+            ))}
+          </div>
+        </Card>
+        </div>
       )}
 
       {tab === "invoicing" && (

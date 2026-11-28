@@ -61,7 +61,7 @@ export const useDeleteAccountClient = () => useWrite(accountsApi.deleteAccountCl
 // Invoices
 export const useInvoices = (params, enabled = true) =>
   useRead("invoices", accountsApi.invoices, params, { enabled, placeholderData: (prev) => prev });
-export const useInvoiceStats = () => useRead("invoice-stats", accountsApi.invoiceStats);
+export const useInvoiceStats = (params) => useRead("invoice-stats", accountsApi.invoiceStats, params, { placeholderData: (prev) => prev });
 export const useInvoice = (id) => useRead("invoice", accountsApi.invoice, id, { enabled: !!id });
 export const useCreateInvoice = () => useWrite(accountsApi.createInvoice, { success: "Invoice created" });
 export const useUpdateInvoice = () =>
@@ -134,6 +134,8 @@ export const useStaff = () => useRead("staff", accountsApi.staff, null, { refetc
 export const useStaffMember = (id) => useRead("staff-member", accountsApi.staffMember, id, { enabled: !!id, refetchOnMount: "always" });
 export const useStaffVendorMatches = (enabled = true) =>
   useRead("staff-matches", accountsApi.staffVendorMatches, null, { enabled, refetchOnMount: "always" });
+export const useUpdateStaff = () =>
+  useWrite(({ id, data }) => accountsApi.updateStaff(id, data), { success: "Staff updated" });
 export const useMoveVendorToStaff = () =>
   useWrite(({ id, vendorId }) => accountsApi.moveVendorToStaff(id, vendorId), { success: (d) => `Moved to ${d.staff.name}` });
 export const useCreatePayment = () => useWrite(accountsApi.createPayment, { success: "Payment recorded" });
@@ -161,6 +163,7 @@ export const useRun = (id) => useRead("run", accountsApi.run, id, { enabled: !!i
 export const useCreateRun = () => useWrite(accountsApi.createRun, { success: "Payroll generated" });
 export const useRegenerateRun = () => useWrite(accountsApi.regenerateRun, { success: "Payroll recalculated" });
 export const useDeleteRun = () => useWrite(accountsApi.deleteRun, { success: "Payroll deleted" });
+export const useEditRun = () => useWrite(accountsApi.editRun, { success: "Payroll opened for editing" });
 export const useApproveRun = () => useWrite(accountsApi.approveRun, { success: "Payroll approved. Employees can now see their payslips." });
 export const usePayRun = () =>
   useWrite(({ id, data }) => accountsApi.payRun(id, data), { success: (d) => `${d.paid} payslip(s) marked paid` });
@@ -185,7 +188,7 @@ export const useMyPayslip = (id) => useRead("my-payslip", accountsApi.myPayslip,
 // Reports
 export const useDashboard = (params) => useRead("dashboard", accountsApi.dashboard, params, { placeholderData: (prev) => prev });
 export const usePnl = (params) => useRead("pnl", accountsApi.pnl, params, { placeholderData: (prev) => prev });
-export const useReceivables = () => useRead("receivables", accountsApi.receivables);
+export const useReceivables = (params) => useRead("receivables", accountsApi.receivables, params, { placeholderData: (prev) => prev });
 export const useGst = (params) => useRead("gst", accountsApi.gst, params, { placeholderData: (prev) => prev });
 export const usePayrollReport = (params) => useRead("payroll-report", accountsApi.payrollReport, params, { placeholderData: (prev) => prev });
 export const useExpenseReport = (params) => useRead("expense-report", accountsApi.expenseReport, params, { placeholderData: (prev) => prev });

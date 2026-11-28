@@ -130,7 +130,7 @@ const PayslipDrawer = ({ payslipId, isOpen, onClose }) => {
             </div>
           )}
 
-          {["approved", "paid"].includes(slip.status) && <PayslipPayments slip={slip} />}
+          {(["approved", "paid"].includes(slip.status) || slip.payments?.length > 0) && <PayslipPayments slip={slip} />}
 
           {slip.status === "hold" && (
             <button className={btnSmall} onClick={() => release.mutate(payslipId)}>Release payslip</button>

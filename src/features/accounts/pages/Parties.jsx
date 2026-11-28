@@ -2,13 +2,15 @@ import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FiEdit2, FiPlus, FiSearch, FiTrash2, FiUsers } from "react-icons/fi";
 import { useAccountsContext } from "../context";
-import { useAccountClients, useClients, useDeleteAccountClient, useDeleteVendor, useStaffVendorMatches, useVendors } from "../hooks/useAccounts";
+import { useAccountClients, useClients, useDeleteAccountClient, useDeleteVendor, useStaff, useStaffVendorMatches, useVendors } from "../hooks/useAccounts";
 import { fmtMoney } from "../utils/format";
 import { ConfirmModal, EmptyState, ErrorState, PageHeader, SegmentedTabs, Spinner, Table, btnPrimary, inputCls } from "../components/ui";
 import VendorDrawer from "../components/VendorDrawer";
 import ClientDrawer from "../components/ClientDrawer";
+import { StaffList } from "./Staff";
+import { StaffTypeBadge } from "../components/Division";
 
-const TYPES = ["client", "vendor"];
+const TYPES = ["client", "vendor", "staff"];
 
 const dash = <span className="text-slate-300">—</span>;
 
@@ -39,6 +41,7 @@ const Parties = () => {
   const vendorQuery = useVendors({ search: debounced });
   const otherQuery = useAccountClients({ search: debounced });
   const staffMatches = useStaffVendorMatches(type !== "client").data?.matches?.length || 0;
+  const staffQuery = useStaff();
   const removeVendor = useDeleteVendor();
   const removeClient = useDeleteAccountClient();
   const remove = toDelete?.type === "client" ? removeClient : removeVendor;
@@ -49,10 +52,14 @@ const Parties = () => {
     ...(otherQuery.data?.clients || []).map((c) => ({ ...c, type: "client", noProject: true })),
   ].sort((a, b) => a.name.localeCompare(b.name));
   const vendors = (vendorQuery.data?.vendors || []).map((v) => ({ ...v, type: "vendor" }));
+  const needle = debounced.trim().toLowerCase();
+  const staff = (staffQuery.data?.staff || [])
+    .filter((s) => !needle || `${s.name} ${s.email || ""} ${s.phoneNumber || ""} ${s.position || ""}`.toLowerCase().includes(needle))
+    .map((s) => ({ ...s, type: "staff" }));
   const rows =
     type === "client" ? clients
     : type === "vendor" ? vendors
-    : [...clients, ...vendors].sort((a, b) => a.name.localeCompare(b.name));
+    : [...clients, ...vendors, ...staff].sort((a, b) => a.name.localeCompare(b.name));
 
   const outstanding = clients.reduce((s, c) => s + c.outstanding, 0);
   const overdue = clients.reduce((s, c) => s + c.overdue, 0);
@@ -66,10 +73,12 @@ const Parties = () => {
     if (row.type === "client") setClientDrawer({ open: true, client: row });
     else setDrawer({ open: true, vendor: row });
   };
-  const canEdit = (row) => (row.type === "client" ? Boolean(row.noProject) && canManageClients : canManage);
+  // Staff are managed on their own page
+  const canEdit = (row) => (row.type === "client" ? Boolean(row.noProject) && canManageClients : row.type === "vendor" && canManage);
 
   const openRow = (row) => {
-    if (row.type === "client" && !row.noProject) navigate(`/accounts/clients/${row._id}`);
+    if (row.type === "staff") navigate(`/accounts/staff/${row._id}`);
+    else if (row.type === "client" && !row.noProject) navigate(`/accounts/clients/${row._id}`);
     else if (canEdit(row)) openEdit(row);
   };
 
@@ -79,6 +88,8 @@ const Parties = () => {
     render: (r) => {
       const sub = r.noProject
         ? ["No project", r.contactName || r.phone || r.email].filter(Boolean).join(" · ")
+        : r.type === "staff"
+          ? [r.position, r.phoneNumber || r.email].filter(Boolean).join(" · ")
         : r.type === "client"
           ? r.hasBilling ? r.billing?.legalName || "Billing profile set" : "No billing details yet"
           : r.gstin ? `GSTIN ${r.gstin}` : r.phone || r.email;
@@ -124,15 +135,17 @@ const Parties = () => {
     "": [
       nameColumn,
       { key: "type", title: "Type", render: (r) => (
-        <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${r.type === "client" ? "bg-blue-50 text-blue-700" : "bg-amber-50 text-amber-700"}`}>
-          {r.type === "client" ? "Client" : "Vendor"}
-        </span>
+        r.type === "staff" ? <StaffTypeBadge type={r.employmentType} /> : (
+          <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${r.type === "client" ? "bg-slate-100 text-slate-700" : "bg-amber-50 text-amber-700"}`}>
+            {r.type === "client" ? "Client" : "Vendor"}
+          </span>
+        )
       ) },
       invoiced,
       outstandingCol,
       // Clients: costs charged to them. Vendors: what has been spent with them.
       { key: "expenses", title: "Expenses", align: "right", render: (r) => {
-        const amount = r.type === "client" ? r.expenses : r.totalSpent;
+        const amount = r.type === "client" ? r.expenses : r.type === "staff" ? r.totals?.expenses : r.totalSpent;
         return amount ? fmtMoney(amount, symbol) : dash;
       } },
       ...actions,
@@ -172,13 +185,13 @@ const Parties = () => {
     <div>
       <PageHeader
         title="Parties"
-        subtitle={`${clients.length} client${clients.length === 1 ? "" : "s"} · ${vendors.length} vendor${vendors.length === 1 ? "" : "s"} ·${fmtMoney(outstanding, symbol)} outstanding${overdue ? `, ${fmtMoney(overdue, symbol)} overdue` : ""}`}
+        subtitle={`${clients.length} client${clients.length === 1 ? "" : "s"} · ${vendors.length} vendor${vendors.length === 1 ? "" : "s"} · ${staff.length} staff · ${fmtMoney(outstanding, symbol)} outstanding${overdue ? `, ${fmtMoney(overdue, symbol)} overdue` : ""}`}
         actions={
           <>
-            {canManageClients && type !== "vendor" && (
+            {canManageClients && type !== "vendor" && type !== "staff" && (
               <button className={btnPrimary} onClick={() => setClientDrawer({ open: true, client: null })}><FiPlus /> Add client</button>
             )}
-            {canManage && type !== "client" && (
+            {canManage && type !== "client" && type !== "staff" && (
               <button className={btnPrimary} onClick={openAdd}><FiPlus /> Add vendor</button>
             )}
           </>
@@ -198,6 +211,7 @@ const Parties = () => {
               { value: "", label: "All" },
               { value: "client", label: "Clients" },
               { value: "vendor", label: "Vendors" },
+              { value: "staff", label: "Staff" },
             ]}
           />
         </div>
@@ -209,14 +223,16 @@ const Parties = () => {
           </p>
         )}
 
-        {staffMatches > 0 && type !== "client" && (
+        {staffMatches > 0 && type !== "client" && type !== "staff" && (
           <p className="px-4 py-2 text-xs text-amber-700 bg-amber-50 border-b border-amber-100">
             {staffMatches === 1 ? "1 vendor looks like a staff member." : `${staffMatches} vendors look like staff members.`}{" "}
-            <Link to="/accounts/staff" className="font-semibold underline">Move them in Staff</Link>
+            <Link to="/accounts/parties?type=staff" className="font-semibold underline">Move them in Staff</Link>
           </p>
         )}
 
-        {isLoading ? (
+        {type === "staff" ? (
+          <div className="p-4"><StaffList search={debounced} /></div>
+        ) : isLoading ? (
           <Spinner />
         ) : failed ? (
           <ErrorState error={failed.error} onRetry={failed.refetch} />

@@ -4,6 +4,7 @@ import { useAccountsContext } from "../context";
 import { useAssetSchedule, useAssets, useDeleteExpense } from "../hooks/useAccounts";
 import { ASSET_STATE, depreciationLabel, downloadCsv, fmtDate, fmtMoney, monthLabel, toInputDate } from "../utils/format";
 import { ConfirmModal, Drawer, EmptyState, ErrorState, PageHeader, Spinner, StatCard, StatusBadge, Table, btnGhost, btnPrimary, inputCls } from "../components/ui";
+import { DivisionBadge, DivisionFilter } from "../components/Division";
 import { ExpenseDrawer } from "./Expenses";
 
 const thisMonthKey = () => toInputDate(new Date()).slice(0, 7);
@@ -64,7 +65,8 @@ const ScheduleDrawer = ({ asset, onClose }) => {
 const Assets = () => {
   const { permissions, symbol } = useAccountsContext();
   const [month, setMonth] = useState(thisMonthKey);
-  const { data, isLoading, isError, error, refetch } = useAssets({ month });
+  const [division, setDivision] = useState("");
+  const { data, isLoading, isError, error, refetch } = useAssets({ month, division });
   const remove = useDeleteExpense();
   const [drawer, setDrawer] = useState({ open: false, expense: null });
   const [viewing, setViewing] = useState(null);
@@ -94,10 +96,13 @@ const Assets = () => {
         }
       />
 
-      <label className="mb-4 flex items-center gap-2 text-xs font-semibold text-slate-600">
-        Values at the end of
-        <input type="month" className={`${inputCls} !w-auto !py-1.5 !text-xs`} value={month} max={thisMonthKey()} onChange={(e) => setMonth(e.target.value || thisMonthKey())} />
-      </label>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+          Values at the end of
+          <input type="month" className={`${inputCls} !w-auto !py-1.5 !text-xs`} value={month} max={thisMonthKey()} onChange={(e) => setMonth(e.target.value || thisMonthKey())} />
+        </label>
+        <DivisionFilter value={division} onChange={setDivision} />
+      </div>
 
       {isLoading ? (
         <Spinner />
@@ -124,6 +129,7 @@ const Assets = () => {
                     <p className="text-xs text-slate-400">{[a.category, a.vendor, `bought ${fmtDate(a.date)}`].filter(Boolean).join(" · ")}</p>
                   </div>
                 ) },
+                { key: "division", title: "Department", render: (a) => <DivisionBadge value={a.division} /> },
                 { key: "method", title: "Depreciation", render: (a) => <span className="text-xs text-slate-500 whitespace-nowrap">{depreciationLabel(a.asset)}</span> },
                 { key: "cost", title: "Cost", align: "right", render: (a) => fmtMoney(a.amount, symbol) },
                 { key: "month", title: "For the month", align: "right", render: (a) => fmtMoney(a.position.thisMonth, symbol) },

@@ -42,11 +42,15 @@ const DocumentView = forwardRef(function DocumentView({ type, doc, business = {}
   const stamp = stampFor(type, doc);
   const biz = business;
   const bankAccount = type === "invoice" ? doc.bankAccount : null;
+  const bill = type === "invoice";
+  // A sales bill names the party only, unless the template asks for the rest
+  const partyDetails = !bill || show.partyDetails;
+  const showBank = show.bankDetails && bankAccount && (bankAccount.accountNumber || bankAccount.upiId) && doc.balance > 0;
 
   return (
     <div
       ref={ref}
-      className={`acc-doc tpl-${tpl.layout} tbl-${tpl.tableStyle} dens-${tpl.density} logo-${tpl.logoPosition} logosz-${tpl.logoSize}`}
+      className={`acc-doc ${bill ? "inv " : ""}tpl-${tpl.layout} tbl-${tpl.tableStyle} dens-${tpl.density} logo-${tpl.logoPosition} logosz-${tpl.logoSize}`}
       style={templateStyleVars(tpl)}
     >
       <style>{DOC_CSS}</style>
@@ -81,6 +85,12 @@ const DocumentView = forwardRef(function DocumentView({ type, doc, business = {}
         <div className="doc-title">
           <h1>{tpl.titleLabel || TITLES[type](doc)}</h1>
           <div className="doc-no">{doc.number}</div>
+          {bill && (
+            <div className="doc-dates">
+              <div><span>Date</span><b>{fmtDate(doc.issueDate)}</b></div>
+              <div><span>Due</span><b>{fmtDate(doc.dueDate)}</b></div>
+            </div>
+          )}
           {type === "proposal" && doc.version > 1 && <div className="small muted">Version {doc.version}</div>}
           {stamp && <div className={`stamp ${stamp}`}>{stamp}</div>}
         </div>
@@ -89,24 +99,30 @@ const DocumentView = forwardRef(function DocumentView({ type, doc, business = {}
       {tpl.headerNote && <div className="header-note">{tpl.headerNote}</div>}
 
       <div className="meta">
-        <div>
-          <div className="label">{type === "invoice" ? "Billed to" : "Prepared for"}</div>
+        <div className="party">
+          <div className="label">{bill ? "Billed to" : "Prepared for"}</div>
           <div className="party-name">{doc.client?.name}</div>
-          {doc.client?.contactName && <div>Attn: {doc.client.contactName}</div>}
-          {addressLines(doc.client?.address).map((l) => (
-            <div key={l} className="muted">{l}</div>
-          ))}
-          {doc.client?.email && <div className="muted">{doc.client.email}</div>}
-          {doc.client?.phone && <div className="muted">{doc.client.phone}</div>}
-          {doc.client?.gstin && <div className="small">GSTIN: <b>{doc.client.gstin}</b></div>}
+          {partyDetails && (
+            <>
+              {doc.client?.contactName && <div>Attn: {doc.client.contactName}</div>}
+              {addressLines(doc.client?.address).map((l) => (
+                <div key={l} className="muted">{l}</div>
+              ))}
+              {doc.client?.email && <div className="muted">{doc.client.email}</div>}
+              {doc.client?.phone && <div className="muted">{doc.client.phone}</div>}
+              {doc.client?.gstin && <div className="small">GSTIN: <b>{doc.client.gstin}</b></div>}
+            </>
+          )}
         </div>
         <dl>
-          <dt>{type === "invoice" ? "Invoice date" : "Date"}</dt>
-          <dd>{fmtDate(doc.issueDate)}</dd>
-          {type === "invoice" ? (
+          {!bill && (
             <>
-              <dt>Due date</dt>
-              <dd>{fmtDate(doc.dueDate)}</dd>
+              <dt>Date</dt>
+              <dd>{fmtDate(doc.issueDate)}</dd>
+            </>
+          )}
+          {bill ? (
+            <>
               {show.servicePeriod && doc.periodStart && doc.periodEnd && (
                 <>
                   <dt>Service period</dt>
@@ -288,7 +304,9 @@ const DocumentView = forwardRef(function DocumentView({ type, doc, business = {}
         </div>
       )}
 
-      {show.bankDetails && bankAccount && (bankAccount.accountNumber || bankAccount.upiId) && doc.balance > 0 && (
+      {/* On a sales bill the bank details and the words sit side by side to save space */}
+      <div className={bill ? "foot-cols" : undefined}>
+      {showBank && (
         <div className="section">
           <h3>Pay by bank transfer</h3>
           <div className="bank">
@@ -303,18 +321,23 @@ const DocumentView = forwardRef(function DocumentView({ type, doc, business = {}
         </div>
       )}
 
-      {show.notes && doc.notes && (
-        <div className="section">
-          <h3>Notes</h3>
-          <div className="body">{doc.notes}</div>
+      {((show.notes && doc.notes) || (show.terms && doc.terms)) && (
+        <div>
+          {show.notes && doc.notes && (
+            <div className="section">
+              <h3>Notes</h3>
+              <div className="body">{doc.notes}</div>
+            </div>
+          )}
+          {show.terms && doc.terms && (
+            <div className="section">
+              <h3>Terms &amp; conditions</h3>
+              <div className="body muted">{doc.terms}</div>
+            </div>
+          )}
         </div>
       )}
-      {show.terms && doc.terms && (
-        <div className="section">
-          <h3>Terms &amp; conditions</h3>
-          <div className="body muted">{doc.terms}</div>
-        </div>
-      )}
+      </div>
 
       {type === "proposal" && doc.status === "accepted" && doc.response?.by && (
         <div className="section">
