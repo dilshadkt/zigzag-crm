@@ -135,6 +135,20 @@ export const DIVISIONS = [
 ];
 export const ACCOUNT_LINKS = [{ value: "both", label: "Both departments" }, ...DIVISIONS];
 export const divisionOf = (record) => (record?.division === "academy" ? "academy" : "agency");
+// A bill or payment shared by both departments carries split: { agency: 60, academy: 40 }
+export const splitOf = (record) => (Number(record?.split?.agency) > 0 && Number(record?.split?.academy) > 0 ? { agency: Number(record.split.agency), academy: Number(record.split.academy) } : null);
+const pct = (n) => `${Math.round(n * 100) / 100}%`;
+/** "Agency", or "Agency 60% · Academy 40%" for a shared record. */
+export const departmentText = (record) => {
+  const split = splitOf(record);
+  return split ? `Agency ${pct(split.agency)} · Academy ${pct(split.academy)}` : divisionLabel(divisionOf(record));
+};
+/**
+ * What the form sends for its department: the split, or the one department (clearing any split).
+ * A share of 0 leaves the other with everything; the API reads that as one department.
+ */
+export const departmentPayload = (division, split) =>
+  split ? { split: { agency: Number(split.agency) || 0, academy: Number(split.academy) || 0 } } : { division, split: null };
 export const divisionLabel = (value) => (value === "both" ? "Both departments" : value === "academy" ? "Academy" : "Agency");
 
 export const STAFF_TYPES = {

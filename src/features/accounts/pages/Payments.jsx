@@ -6,8 +6,8 @@ import { useAccountsContext } from "../context";
 import { useCreatePayment, useDeletePayment, useInvoices, useOpenExpenses, usePayments, useUpdateInvoicePayment, useUpdatePayment } from "../hooks/useAccounts";
 import { splitParty, usePartyOptions } from "../hooks/useParties";
 import SearchableSelect from "../components/SearchableSelect";
-import { DivisionBadge, DivisionFilter, DivisionSelect } from "../components/Division";
-import { PAYMENT_METHODS, RETURN_KINDS, downloadCsv, errorMessage, fmtDate, fmtMoney, kindNoun, methodLabel, rangePresets, returnKindLabel, toInputDate, divisionLabel, divisionOf } from "../utils/format";
+import { DepartmentField, DivisionBadge, DivisionFilter } from "../components/Division";
+import { PAYMENT_METHODS, RETURN_KINDS, downloadCsv, errorMessage, fmtDate, fmtMoney, kindNoun, methodLabel, rangePresets, returnKindLabel, toInputDate, departmentPayload, departmentText, divisionOf, splitOf } from "../utils/format";
 import { ConfirmModal, DateRangeFilter, Drawer, EmptyState, ErrorState, Field, PageHeader, Pagination, Spinner, StatCard, Table, btnGhost, btnPrimary, inputCls, selectCls } from "../components/ui";
 
 const blank = (direction = "in") => ({
@@ -16,6 +16,7 @@ const blank = (direction = "in") => ({
   invoice: "",
   expense: "",
   division: "agency",
+  split: null,
   amount: "",
   date: toInputDate(new Date()),
   method: "bank_transfer",
@@ -118,6 +119,7 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
         invoice: payment.invoice?._id || "",
         expense: payment.expense?._id || "",
         division: divisionOf(payment),
+        split: splitOf(payment),
         amount: String(payment.amount),
         date: toInputDate(payment.date),
         method: payment.method || "bank_transfer",
@@ -131,6 +133,7 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
         party: valueOfExpense(forExpense),
         expense: forExpense._id,
         division: divisionOf(forExpense),
+        split: splitOf(forExpense),
         amount: String(forExpense.balanceDue ?? Math.max((forExpense.total || 0) - (forExpense.linkedPaid || 0), 0)),
         method: forExpense.paymentMethod || "bank_transfer",
       });
@@ -185,6 +188,7 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
   const chosen = chosenInvoice || chosenExpense || (forExpense ? { balance: forExpense.balanceDue, ...forExpense } : null);
   // Money for a bill belongs to the bill's department
   const billDivision = onInvoiceOnly || form.invoice || form.expense ? (chosen ? divisionOf(chosen) : divisionOf(payment)) : null;
+  const billSplit = billDivision ? splitOf(chosen || payment) : null;
   const chosenSymbol = chosenInvoice?.currencySymbol || symbol;
   const busy = create.isPending || update.isPending || updateOnInvoice.isPending;
 
@@ -201,7 +205,7 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
           await updateOnInvoice.mutateAsync({ id: payment.invoice._id, paymentId: payment._id, data: fields });
         } else {
           const data = { ...fields, returnKind };
-          if (!billDivision) data.division = form.division;
+          if (!billDivision) Object.assign(data, departmentPayload(form.division, form.split));
           // Only what changed: the link is left alone otherwise
           if (isIn && clientId && form.invoice !== (payment.invoice?._id || "")) data.invoice = form.invoice || null;
           if (canApplyExpense && form.expense !== (payment.expense?._id || "")) data.expense = form.expense || null;
@@ -213,7 +217,7 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
           party: undefined,
           ...party,
           amount: Number(form.amount),
-          division: billDivision || form.division,
+          ...(billDivision ? { division: billDivision } : departmentPayload(form.division, form.split)),
           invoice: isIn && clientId ? form.invoice || undefined : undefined,
           expense: (canApplyExpense || forExpense) && !isIn ? form.expense || undefined : undefined,
           returnKind,
@@ -338,8 +342,14 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
             <input className={inputCls} value={`${kindNoun(forExpense)}: ${forExpense.description}`} disabled />
           </Field>
         )}
-        <Field label="Department" required hint={billDivision ? "Taken from the bill chosen above" : undefined}>
-          <DivisionSelect value={billDivision || form.division} disabled={!!billDivision} onChange={(division) => set({ division })} />
+        <Field label="Department" required hint={billDivision ? "Taken from the bill chosen above" : form.split ? undefined : "Money for both departments can be split between them"}>
+          <DepartmentField
+            value={billDivision ? { division: billDivision, split: billSplit } : { division: form.division, split: form.split }}
+            onChange={(dept) => set(dept)}
+            total={Number(form.amount) || 0}
+            symbol={symbol}
+            disabled={!!billDivision}
+          />
         </Field>
 
         <div className="grid grid-cols-2 gap-3">
@@ -388,7 +398,7 @@ const Payments = () => {
   const exportCsv = () => {
     downloadCsv(`payments-${range.from}-to-${range.to}.csv`, [
       ["Date", "Department", "Party", "Party type", "Status", "Amount", "Method", "Reference", "Invoice", "Expense", "Receipt", "Notes"],
-      ...(data?.payments || []).map((p) => [toInputDate(p.date), divisionLabel(divisionOf(p)), partyOf(p).name, partyType(p), statusLabel(p), p.amount, methodLabel(p.method), p.reference, p.invoice?.number || "", p.expense?.description || "", p.receiptNumber, p.notes]),
+      ...(data?.payments || []).map((p) => [toInputDate(p.date), departmentText(p), partyOf(p).name, partyType(p), statusLabel(p), p.amount, methodLabel(p.method), p.reference, p.invoice?.number || "", p.expense?.description || "", p.receiptNumber, p.notes]),
     ]);
   };
 
@@ -477,7 +487,7 @@ const Payments = () => {
                     {statusLabel(r)}
                   </span>
                 ) },
-                { key: "division", title: "Department", render: (r) => <DivisionBadge value={r.division} /> },
+                { key: "division", title: "Department", render: (r) => <DivisionBadge value={r.division} split={r.split} /> },
                 { key: "method", title: "Method", render: (r) => (
                   <span className="inline-block whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">{methodLabel(r.method)}</span>
                 ) },

@@ -21,15 +21,16 @@ const formFor = (item) => ({
 const mayManage = (permissions, type) =>
   type === "sale" ? Boolean(permissions.manageInvoices || permissions.manageProposals) : Boolean(permissions.manageExpenses);
 
-const ItemDrawer = ({ isOpen, onClose, item, type }) => {
+/** Add or edit an item. `initial` pre-fills a new one (for example from a sales bill line). */
+export const ItemDrawer = ({ isOpen, onClose, item, type, initial }) => {
   const { settings, symbol, permissions } = useAccountsContext();
   const create = useCreateItem();
   const update = useUpdateItem();
   const [form, setForm] = useState(() => blank(type));
 
   useEffect(() => {
-    if (isOpen) setForm(item ? formFor(item) : blank(type));
-  }, [isOpen, item, type]);
+    if (isOpen) setForm(item ? formFor(item) : { ...blank(type), ...initial });
+  }, [isOpen, item, type, initial]);
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const isSale = form.type === "sale";

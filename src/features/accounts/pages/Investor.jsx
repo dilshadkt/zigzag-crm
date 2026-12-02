@@ -71,7 +71,7 @@ const InvestorDetail = ({ investorId }) => {
                 {kindText(p)}
               </span>
             ) },
-            { key: "division", title: "Department", render: (p) => <DivisionBadge value={p.division} /> },
+            { key: "division", title: "Department", render: (p) => <DivisionBadge value={p.division} split={p.split} /> },
             { key: "method", title: "Method", render: (p) => <span className="inline-block whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">{methodLabel(p.method)}</span> },
             { key: "details", title: "Details", render: (p) => <span className="text-xs text-slate-500">{[p.reference, p.receiptNumber, p.notes].filter(Boolean).join(" · ")}</span> },
             { key: "amount", title: "Amount", align: "right", render: (p) => (

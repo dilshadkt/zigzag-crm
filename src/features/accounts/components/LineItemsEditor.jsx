@@ -1,5 +1,9 @@
 import React, { useState } from "react";
-import { FiAlignLeft, FiPlus, FiTrash2 } from "react-icons/fi";
+import { Link } from "react-router-dom";
+import { FiAlignLeft, FiBookmark, FiPlus, FiTrash2 } from "react-icons/fi";
+import { useAccountsContext } from "../context";
+import { useItems } from "../hooks/useAccounts";
+import { ItemDrawer } from "../pages/Items";
 import { UNITS, blankItem, fmtMoney, round2 } from "../utils/format";
 import { btnSmall, inputCls } from "./ui";
 import ItemPicker from "./ItemPicker";
@@ -14,6 +18,14 @@ const small = "block text-[10px] font-semibold text-slate-500 mb-0.5";
 const LineItemsEditor = ({ items, onChange, taxRates = [0, 5, 12, 18, 28], showTax = true, allowOptional = false, symbol = "₹", defaultTaxRate = 18 }) => {
   // Lines whose HSN and details row has been opened
   const [opened, setOpened] = useState({});
+  const { permissions } = useAccountsContext();
+  const { data: saved } = useItems({ type: "sale" });
+  // A line can be saved to the item list once it has a name the list does not have yet
+  const canSave = Boolean(permissions.manageInvoices || permissions.manageProposals);
+  const known = new Set((saved?.items || []).map((i) => i.name.trim().toLowerCase()));
+  const [newItem, setNewItem] = useState(null);
+  const saveAsItem = (line) =>
+    setNewItem({ name: line.description.trim(), description: line.details || "", hsnSac: line.hsnSac || "", unit: line.unit || "", rate: line.rate || "", taxRate: Number(line.taxRate) || 0 });
   const update = (index, patch) => onChange(items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   const remove = (index) => onChange(items.filter((_, i) => i !== index));
 
@@ -76,6 +88,11 @@ const LineItemsEditor = ({ items, onChange, taxRates = [0, 5, 12, 18, 28], showT
               )}
               <div className={`${showTax ? "col-span-4" : "col-span-8"} md:col-span-2 flex items-center justify-end gap-1 h-10`}>
                 <span className="text-sm font-bold text-slate-800 tabular-nums truncate mr-auto md:mr-0">{fmtMoney(lineAmount(item), symbol)}</span>
+                {canSave && item.description.trim() && !known.has(item.description.trim().toLowerCase()) && (
+                  <button type="button" onClick={() => saveAsItem(item)} className="w-7 h-7 shrink-0 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" title="Save this line to the item list" aria-label={`Save ${item.description.trim()} as a sales item`}>
+                    <FiBookmark className="w-4 h-4" />
+                  </button>
+                )}
                 {!more && (
                   <button type="button" onClick={() => setOpened((o) => ({ ...o, [index]: true }))} className="w-7 h-7 shrink-0 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" title="HSN code and details" aria-label="Add HSN code and details">
                     <FiAlignLeft className="w-4 h-4" />
@@ -112,7 +129,11 @@ const LineItemsEditor = ({ items, onChange, taxRates = [0, 5, 12, 18, 28], showT
         <div className="w-full sm:w-72">
           <ItemPicker type="sale" onPick={addSaved} placeholder="Add from the item list" />
         </div>
+        {canSave && (
+          <Link to="/accounts/items" target="_blank" rel="noreferrer" className="text-xs font-semibold text-[#3F8CFF] hover:underline">Open the item list</Link>
+        )}
       </div>
+      <ItemDrawer isOpen={!!newItem} type="sale" initial={newItem} onClose={() => setNewItem(null)} />
     </div>
   );
 };

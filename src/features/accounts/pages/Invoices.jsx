@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { FiCopy, FiFileText, FiPlus, FiSearch } from "react-icons/fi";
+import { FiCopy, FiDownload, FiFileText, FiPlus, FiSearch, FiX } from "react-icons/fi";
 import { useAccountsContext } from "../context";
-import { useDuplicateInvoice, useInvoiceStats, useInvoices } from "../hooks/useAccounts";
-import { INVOICE_STATUS, fmtDate, fmtMoney } from "../utils/format";
+import { useAccountClients, useClientLookup, useDuplicateInvoice, useInvoiceStats, useInvoices } from "../hooks/useAccounts";
+import { INVOICE_STATUS, downloadCsv, fmtDate, fmtMoney, toInputDate } from "../utils/format";
+import SearchableSelect from "../components/SearchableSelect";
 import { DivisionBadge, DivisionFilter } from "../components/Division";
-import { EmptyState, ErrorState, PageHeader, Pagination, SegmentedTabs, Spinner, StatCard, StatusBadge, Table, btnPrimary, inputCls } from "../components/ui";
+import { EmptyState, ErrorState, PageHeader, Pagination, SegmentedTabs, Spinner, StatCard, StatusBadge, Table, btnGhost, btnPrimary, inputCls } from "../components/ui";
 
 const TABS = [
   { value: "", label: "All" },
@@ -23,8 +24,33 @@ const Invoices = () => {
   const [search, setSearch] = useState(params.get("search") || "");
   const [page, setPage] = useState(1);
   const tab = params.get("status") || "";
-  const project = params.get("project") || "";
   const [division, setDivision] = useState("");
+  // Filters: a party (a client with a project, or one without), a date range and an amount range
+  const [party, setParty] = useState(params.get("project") ? `client:${params.get("project")}` : "");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [minAmount, setMinAmount] = useState("");
+  const [maxAmount, setMaxAmount] = useState("");
+  const { data: clientData } = useClientLookup();
+  const { data: otherData } = useAccountClients();
+  const partyOptions = [
+    ...(clientData?.clients || []).map((c) => ({ value: `client:${c._id}`, label: c.name })),
+    ...(otherData?.clients || []).map((c) => ({ value: `account:${c._id}`, label: c.name })),
+  ].sort((a, b) => a.label.localeCompare(b.label));
+  const [partyType, partyId] = party.split(":");
+  const filtered = Boolean(party || from || to || minAmount || maxAmount);
+  const clearFilters = () => {
+    setParty("");
+    setFrom("");
+    setTo("");
+    setMinAmount("");
+    setMaxAmount("");
+    if (params.get("project")) {
+      const next = new URLSearchParams(params);
+      next.delete("project");
+      setParams(next, { replace: true });
+    }
+  };
 
   // Debounce typing so we do not query on every keystroke
   const [debounced, setDebounced] = useState(search);
@@ -32,14 +58,18 @@ const Invoices = () => {
     const t = setTimeout(() => setDebounced(search), 300);
     return () => clearTimeout(t);
   }, [search]);
-  useEffect(() => setPage(1), [debounced, tab, project, division]);
+  useEffect(() => setPage(1), [debounced, tab, party, division, from, to, minAmount, maxAmount]);
 
   const query = {
     page,
     limit: 20,
     search: debounced,
-    project,
+    ...(partyType === "client" ? { project: partyId } : partyType === "account" ? { accountClient: partyId } : {}),
     division,
+    from,
+    to,
+    minAmount,
+    maxAmount,
     ...(tab === "overdue" ? { overdue: "true" } : tab ? { status: tab } : {}),
   };
   const { data, isLoading, isError, error, refetch } = useInvoices(query);
@@ -48,6 +78,13 @@ const Invoices = () => {
   // The copy is a new draft; open it so it can be checked and sent
   const copy = (id) => duplicate.mutateAsync(id).then((r) => navigate(`/accounts/invoices/${r.invoice._id}`)).catch(() => {});
   const stats = statsData?.stats;
+  const badRange = (from && to && from > to) || (minAmount !== "" && maxAmount !== "" && Number(minAmount) > Number(maxAmount));
+
+  const exportCsv = () =>
+    downloadCsv(`sales-bills-${toInputDate(new Date())}.csv`, [
+      ["Invoice", "Date", "Due", "Party", "Department", "Status", "Amount", "Paid", "Balance"],
+      ...(data?.invoices || []).map((r) => [r.number, toInputDate(r.issueDate), toInputDate(r.dueDate), r.client?.name || "", r.division === "academy" ? "Academy" : "Agency", r.isOverdue ? "overdue" : r.status, r.totals?.payable, r.amountPaid, r.status === "draft" ? 0 : r.balance]),
+    ]);
 
   const setTab = (value) => {
     const next = new URLSearchParams(params);
@@ -62,11 +99,14 @@ const Invoices = () => {
         title="Invoices"
         subtitle="Bill clients, track what is owed and record payments."
         actions={
-          permissions.manageInvoices && (
-            <button className={btnPrimary} onClick={() => navigate("/accounts/invoices/new")}>
-              <FiPlus /> New invoice
-            </button>
-          )
+          <>
+            <button className={btnGhost} onClick={exportCsv} disabled={!data?.invoices?.length}><FiDownload /> Export page</button>
+            {permissions.manageInvoices && (
+              <button className={btnPrimary} onClick={() => navigate("/accounts/invoices/new")}>
+                <FiPlus /> New invoice
+              </button>
+            )}
+          </>
         }
       />
 
@@ -91,6 +131,46 @@ const Invoices = () => {
           </div>
         </div>
 
+        <div className="flex flex-wrap items-end gap-3 px-4 py-3 border-b border-slate-100" role="group" aria-label="Filters">
+          <div className="w-52">
+            <span className="block text-[11px] font-semibold text-slate-500 mb-1">Party</span>
+            <SearchableSelect
+              value={party}
+              onChange={setParty}
+              options={partyOptions}
+              placeholder="All parties"
+              searchPlaceholder="Search clients…"
+              clearLabel="All parties"
+              emptyText="No client found"
+            />
+          </div>
+          <label className="block">
+            <span className="block text-[11px] font-semibold text-slate-500 mb-1">From date</span>
+            <input type="date" className={`${inputCls} !w-40`} value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} aria-label="From date" />
+          </label>
+          <label className="block">
+            <span className="block text-[11px] font-semibold text-slate-500 mb-1">To date</span>
+            <input type="date" className={`${inputCls} !w-40`} value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-label="To date" />
+          </label>
+          <label className="block">
+            <span className="block text-[11px] font-semibold text-slate-500 mb-1">Amount from</span>
+            <input type="number" min="0" step="any" className={`${inputCls} !w-32`} value={minAmount} placeholder="0" onChange={(e) => setMinAmount(e.target.value)} aria-label="Smallest amount" />
+          </label>
+          <label className="block">
+            <span className="block text-[11px] font-semibold text-slate-500 mb-1">Amount to</span>
+            <input type="number" min="0" step="any" className={`${inputCls} !w-32`} value={maxAmount} placeholder="Any" onChange={(e) => setMaxAmount(e.target.value)} aria-label="Largest amount" />
+          </label>
+          {filtered && (
+            <button type="button" className={`${btnGhost} !h-10`} onClick={clearFilters}><FiX /> Clear filters</button>
+          )}
+          {badRange && <p className="text-xs text-red-600 pb-2" role="alert">The start is after the end.</p>}
+        </div>
+        {data?.summary && (
+          <p className="px-4 py-2 text-xs text-slate-500 border-b border-slate-100" aria-live="polite">
+            {data.total} bill{data.total === 1 ? "" : "s"}{filtered ? " match" : ""} · billed <b className="text-slate-700">{fmtMoney(data.summary.total, symbol)}</b> · received <b className="text-slate-700">{fmtMoney(data.summary.paid, symbol)}</b> · balance <b className="text-slate-700">{fmtMoney(data.summary.balance, symbol)}</b>
+          </p>
+        )}
+
         {isLoading ? (
           <Spinner />
         ) : isError ? (
@@ -103,9 +183,9 @@ const Invoices = () => {
               empty={
                 <EmptyState
                   icon={FiFileText}
-                  title={tab || search ? "No invoices match" : "No invoices yet"}
-                  text={tab || search ? "Try a different filter." : "Create your first invoice to start tracking payments."}
-                  action={!tab && !search && permissions.manageInvoices && <button className={btnPrimary} onClick={() => navigate("/accounts/invoices/new")}><FiPlus /> New invoice</button>}
+                  title={tab || search || filtered ? "No invoices match" : "No invoices yet"}
+                  text={tab || search || filtered ? "Try a different filter." : "Create your first invoice to start tracking payments."}
+                  action={!tab && !search && !filtered && permissions.manageInvoices && <button className={btnPrimary} onClick={() => navigate("/accounts/invoices/new")}><FiPlus /> New invoice</button>}
                 />
               }
               columns={[
