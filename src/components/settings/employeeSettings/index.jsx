@@ -463,9 +463,12 @@ const Vacations = ({ employeeId, selectedMonth, selectedYear, employee }) => {
                   reason: vacation.reason,
                   project: vacation.project?.name,
                   createdAt: vacation.createdAt,
-                  approvedBy: vacation.approvedBy
-                    ? `${vacation.approvedBy.firstName} ${vacation.approvedBy.lastName}`
-                    : null,
+                  decidedAt: vacation.decidedAt,
+                  approvedBy:
+                    vacation.approvedByName ||
+                    (vacation.approvedBy
+                      ? `${vacation.approvedBy.firstName || ""} ${vacation.approvedBy.lastName || ""}`.trim()
+                      : null),
                 }}
               />
             ))

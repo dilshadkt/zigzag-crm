@@ -1,6 +1,8 @@
 import React from "react";
 import { format, differenceInCalendarDays } from "date-fns";
 
+const formatStamp = (value) => format(new Date(value), "MMM d, yyyy, h:mm a");
+
 const LeaveCard = ({ request }) => {
   // Set color based on leave type
   const getTypeColor = () => {
@@ -83,6 +85,19 @@ const LeaveCard = ({ request }) => {
             Reason: {request.reason}
           </p>
         )}
+        {request?.createdAt && (
+          <p className="text-xs text-gray-500 mt-1">
+            Applied on: {formatStamp(request.createdAt)}
+          </p>
+        )}
+        {(request?.status === "approved" || request?.status === "rejected") &&
+          (request?.approvedBy || request?.decidedAt) && (
+            <p className="text-xs text-gray-500 mt-1">
+              {request.status === "approved" ? "Approved" : "Rejected"}
+              {request.approvedBy ? ` by ${request.approvedBy}` : ""}
+              {request.decidedAt ? ` on ${formatStamp(request.decidedAt)}` : ""}
+            </p>
+          )}
       </div>
       <div className="col-span-2 grid grid-cols-4 w-full">
         <div className="flex flex-col gap-y-2">

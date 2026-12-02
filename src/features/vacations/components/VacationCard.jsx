@@ -45,6 +45,9 @@ const leaveLengthLabel = (request) => {
   return days > 1 ? `${days} days` : "Full day";
 };
 
+// "Dec 02, 2026, 3:45 PM"
+const formatStamp = (value) => format(new Date(value), "MMM dd, yyyy, h:mm a");
+
 const mapEmployeeVacations =(vacations = []) =>
   vacations.map((vacation) => ({
     id: vacation.id || vacation._id,
@@ -57,7 +60,13 @@ const mapEmployeeVacations =(vacations = []) =>
     isHalfDay: vacation.isHalfDay || false,
     halfDayType: vacation.halfDayType || null,
     reason: vacation.reason,
-    approvedByName: vacation.approvedByName || null,
+    createdAt: vacation.createdAt || null,
+    decidedAt: vacation.decidedAt || null,
+    approvedByName:
+      vacation.approvedByName ||
+      (vacation.approvedBy
+        ? `${vacation.approvedBy.firstName || ""} ${vacation.approvedBy.lastName || ""}`.trim() || null
+        : null),
     project: vacation.project
       ? { id: vacation.project.id || vacation.project._id, name: vacation.project.name }
       : null,
@@ -264,10 +273,23 @@ const VacationCard = ({
                     )}
                   </div>
 
-                  {request.status === "approved" && request.approvedByName && (
+                  {request.createdAt && (
                     <p className="text-[10px] text-gray-500 leading-snug">
-                      <span className="font-semibold text-gray-600">Approved by: </span>
+                      <span className="font-semibold text-gray-600">Applied on: </span>
+                      {formatStamp(request.createdAt)}
+                    </p>
+                  )}
+
+                  {(request.status === "approved" || request.status === "rejected") &&
+                    (request.approvedByName || request.decidedAt) && (
+                    <p className="text-[10px] text-gray-500 leading-snug">
+                      <span className="font-semibold text-gray-600">
+                        {request.status === "approved" ? "Approved" : "Rejected"}
+                        {request.approvedByName ? " by: " : " on: "}
+                      </span>
                       {request.approvedByName}
+                      {request.approvedByName && request.decidedAt ? " · " : ""}
+                      {request.decidedAt ? formatStamp(request.decidedAt) : ""}
                     </p>
                   )}
 

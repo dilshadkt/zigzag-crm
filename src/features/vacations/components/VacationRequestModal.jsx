@@ -139,6 +139,12 @@ const VacationRequestModal = ({ onClose }) => {
       return;
     }
 
+    if (!formData.reason.trim()) {
+      setSubmitError("Please give a reason for the leave request.");
+      setIsSubmitting(false);
+      return;
+    }
+
     if (conflictMessage) {
       setSubmitError(conflictMessage);
       setIsSubmitting(false);
@@ -150,7 +156,7 @@ const VacationRequestModal = ({ onClose }) => {
         ...formData,
         startDate: new Date(formData.startDate).toISOString(),
         endDate: new Date(formData.endDate).toISOString(),
-        reason: formData.reason,
+        reason: formData.reason.trim(),
         project: formData.project || undefined,
         employeeId: formData.employeeId || undefined,
         isHalfDay: formData.isHalfDay,
@@ -413,11 +419,12 @@ const VacationRequestModal = ({ onClose }) => {
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3 ml-1">Reason</label>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3 ml-1">Reason <span className="text-rose-500">*</span></label>
                 <textarea
                   name="reason"
                   value={formData.reason}
                   onChange={handleChange}
+                  required
                   placeholder="Explain your leave request..."
                   className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-xs focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all outline-none min-h-[80px] sm:min-h-[90px] resize-none font-medium text-slate-600"
                 />
