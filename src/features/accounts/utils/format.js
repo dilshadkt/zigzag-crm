@@ -195,6 +195,15 @@ export const PAYMENT_METHODS = [
   { value: "card", label: "Card" },
   { value: "other", label: "Other" },
 ];
+// What a payment to an investor is
+export const RETURN_KINDS = [
+  { value: "profit_share", label: "Profit share" },
+  { value: "interest", label: "Interest" },
+  { value: "principal", label: "Capital returned" },
+  { value: "other", label: "Other" },
+];
+export const returnKindLabel = (v) => RETURN_KINDS.find((k) => k.value === v)?.label || "Profit share";
+
 export const methodLabel = (v) => PAYMENT_METHODS.find((m) => m.value === v)?.label || v || "—";
 
 export const TAX_MODES = [

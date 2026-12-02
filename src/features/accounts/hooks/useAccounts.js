@@ -72,6 +72,8 @@ export const useSendInvoice = () =>
 export const useMarkInvoiceSent = () => useWrite(accountsApi.markInvoiceSent, { success: "Marked as sent" });
 export const useAddPayment = () =>
   useWrite(({ id, data }) => accountsApi.addPayment(id, data), { success: "Payment recorded" });
+export const useUpdateInvoicePayment = () =>
+  useWrite(({ id, paymentId, data }) => accountsApi.updateInvoicePayment(id, paymentId, data), { success: "Payment updated" });
 export const useRemovePayment = () =>
   useWrite(({ id, paymentId }) => accountsApi.removePayment(id, paymentId), { success: "Payment removed" });
 export const useVoidInvoice = () =>
@@ -139,6 +141,22 @@ export const useUpdateStaff = () =>
 export const useMoveVendorToStaff = () =>
   useWrite(({ id, vendorId }) => accountsApi.moveVendorToStaff(id, vendorId), { success: (d) => `Moved to ${d.staff.name}` });
 export const useCreatePayment = () => useWrite(accountsApi.createPayment, { success: "Payment recorded" });
+export const useUpdatePayment = (success = "Payment updated") =>
+  useWrite(({ id, data }) => accountsApi.updatePayment(id, data), { success });
+// target: { expense } or { invoice }
+export const useLinkablePayments = (target, enabled = true) =>
+  useRead("linkable-payments", accountsApi.linkablePayments, target, { enabled: !!target && enabled, refetchOnMount: "always" });
+export const useOpenInvoices = (client, enabled = true) =>
+  useRead("open-invoices", accountsApi.openInvoices, client, { enabled: !!client && enabled });
+
+// Investors: money put into the company, and what was paid back on it
+export const useInvestors = (params, enabled = true) =>
+  useRead("investors", accountsApi.investors, params, { enabled, placeholderData: (prev) => prev });
+export const useInvestor = (id) => useRead("investor", accountsApi.investor, id, { enabled: !!id });
+export const useCreateInvestor = () => useWrite(accountsApi.createInvestor, { success: "Investor added" });
+export const useUpdateInvestor = () =>
+  useWrite(({ id, data }) => accountsApi.updateInvestor(id, data), { success: "Investor updated" });
+export const useDeleteInvestor = () => useWrite(accountsApi.deleteInvestor, { success: "Investor deleted" });
 export const useDeletePayment = () => useWrite(accountsApi.deletePayment, { success: "Payment deleted" });
 
 // Assets the company bought, with their depreciation

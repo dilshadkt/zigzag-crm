@@ -13,16 +13,20 @@ import {
   useDeleteExpense,
   useDeleteVendor,
   useRemoveExpenseCategory,
+  useExpense,
   useExpenses,
   useExpenseDescriptions,
   useSetExpenseStatus,
   useUpdateExpense,
+  useUpdatePayment,
   useVendors,
 } from "../hooks/useAccounts";
 import VendorDrawer from "../components/VendorDrawer";
 import ItemPicker from "../components/ItemPicker";
 import ClientDrawer from "../components/ClientDrawer";
 import { useMarkUnpaid } from "../components/MarkUnpaid";
+import LinkPaymentModal, { PaymentLinkChip, paymentLinkState } from "../components/LinkPayment";
+import { PaymentDrawer } from "./Payments";
 import { DivisionBadge, DivisionFilter, DivisionSelect } from "../components/Division";
 import SearchableSelect from "../components/SearchableSelect";
 import SuggestInput from "../components/SuggestInput";
@@ -157,6 +161,65 @@ const paymentsFor = (expense) =>
  * `staff` is who a new one is paid to, when opened from the Staff section, and
  * `copyOf` is the record a new one starts from.
  */
+/**
+ * Whether this bill has a Payment Out against it, with the payments that are, and the
+ * ways to tie one to it. Shown when an existing expense or purchase is opened.
+ */
+const ExpensePaymentPanel = ({ expense, onLink, onRecord }) => {
+  const { symbol } = useAccountsContext();
+  const { data, isLoading } = useExpense(expense._id);
+  const unlink = useUpdatePayment("Payment unlinked from the bill");
+  const detail = data?.expense || expense;
+  const linked = data?.linkedPayments || [];
+  const merged = { ...detail, linkedPaid: data ? data.linkedPaid : expense.linkedPaid || 0 };
+  const due = data ? data.balanceDue : Math.max(detail.total - (merged.linkedPaid || 0), 0);
+  const canPay = ["approved", "paid"].includes(detail.status);
+  const state = paymentLinkState(merged);
+  const note = isLoading
+    ? "Checking…"
+    : state === "linked"
+      ? `Paid in full through ${linked.length} payment${linked.length === 1 ? "" : "s"} under Payments.`
+      : state === "part"
+        ? `${fmtMoney(merged.linkedPaid, symbol)} of ${fmtMoney(detail.total, symbol)} is covered by payments. ${fmtMoney(due, symbol)} is still to pay.`
+        : detail.status === "paid"
+          ? "Marked paid, but no Payment Out is recorded against it. Link one so the payment can be traced."
+          : canPay
+            ? "No payment has been made for this bill yet."
+            : "Approve this bill before linking a payment to it.";
+
+  return (
+    <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3" aria-label="Payment Out">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-bold text-slate-800">Payment Out</h4>
+        {!isLoading && <PaymentLinkChip expense={merged} symbol={symbol} detail />}
+      </div>
+      <p className="mt-1 text-xs text-slate-500">{note}</p>
+      {linked.length > 0 && (
+        <ul className="mt-2 divide-y divide-slate-100 rounded-lg bg-white border border-slate-100" aria-label="Linked payments">
+          {linked.map((p) => (
+            <li key={p._id} className="flex items-center justify-between gap-2 px-3 py-2">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-700 truncate">{p.paidTo || "Payment"} · {fmtDate(p.date)}</p>
+                <p className="text-[11px] text-slate-400 truncate">{[methodLabel(p.method), p.reference].filter(Boolean).join(" · ")}</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-sm font-semibold text-slate-800">{fmtMoney(p.amount, symbol)}</span>
+                <button type="button" className={btnSmall} disabled={unlink.isPending} onClick={() => unlink.mutate({ id: p._id, data: { expense: null } })} aria-label={`Unlink ${fmtMoney(p.amount, symbol)} payment`}>Unlink</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canPay && !isLoading && due > 0.009 && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" className={btnSmall} onClick={onLink}>Link existing payment</button>
+          <button type="button" className={btnSmall} onClick={() => onRecord({ ...detail, balanceDue: due, linkedPaid: merged.linkedPaid })}>Record payment out</button>
+        </div>
+      )}
+    </section>
+  );
+};
+
 export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staff, copyOf }) => {
   const { settings, symbol, permissions } = useAccountsContext();
   const create = useCreateExpense();
@@ -172,6 +235,8 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
   const { data: itemData } = useItems({ type: "expense" }, isOpen);
   const createItem = useCreateItem();
   const [toRemove, setToRemove] = useState(null);
+  const [linking, setLinking] = useState(false);
+  const [recording, setRecording] = useState(null);
   const deleteVendor = useDeleteVendor();
   const addCategoryMutation = useAddExpenseCategory();
   const removeCategoryMutation = useRemoveExpenseCategory();
@@ -474,6 +539,9 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
       }
     >
       <form onSubmit={submit} className="space-y-3">
+        {expense && !expense.asset?.alreadyOwned && (
+          <ExpensePaymentPanel expense={expense} onLink={() => setLinking(true)} onRecord={setRecording} />
+        )}
         {isAsset && !expense && (
           <label className="flex items-start gap-2 text-sm text-slate-700 p-3 rounded-xl bg-slate-50">
             <input type="checkbox" className="mt-1" checked={form.asset.alreadyOwned} onChange={(e) => setAsset({ alreadyOwned: e.target.checked })} />
@@ -742,6 +810,12 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
       onClose={() => setAddingVendor(false)}
       onSaved={(vendor) => set({ vendorRef: vendor._id })}
     />
+    {expense && (
+      <>
+        <LinkPaymentModal isOpen={linking} onClose={() => setLinking(false)} expense={expense} />
+        <PaymentDrawer isOpen={!!recording} forExpense={recording} onClose={() => setRecording(null)} />
+      </>
+    )}
     <ClientDrawer
       isOpen={addingClient}
       initialName={newClientName}
@@ -909,6 +983,9 @@ const Expenses = ({ view = "expenses" }) => {
                     <StatusBadge status={r.status} map={EXPENSE_STATUS} />
                     {r.status === "approved" && r.linkedPaid > 0 && (
                       <p className="mt-0.5 text-[11px] text-slate-400 whitespace-nowrap">{fmtMoney(r.linkedPaid, symbol)} paid · {fmtMoney(r.total - r.linkedPaid, symbol)} due</p>
+                    )}
+                    {["approved", "paid"].includes(r.status) && !r.asset?.alreadyOwned && (
+                      <div className="mt-1"><PaymentLinkChip expense={r} symbol={symbol} /></div>
                     )}
                   </div>
                 ) },

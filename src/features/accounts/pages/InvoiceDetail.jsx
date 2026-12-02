@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { FiCopy, FiDollarSign, FiEdit2, FiMail, FiMoreHorizontal, FiRepeat, FiTrash2 } from "react-icons/fi";
+import { FiCopy, FiDollarSign, FiEdit2, FiLink2, FiMail, FiMoreHorizontal, FiRepeat, FiTrash2 } from "react-icons/fi";
 import Modal from "../../../components/shared/modal";
 import { accountsApi } from "../api/accountsApi";
 import { useAccountsContext } from "../context";
@@ -15,6 +15,8 @@ import {
   useSendInvoice,
   useSetInvoiceTemplate,
   useSetRecurring,
+  useUpdateInvoicePayment,
+  useUpdatePayment,
   useVoidInvoice,
 } from "../hooks/useAccounts";
 import { INVOICE_STATUS, PAYMENT_METHODS, divisionLabel, divisionOf, fmtDate, fmtMoney, methodLabel, toInputDate } from "../utils/format";
@@ -23,28 +25,36 @@ import { resolveTemplate } from "../utils/templates";
 import { PdfButtons, TemplatePicker } from "../components/DocumentActions";
 import DocumentView from "../components/DocumentView";
 import SendDocumentModal from "../components/SendDocumentModal";
+import LinkPaymentModal from "../components/LinkPayment";
 import { Card, ConfirmModal, ErrorState, Field, PageHeader, Spinner, StatusBadge, btnGhost, btnPrimary, btnSmall, inputCls, selectCls } from "../components/ui";
 
-const PaymentModal = ({ invoice, isOpen, onClose }) => {
+// Records a payment on the invoice, or (with `payment`) changes one already on it
+const PaymentModal = ({ invoice, isOpen, onClose, payment }) => {
   const add = useAddPayment();
+  const edit = useUpdateInvoicePayment();
   const [form, setForm] = useState({ amount: "", date: toInputDate(new Date()), method: "bank_transfer", reference: "", notes: "" });
   React.useEffect(() => {
-    if (isOpen) setForm({ amount: invoice?.balance || "", date: toInputDate(new Date()), method: "bank_transfer", reference: "", notes: "" });
-  }, [isOpen, invoice?.balance]);
+    if (!isOpen) return;
+    setForm(payment
+      ? { amount: String(payment.amount), date: toInputDate(payment.date), method: payment.method || "bank_transfer", reference: payment.reference || "", notes: payment.notes || "" }
+      : { amount: invoice?.balance || "", date: toInputDate(new Date()), method: "bank_transfer", reference: "", notes: "" });
+  }, [isOpen, invoice?.balance, payment]);
 
+  const busy = add.isPending || edit.isPending;
   const submit = async (e) => {
     e.preventDefault();
     try {
-      await add.mutateAsync({ id: invoice._id, data: { ...form, amount: Number(form.amount) } });
+      if (payment) await edit.mutateAsync({ id: invoice._id, paymentId: payment._id, data: { ...form, amount: Number(form.amount) } });
+      else await add.mutateAsync({ id: invoice._id, data: { ...form, amount: Number(form.amount) } });
       onClose();
     } catch {
       /* toast shown by the hook */
     }
   };
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Record payment">
+    <Modal isOpen={isOpen} onClose={onClose} title={payment ? "Edit payment" : "Record payment"}>
       <form onSubmit={submit} className="pt-4 space-y-3">
-        <p className="text-xs text-slate-500">Balance due: <b>{fmtMoney(invoice?.balance, invoice?.currencySymbol)}</b></p>
+        <p className="text-xs text-slate-500">Balance due: <b>{fmtMoney((invoice?.balance || 0) + (payment?.amount || 0), invoice?.currencySymbol)}</b>{payment ? " (with this payment taken off)" : ""}</p>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Amount received" required>
             <input type="number" min="0.01" step="any" className={inputCls} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} autoFocus />
@@ -68,8 +78,8 @@ const PaymentModal = ({ invoice, isOpen, onClose }) => {
         </Field>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
-          <button type="submit" className={btnPrimary} disabled={add.isPending || !(Number(form.amount) > 0)}>
-            {add.isPending ? "Saving…" : "Record payment"}
+          <button type="submit" className={btnPrimary} disabled={busy || !(Number(form.amount) > 0)}>
+            {busy ? "Saving…" : payment ? "Save changes" : "Record payment"}
           </button>
         </div>
       </form>
@@ -151,6 +161,8 @@ const InvoiceDetail = () => {
   const [modal, setModal] = useState(null); // payment | send | recurring | void | delete | removePayment
   const [menuOpen, setMenuOpen] = useState(false);
   const [paymentToRemove, setPaymentToRemove] = useState(null);
+  const [paymentToEdit, setPaymentToEdit] = useState(null);
+  const unlinkPayment = useUpdatePayment("Payment unlinked from the invoice. It stays under Payments as an advance.");
 
   const send = useSendInvoice();
   const markSent = useMarkInvoiceSent();
@@ -253,7 +265,12 @@ const InvoiceDetail = () => {
             )}
           </Card>
 
-          <Card title="Payments received">
+          <Card
+            title="Payments received"
+            actions={editable && invoice.balance > 0.009 && (invoice.project || invoice.accountClient) ? (
+              <button className={btnSmall} onClick={() => setModal("link")}><FiLink2 className="w-3.5 h-3.5" /> Link a payment in</button>
+            ) : undefined}
+          >
             {invoice.payments?.length ? (
               <ul className="divide-y divide-slate-100">
                 {invoice.payments.map((p) => (
@@ -262,11 +279,21 @@ const InvoiceDetail = () => {
                       <p className="text-sm font-semibold text-slate-800 tabular-nums">{fmtMoney(p.amount, sym)}</p>
                       <p className="text-xs text-slate-500">{fmtDate(p.date)} · {methodLabel(p.method)}{p.reference ? ` · ${p.reference}` : ""}</p>
                       <p className="text-[11px] text-slate-400">{p.receiptNumber}{p.recordedBy ? ` · by ${p.recordedBy.firstName}` : ""}</p>
+                      {p.ledgerId && <p className="text-[11px] text-slate-400">Recorded under Payments</p>}
                     </div>
                     {editable && (
-                      <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" onClick={() => setPaymentToRemove(p)} aria-label="Delete payment">
-                        <FiTrash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" onClick={() => setPaymentToEdit(p)} aria-label={`Edit payment of ${fmtMoney(p.amount, sym)}`}>
+                          <FiEdit2 className="w-3.5 h-3.5" />
+                        </button>
+                        {p.ledgerId ? (
+                          <button className={btnSmall} disabled={unlinkPayment.isPending} onClick={() => unlinkPayment.mutate({ id: p.ledgerId, data: { invoice: null } })} aria-label={`Unlink payment of ${fmtMoney(p.amount, sym)}`}>Unlink</button>
+                        ) : (
+                          <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" onClick={() => setPaymentToRemove(p)} aria-label="Delete payment">
+                            <FiTrash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     )}
                   </li>
                 ))}
@@ -308,6 +335,8 @@ const InvoiceDetail = () => {
       </div>
 
       <PaymentModal invoice={invoice} isOpen={modal === "payment"} onClose={() => setModal(null)} />
+      <PaymentModal invoice={invoice} isOpen={!!paymentToEdit} payment={paymentToEdit} onClose={() => setPaymentToEdit(null)} />
+      <LinkPaymentModal isOpen={modal === "link"} invoice={invoice} onClose={() => setModal(null)} />
       <RecurringModal invoice={invoice} isOpen={modal === "recurring"} onClose={() => setModal(null)} />
       <SendDocumentModal
         isOpen={modal === "send"}

@@ -17,6 +17,7 @@ import Payments from "./pages/Payments";
 import Assets from "./pages/Assets";
 import Items from "./pages/Items";
 import Staff from "./pages/Staff";
+import Investor from "./pages/Investor";
 import Payroll from "./pages/Payroll";
 import PayrollRun from "./pages/PayrollRun";
 import Reports from "./pages/Reports";
@@ -51,7 +52,7 @@ const Accounts = () => {
     { to: "/accounts/invoices", label: "Invoices", show: p.view },
     { to: "/accounts/proposals", label: "Proposals", show: p.view },
     // `also`: a client's or staff member's page lives under another path but belongs to this tab
-    { to: "/accounts/parties", label: "Parties", also: ["/accounts/clients/", "/accounts/staff/"], show: p.view },
+    { to: "/accounts/parties", label: "Parties", also: ["/accounts/clients/", "/accounts/staff/", "/accounts/investors/"], show: p.view },
     { to: "/accounts/items", label: "Items", show: p.view },
     { to: "/accounts/payments", label: "Payments", show: p.view },
     { to: "/accounts/expenses", label: "Expenses", show: p.view },
@@ -113,6 +114,7 @@ const Accounts = () => {
                 <Route path="items" element={<Items />} />
                 <Route path="staff" element={<Navigate to="/accounts/parties?type=staff" replace />} />
                 <Route path="staff/:staffId" element={<Staff />} />
+                <Route path="investors/:investorId" element={<Investor />} />
               </>
             )}
             {p.managePayroll && (

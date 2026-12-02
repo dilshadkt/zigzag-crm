@@ -36,6 +36,7 @@ export const accountsApi = {
   markInvoiceSent: (id) => post(`/invoices/${id}/mark-sent`),
   invoiceLink: (id) => get(`/invoices/${id}/share-link`, { baseUrl: origin() }),
   addPayment: (id, data) => post(`/invoices/${id}/payments`, data),
+  updateInvoicePayment: (id, paymentId, data) => put(`/invoices/${id}/payments/${paymentId}`, data),
   removePayment: (id, paymentId) => del(`/invoices/${id}/payments/${paymentId}`),
   voidInvoice: (id, reason) => post(`/invoices/${id}/void`, { reason }),
   setInvoiceTemplate: (id, templateId) => patch(`/invoices/${id}/template`, { templateId }),
@@ -60,8 +61,18 @@ export const accountsApi = {
   payments: (params) => get("/payments", params),
   // payee: { vendor } or { staff }
   openExpenses: (payee) => get("/payments/open-expenses", payee),
+  // client: { project } or { accountClient }
+  openInvoices: (client) => get("/payments/open-invoices", client),
+  // { expense } or { invoice }: payments that could be tied to it
+  linkablePayments: (target) => get("/payments/linkable", target),
   createPayment: (data) => post("/payments", data),
+  updatePayment: (id, data) => put(`/payments/${id}`, data),
   deletePayment: (id) => del(`/payments/${id}`),
+  investors: (params) => get("/investors", params),
+  investor: (id) => get(`/investors/${id}`),
+  createInvestor: (data) => post("/investors", data),
+  updateInvestor: (id, data) => put(`/investors/${id}`, data),
+  deleteInvestor: (id) => del(`/investors/${id}`),
   expenseDescriptions: () => get("/expenses/descriptions"),
   createExpense: (data) => post("/expenses", data),
   updateExpense: (id, data) => put(`/expenses/${id}`, data),

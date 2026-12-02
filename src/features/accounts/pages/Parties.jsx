@@ -2,15 +2,16 @@ import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FiEdit2, FiPlus, FiSearch, FiTrash2, FiUsers } from "react-icons/fi";
 import { useAccountsContext } from "../context";
-import { useAccountClients, useClients, useDeleteAccountClient, useDeleteVendor, useStaff, useStaffVendorMatches, useVendors } from "../hooks/useAccounts";
+import { useAccountClients, useClients, useDeleteAccountClient, useDeleteInvestor, useDeleteVendor, useInvestors, useStaff, useStaffVendorMatches, useVendors } from "../hooks/useAccounts";
 import { fmtMoney } from "../utils/format";
 import { ConfirmModal, EmptyState, ErrorState, PageHeader, SegmentedTabs, Spinner, Table, btnPrimary, inputCls } from "../components/ui";
 import VendorDrawer from "../components/VendorDrawer";
 import ClientDrawer from "../components/ClientDrawer";
+import InvestorDrawer from "../components/InvestorDrawer";
 import { StaffList } from "./Staff";
 import { StaffTypeBadge } from "../components/Division";
 
-const TYPES = ["client", "vendor", "staff"];
+const TYPES = ["client", "vendor", "staff", "investor"];
 
 const dash = <span className="text-slate-300">—</span>;
 
@@ -30,6 +31,7 @@ const Parties = () => {
   const [debounced, setDebounced] = useState("");
   const [drawer, setDrawer] = useState({ open: false, vendor: null });
   const [clientDrawer, setClientDrawer] = useState({ open: false, client: null });
+  const [investorDrawer, setInvestorDrawer] = useState({ open: false, investor: null });
   const [toDelete, setToDelete] = useState(null);
 
   useEffect(() => {
@@ -44,7 +46,9 @@ const Parties = () => {
   const staffQuery = useStaff();
   const removeVendor = useDeleteVendor();
   const removeClient = useDeleteAccountClient();
-  const remove = toDelete?.type === "client" ? removeClient : removeVendor;
+  const removeInvestor = useDeleteInvestor();
+  const investorQuery = useInvestors({ search: debounced });
+  const remove = toDelete?.type === "client" ? removeClient : toDelete?.type === "investor" ? removeInvestor : removeVendor;
 
   // `noProject` marks a client added here; it has no CRM project or detail page
   const clients = [
@@ -52,6 +56,7 @@ const Parties = () => {
     ...(otherQuery.data?.clients || []).map((c) => ({ ...c, type: "client", noProject: true })),
   ].sort((a, b) => a.name.localeCompare(b.name));
   const vendors = (vendorQuery.data?.vendors || []).map((v) => ({ ...v, type: "vendor" }));
+  const investors = (investorQuery.data?.investors || []).map((i) => ({ ...i, type: "investor" }));
   const needle = debounced.trim().toLowerCase();
   const staff = (staffQuery.data?.staff || [])
     .filter((s) => !needle || `${s.name} ${s.email || ""} ${s.phoneNumber || ""} ${s.position || ""}`.toLowerCase().includes(needle))
@@ -59,37 +64,42 @@ const Parties = () => {
   const rows =
     type === "client" ? clients
     : type === "vendor" ? vendors
-    : [...clients, ...vendors, ...staff].sort((a, b) => a.name.localeCompare(b.name));
+    : type === "investor" ? investors
+    : [...clients, ...vendors, ...investors, ...staff].sort((a, b) => a.name.localeCompare(b.name));
 
   const outstanding = clients.reduce((s, c) => s + c.outstanding, 0);
   const overdue = clients.reduce((s, c) => s + c.overdue, 0);
 
   const isLoading = clientQuery.isLoading || vendorQuery.isLoading;
   // The clients added here load separately: if only they fail, say so and still show the rest
-  const failed = clientQuery.isError ? clientQuery : vendorQuery.isError ? vendorQuery : null;
+  const failed = clientQuery.isError ? clientQuery : vendorQuery.isError ? vendorQuery : investorQuery.isError ? investorQuery : null;
 
   const openAdd = () => setDrawer({ open: true, vendor: null });
   const openEdit = (row) => {
     if (row.type === "client") setClientDrawer({ open: true, client: row });
+    else if (row.type === "investor") setInvestorDrawer({ open: true, investor: row });
     else setDrawer({ open: true, vendor: row });
   };
   // Staff are managed on their own page
-  const canEdit = (row) => (row.type === "client" ? Boolean(row.noProject) && canManageClients : row.type === "vendor" && canManage);
+  const canEdit = (row) => (row.type === "client" ? Boolean(row.noProject) && canManageClients : (row.type === "vendor" || row.type === "investor") && canManage);
 
   const openRow = (row) => {
     if (row.type === "staff") navigate(`/accounts/staff/${row._id}`);
+    else if (row.type === "investor") navigate(`/accounts/investors/${row._id}`);
     else if (row.type === "client" && !row.noProject) navigate(`/accounts/clients/${row._id}`);
     else if (canEdit(row)) openEdit(row);
   };
 
   const nameColumn = {
     key: "name",
-    title: type === "client" ? "Client" : type === "vendor" ? "Vendor" : "Party",
+    title: type === "client" ? "Client" : type === "vendor" ? "Vendor" : type === "investor" ? "Investor" : "Party",
     render: (r) => {
       const sub = r.noProject
         ? ["No project", r.contactName || r.phone || r.email].filter(Boolean).join(" · ")
         : r.type === "staff"
           ? [r.position, r.phoneNumber || r.email].filter(Boolean).join(" · ")
+        : r.type === "investor"
+          ? r.phone || r.email
         : r.type === "client"
           ? r.hasBilling ? r.billing?.legalName || "Billing profile set" : "No billing details yet"
           : r.gstin ? `GSTIN ${r.gstin}` : r.phone || r.email;
@@ -136,8 +146,8 @@ const Parties = () => {
       nameColumn,
       { key: "type", title: "Type", render: (r) => (
         r.type === "staff" ? <StaffTypeBadge type={r.employmentType} /> : (
-          <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${r.type === "client" ? "bg-slate-100 text-slate-700" : "bg-amber-50 text-amber-700"}`}>
-            {r.type === "client" ? "Client" : "Vendor"}
+          <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${r.type === "client" ? "bg-slate-100 text-slate-700" : r.type === "investor" ? "bg-violet-50 text-violet-700" : "bg-amber-50 text-amber-700"}`}>
+            {r.type === "client" ? "Client" : r.type === "investor" ? "Investor" : "Vendor"}
           </span>
         )
       ) },
@@ -145,7 +155,7 @@ const Parties = () => {
       outstandingCol,
       // Clients: costs charged to them. Vendors: what has been spent with them.
       { key: "expenses", title: "Expenses", align: "right", render: (r) => {
-        const amount = r.type === "client" ? r.expenses : r.type === "staff" ? r.totals?.expenses : r.totalSpent;
+        const amount = r.type === "client" ? r.expenses : r.type === "staff" ? r.totals?.expenses : r.type === "investor" ? 0 : r.totalSpent;
         return amount ? fmtMoney(amount, symbol) : dash;
       } },
       ...actions,
@@ -157,6 +167,18 @@ const Parties = () => {
       collected,
       outstandingCol,
       { key: "expenses", title: "Expenses", align: "right", render: (r) => (r.expenses ? fmtMoney(r.expenses, symbol) : dash) },
+      ...actions,
+    ],
+    investor: [
+      nameColumn,
+      { key: "contact", title: "Contact", render: (r) => (
+        r.phone || r.email
+          ? <div className="text-sm text-slate-600"><p>{r.phone}</p><p className="text-xs text-slate-400">{r.email}</p></div>
+          : dash
+      ) },
+      { key: "invested", title: "Invested", align: "right", render: (r) => fmtMoney(r.invested, symbol) },
+      { key: "returned", title: "Returned", align: "right", render: (r) => (r.returned ? fmtMoney(r.returned, symbol) : dash) },
+      { key: "outstanding", title: "Still invested", align: "right", render: (r) => <span className="font-semibold">{fmtMoney(r.outstanding, symbol)}</span> },
       ...actions,
     ],
     vendor: [
@@ -174,9 +196,11 @@ const Parties = () => {
 
   const emptyTitle = debounced
     ? "No parties match your search"
-    : type === "vendor" ? "No vendors yet" : type === "client" ? "No clients found" : "No parties yet";
+    : type === "vendor" ? "No vendors yet" : type === "investor" ? "No investors yet" : type === "client" ? "No clients found" : "No parties yet";
   const emptyText = debounced
     ? undefined
+    : type === "investor"
+      ? canManage ? "Add an investor, then record the money they put in and the returns you pay them." : undefined
     : type === "vendor"
       ? canManage ? "Add the suppliers you pay, then pick them on expenses and payments. Employees are under Staff." : undefined
       : canManageClients ? "Add a client to quote or bill them without creating a project." : undefined;
@@ -185,14 +209,17 @@ const Parties = () => {
     <div>
       <PageHeader
         title="Parties"
-        subtitle={`${clients.length} client${clients.length === 1 ? "" : "s"} · ${vendors.length} vendor${vendors.length === 1 ? "" : "s"} · ${staff.length} staff · ${fmtMoney(outstanding, symbol)} outstanding${overdue ? `, ${fmtMoney(overdue, symbol)} overdue` : ""}`}
+        subtitle={`${clients.length} client${clients.length === 1 ? "" : "s"} · ${vendors.length} vendor${vendors.length === 1 ? "" : "s"} · ${investors.length} investor${investors.length === 1 ? "" : "s"} · ${staff.length} staff · ${fmtMoney(outstanding, symbol)} outstanding${overdue ? `, ${fmtMoney(overdue, symbol)} overdue` : ""}`}
         actions={
           <>
-            {canManageClients && type !== "vendor" && type !== "staff" && (
+            {canManageClients && type !== "vendor" && type !== "staff" && type !== "investor" && (
               <button className={btnPrimary} onClick={() => setClientDrawer({ open: true, client: null })}><FiPlus /> Add client</button>
             )}
-            {canManage && type !== "client" && type !== "staff" && (
+            {canManage && type !== "client" && type !== "staff" && type !== "investor" && (
               <button className={btnPrimary} onClick={openAdd}><FiPlus /> Add vendor</button>
+            )}
+            {canManage && type === "investor" && (
+              <button className={btnPrimary} onClick={() => setInvestorDrawer({ open: true, investor: null })}><FiPlus /> Add investor</button>
             )}
           </>
         }
@@ -211,6 +238,7 @@ const Parties = () => {
               { value: "", label: "All" },
               { value: "client", label: "Clients" },
               { value: "vendor", label: "Vendors" },
+              { value: "investor", label: "Investors" },
               { value: "staff", label: "Staff" },
             ]}
           />
@@ -248,11 +276,12 @@ const Parties = () => {
       </div>
 
       <VendorDrawer isOpen={drawer.open} vendor={drawer.vendor} onClose={() => setDrawer({ open: false, vendor: null })} />
+      <InvestorDrawer isOpen={investorDrawer.open} investor={investorDrawer.investor} onClose={() => setInvestorDrawer({ open: false, investor: null })} />
       <ClientDrawer isOpen={clientDrawer.open} client={clientDrawer.client} onClose={() => setClientDrawer({ open: false, client: null })} />
       <ConfirmModal
         isOpen={!!toDelete}
         onClose={() => setToDelete(null)}
-        title={toDelete?.type === "client" ? "Delete this client?" : "Delete this vendor?"}
+        title={toDelete?.type === "client" ? "Delete this client?" : toDelete?.type === "investor" ? "Delete this investor?" : "Delete this vendor?"}
         message={toDelete ? `${toDelete.name} will be removed.` : ""}
         confirmLabel="Delete"
         danger
