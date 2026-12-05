@@ -99,6 +99,8 @@ const DepartmentTeamTasks = lazy(() => import("../pages/dashboard/DepartmentTeam
 const Leaderboard = lazy(() => import("../pages/Leaderboard"));
 const Integration = lazy(() => import("../pages/settings/Integration"));
 const SocialSettings = lazy(() => import("../pages/settings/SocialSettings"));
+const ClientWorkPage = lazy(() => import("../pages/dashboard/ClientDashboard/ClientWorkPage"));
+const PortalReviewPage = lazy(() => import("../pages/dashboard/ClientDashboard/PortalReviewPage"));
 
 import {
   ClientOverviewPage,
@@ -669,6 +671,9 @@ const AppRoutes = () => {
           <Route element={<ClientDashboard />}>
             <Route path="dashboard" element={<ClientStatsDashboardPage />} />
             <Route path="overview" element={<ClientOverviewPage />} />
+            <Route path="work" element={<ClientWorkPage />} />
+            <Route path="review" element={<PortalReviewPage />} />
+            <Route path="review/:itemId" element={<PortalReviewPage />} />
             <Route path="leads" element={<ClientLeadsPage />} />
             <Route path="leads/:leadId" element={<ClientLeadDetailsPage />} />
             <Route path="lead-reports" element={<ClientLeadReportsPage />} />

@@ -20,7 +20,6 @@
 :where(html[data-theme="dark"]) .bg-\[\#FAFCFE\] { background-color: #172236; }
 :where(html[data-theme="dark"]) .bg-\[\#e6efff\] { background-color: rgb(63 140 255 / 0.16); }
 :where(html[data-theme="dark"]) .bg-\[\#f4f9fd\] { background-color: #0b1220; }
-:where(html[data-theme="dark"]) .bg-\[\#f8fafc\] { background-color: #172236; }
 :where(html[data-theme="dark"]) .bg-gray-400 { background-color: #475a78; }
 :where(html[data-theme="dark"]) .bg-gray-500 { background-color: #56698a; }
 :where(html[data-theme="dark"]) .bg-gray-600 { background-color: #657a9c; }
@@ -151,9 +150,11 @@
 :where(html[data-theme="dark"]) .text-cyan-700 { color: var(--color-cyan-300); }
 :where(html[data-theme="dark"]) .text-emerald-600 { color: var(--color-emerald-400); }
 :where(html[data-theme="dark"]) .text-emerald-700 { color: var(--color-emerald-300); }
+:where(html[data-theme="dark"]) .text-emerald-700\/80 { color: color-mix(in oklab, var(--color-emerald-300) 80%, transparent); }
 :where(html[data-theme="dark"]) .text-emerald-800 { color: var(--color-emerald-300); }
 :where(html[data-theme="dark"]) .text-emerald-900 { color: var(--color-emerald-200); }
 :where(html[data-theme="dark"]) .text-fuchsia-600 { color: var(--color-fuchsia-400); }
+:where(html[data-theme="dark"]) .text-fuchsia-700 { color: var(--color-fuchsia-300); }
 :where(html[data-theme="dark"]) .text-gray-200 { color: #46577a; }
 :where(html[data-theme="dark"]) .text-gray-300 { color: #52637f; }
 :where(html[data-theme="dark"]) .text-green-600 { color: var(--color-green-400); }

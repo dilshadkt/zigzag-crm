@@ -30,7 +30,10 @@ export const usePortalSignIn = () => {
             isProfileComplete: true,
           })
         );
-        window.location.href = "/portal/dashboard";
+        // Back to the shared link they came from (same-site /portal/ paths only).
+        const redirect = searchParams.get("redirect") || "";
+        const safe = redirect.startsWith("/portal/") && !redirect.startsWith("/portal/login") && !redirect.includes("//");
+        window.location.href = safe ? redirect : "/portal/dashboard";
       } else {
         setErrors({ general: message || "Something went wrong" });
       }

@@ -1,12 +1,17 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { useUpdateSubTaskById, useCreateReworkEvent } from "../../../api/hooks";
+import { getCurrentClientReview } from "../../../lib/clientReview";
+import { useUpdateSubTaskById, useCreateReworkEvent, useMarkSentToClient } from "../../../api/hooks";
+import { formatDistanceToNow } from "date-fns";
 import ReworkReasonModal from "../../shared/reworkReasonModal";
 import WorkLinkModal from "../../shared/workLinkModal";
 import CampaignReportModal from "../../shared/campaignReportModal";
 import CategoryFieldsModal from "../../shared/CategoryFieldsModal";
 import ShootSubmitModal from "../../shared/ShootSubmitModal";
+import SendToClientModal from "../../shared/SendToClientModal";
+import { CLIENT_PREVIEW_ENABLED } from "../../../constants/clientPreview";
 import { toast } from "react-hot-toast";
-import { FiPlay, FiPause, FiSend, FiCheck, FiRotateCcw, FiChevronRight, FiFileText } from "react-icons/fi";
+import { FiPlay, FiPause, FiSend, FiCheck, FiRotateCcw, FiChevronRight, FiFileText, FiImage, FiLink } from "react-icons/fi";
+import { buildReviewLink, copyText } from "../../../lib/reviewLink";
 import { useSubmitSubTaskCampaignReport } from "../../../api/campaignDetails";
 import {
   getSubTaskCategoryFields,
@@ -29,6 +34,108 @@ const REVIEW_SUBMISSION_STATUSES = ["on-review", "approved", "client-approved", 
  *  - employee: Start / Pause / Resume / Timer / Submit for Review
  *  - reviewer: Approve / Reject / Forward to Client
  */
+// "Send to client" until the work has gone out, then who sent it and when.
+// Same state as the Client Review page (sentToClientAt / sentToClientBy).
+const SentToClientControl = ({ subtask, onOpen, isSending }) => {
+  if (subtask.sentToClientAt) {
+    const hasPreview = Boolean(subtask.clientPreview?.url);
+    const sender = [subtask.sentToClientBy?.firstName, subtask.sentToClientBy?.lastName]
+      .filter(Boolean)
+      .join(" ");
+    let timeAgo = "";
+    try {
+      timeAgo = formatDistanceToNow(new Date(subtask.sentToClientAt), {
+        addSuffix: true,
+      }).replace("about ", "");
+    } catch {
+      timeAgo = "";
+    }
+    const clientReview = getCurrentClientReview(subtask);
+    const decision = clientReview?.decision;
+    return (
+      <>
+      <span className="inline-flex max-w-full items-center gap-1.5">
+        <span
+          className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-teal-100 px-3 py-1.5 text-xs font-semibold text-teal-800"
+          title={`Sent to client${sender ? ` by ${sender}` : ""} on ${new Date(
+            subtask.sentToClientAt
+          ).toLocaleString()}`}
+        >
+          <FiSend className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">
+            Sent to client{sender ? ` · ${sender}` : ""}{timeAgo ? ` · ${timeAgo}` : ""}
+          </span>
+        </span>
+        <button
+          type="button"
+          onClick={async () => {
+            const ok = await copyText(buildReviewLink(subtask._id));
+            if (ok) toast.success("Review link copied. Send it to the client.");
+            else toast.error("Could not copy the link");
+          }}
+          title="Copy a link the client can open to review this work"
+          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-teal-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-teal-700 transition-colors hover:bg-teal-50"
+        >
+          <FiLink className="h-3.5 w-3.5" />
+          Copy link
+        </button>
+        {CLIENT_PREVIEW_ENABLED && (
+        <button
+          type="button"
+          onClick={onOpen}
+          title={hasPreview ? "Change the preview the client sees" : "Add a preview image for the client"}
+          className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+            hasPreview
+              ? "border-teal-200 bg-white text-teal-700 hover:bg-teal-50"
+              : "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100"
+          }`}
+        >
+          <FiImage className="h-3.5 w-3.5" />
+          {hasPreview ? "Preview" : "Add preview"}
+        </button>
+        )}
+      </span>
+      {decision && (
+        <div
+          className={`basis-full rounded-lg border px-3 py-2 text-xs ${
+            decision === "approved"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-red-200 bg-red-50 text-red-700"
+          }`}
+        >
+          <p className="font-semibold">
+            {decision === "approved" ? "Client approved this" : "Client asked for changes"}
+            {clientReview.decidedBy ? ` · ${clientReview.decidedBy}` : ""}
+            {clientReview.decidedAt
+              ? ` · ${new Date(clientReview.decidedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+              : ""}
+          </p>
+          {clientReview.comment && (
+            <p className="mt-0.5 whitespace-pre-wrap break-words">{clientReview.comment}</p>
+          )}
+          <p className="mt-0.5 opacity-75">
+            {decision === "approved"
+              ? "Use Client Approved to finish it."
+              : "Use Client Rejected to send it back for rework."}
+          </p>
+        </div>
+      )}
+      </>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      disabled={isSending}
+      className="flex items-center gap-1.5 px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg transition-all shadow-sm hover:shadow active:scale-95 disabled:opacity-50"
+    >
+      <FiSend className="w-3.5 h-3.5" />
+      {isSending ? "Sending..." : "Send to client"}
+    </button>
+  );
+};
+
 const SubtaskActionBar = ({
   subtask,
   parentTaskId,
@@ -42,6 +149,8 @@ const SubtaskActionBar = ({
   lockedReason = "",
 }) => {
   const updateMutation = useUpdateSubTaskById(subtask._id, parentTaskId);
+  const sendToClientMutation = useMarkSentToClient();
+  const [isSendModalOpen, setIsSendModalOpen] = useState(false);
   const reworkMutation = useCreateReworkEvent(parentTaskId);
   const submitCampaignReport = useSubmitSubTaskCampaignReport(subtask._id);
   const [elapsed, setElapsed] = useState(0);
@@ -520,7 +629,7 @@ const SubtaskActionBar = ({
   if (isReviewer && (status === "on-review" || status === "approved" || ((isAdmin || isCompany) && status === "client-approved"))) {
     return (
       <>
-        <div className="flex items-center gap-2 mt-3 pt-3 border-t border-dashed border-gray-200">
+        <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-dashed border-gray-200">
           {/* Timer display for reviewers */}
           {elapsed > 0 && (
             <div className="font-mono text-xs px-2.5 py-1 rounded-lg bg-gray-50 text-gray-500 border border-gray-200 flex items-center gap-1.5">
@@ -561,6 +670,55 @@ const SubtaskActionBar = ({
 
           {status === "approved" && isClientApprovalRequired && (
             <>
+              <SentToClientControl
+                subtask={subtask}
+                isSending={sendToClientMutation.isPending}
+                onOpen={() => {
+                  if (CLIENT_PREVIEW_ENABLED) {
+                    setIsSendModalOpen(true);
+                    return;
+                  }
+                  sendToClientMutation.mutate(
+                    { itemId: subtask._id, isSubtask: true },
+                    {
+                      onSuccess: (data) =>
+                        toast.success(data?.message || "Marked as sent to client"),
+                      onError: (error) =>
+                        toast.error(
+                          error?.response?.data?.message || "Failed to mark as sent to client"
+                        ),
+                    }
+                  );
+                }}
+              />
+              {CLIENT_PREVIEW_ENABLED && (
+              <SendToClientModal
+                isOpen={isSendModalOpen}
+                onClose={() => setIsSendModalOpen(false)}
+                title={subtask.title}
+                isSent={Boolean(subtask.sentToClientAt)}
+                existingPreviewUrl={subtask.clientPreview?.url || ""}
+                isSubmitting={sendToClientMutation.isPending}
+                onSubmit={({ previewUrl }) => {
+                  const wasSent = Boolean(subtask.sentToClientAt);
+                  sendToClientMutation.mutate(
+                    { itemId: subtask._id, isSubtask: true, previewUrl },
+                    {
+                      onSuccess: (data) => {
+                        toast.success(
+                          wasSent ? "Preview updated" : data?.message || "Marked as sent to client"
+                        );
+                        setIsSendModalOpen(false);
+                      },
+                      onError: (error) =>
+                        toast.error(
+                          error?.response?.data?.message || "Failed to mark as sent to client"
+                        ),
+                    }
+                  );
+                }}
+              />
+              )}
               <button
                 onClick={handleForwardToClient}
                 disabled={isUpdating}

@@ -90,7 +90,7 @@ const LeadDashboardPage = ({ viewMode = 'all', onNavigateToLeads, branchFilter, 
 
     const [selectedDays, setSelectedDays] = useState(saved.selectedDays ?? 7);
     const [selectedProject, setSelectedProject] = useState(isClient ? clientProjectId : (saved.selectedProject || "all"));
-    const [selectedCampaign, setSelectedCampaign] = useState(saved.selectedCampaign || "all");
+    const [selectedCampaign, setSelectedCampaign] = useState(isClient ? "all" : (saved.selectedCampaign || "all"));
     const [branchFilterState, setBranchFilterState] = useState(saved.branchFilter || "");
     const [showDatePicker, setShowDatePicker] = useState(false);
     const datePickerRef = useRef(null);
@@ -102,7 +102,7 @@ const LeadDashboardPage = ({ viewMode = 'all', onNavigateToLeads, branchFilter, 
             localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify({
                 selectedDays,
                 selectedProject: isClient ? undefined : selectedProject,
-                selectedCampaign,
+                selectedCampaign: isClient ? undefined : selectedCampaign,
                 branchFilter: branchFilterState,
                 dateRange: dateRange[0],
                 appliedDateRange: appliedDateRange[0],
@@ -357,7 +357,8 @@ const LeadDashboardPage = ({ viewMode = 'all', onNavigateToLeads, branchFilter, 
                         />
                     )}
 
-                    {/* Campaign Filter */}
+                    {/* Campaign Filter — clients always see data for all campaigns */}
+                    {!isClient && (
                     <div className="relative group">
                         <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#3f8cff] transition-colors">
                             <Megaphone className="w-3.5 h-3.5" />
@@ -374,6 +375,7 @@ const LeadDashboardPage = ({ viewMode = 'all', onNavigateToLeads, branchFilter, 
                             ))}
                         </select>
                     </div>
+                    )}
 
                     {/* Branch Filter — shown when selected project has branches */}
                     {showBranchFilter && (

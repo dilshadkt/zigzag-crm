@@ -21,6 +21,8 @@ import { useAuth } from "../../hooks/useAuth";
 import socketService from "../../services/socketService";
 import PrimaryButton from "../../components/shared/buttons/primaryButton";
 import Task from "../../components/shared/task";
+import SendToClientModal from "../../components/shared/SendToClientModal";
+import { CLIENT_PREVIEW_ENABLED } from "../../constants/clientPreview";
 import FilterMenu from "../../components/projects/FilterMenu";
 import { assetPath } from "../../utils/assetPath";
 import TaskQuickFilters from "../../components/tasks/TaskQuickFilters";
@@ -367,9 +369,13 @@ const ClientReview = () => {
             aValue = new Date(a.updatedAt || a.createdAt);
             bValue = new Date(b.updatedAt || b.createdAt);
             break;
-          default: // dueDate
+          default: {
+            // dueDate: earliest deadline first; items with no deadline go last
+            // whatever the direction.
+            if (!a.dueDate !== !b.dueDate) return a.dueDate ? -1 : 1;
             aValue = new Date(a.dueDate || 0);
             bValue = new Date(b.dueDate || 0);
+          }
         }
 
         if (filters.sortOrder === "desc") {
@@ -456,7 +462,12 @@ const ClientReview = () => {
       isSubtask && parentTaskId ? parentTaskId : task._id;
 
     if (projectId) {
-      navigate(`/projects/${projectId}/${destinationTaskId}`);
+      // For a subtask, ask the task page to scroll to that subtask.
+      navigate(
+        `/projects/${projectId}/${destinationTaskId}${
+          isSubtask && parentTaskId ? `?subtask=${task._id}` : ""
+        }`
+      );
       return;
     }
 
@@ -468,16 +479,26 @@ const ClientReview = () => {
     navigate(`/tasks/${task._id}`);
   };
 
-  const handleSendToClient = (task) => {
+  // With CLIENT_PREVIEW_ENABLED, sending (or changing the preview of a sent item)
+  // goes through a modal where the team adds a small preview image. Otherwise
+  // "Send to client" just sends.
+  const [sendModalTask, setSendModalTask] = useState(null);
+
+  const sendTask = (task, previewUrl) => {
     if (!task?._id || markSentMutation.isPending) return;
+    const wasSent = Boolean(task.sentToClientAt);
     markSentMutation.mutate(
       {
         itemId: task._id,
         isSubtask: task.type === "subtask" || Boolean(task.parentTask),
+        previewUrl,
       },
       {
         onSuccess: (data) => {
-          toast.success(data?.message || "Marked as sent to client");
+          toast.success(
+            wasSent ? "Preview updated" : data?.message || "Marked as sent to client"
+          );
+          setSendModalTask(null);
         },
         onError: (error) => {
           toast.error(
@@ -487,6 +508,13 @@ const ClientReview = () => {
       }
     );
   };
+
+  const openSendModal = (task) => {
+    if (!task?._id) return;
+    if (CLIENT_PREVIEW_ENABLED) setSendModalTask(task);
+    else sendTask(task);
+  };
+  const handleSendToClient = ({ previewUrl }) => sendTask(sendModalTask, previewUrl);
 
   const sentCounts = React.useMemo(() => {
     const tasks = clientReviewData?.tasks || [];
@@ -532,17 +560,20 @@ const ClientReview = () => {
       groups[monthKey].push(task);
     });
 
-    // Sort groups: reverse chronological order (newest month first)
+    // Month sections follow the chosen sort direction, so with the default
+    // "deadline, earliest first" the oldest month (overdue work) comes first
+    // instead of being pushed to the bottom.
+    const ascending = filters.sortOrder !== "desc";
     return Object.keys(groups).sort((a, b) => {
       if (a === "Other") return 1;
       if (b === "Other") return -1;
-      return b.localeCompare(a);
+      return ascending ? a.localeCompare(b) : b.localeCompare(a);
     }).map(key => ({
       key,
       title: formatMonthKey(key),
       tasks: groups[key]
     }));
-  }, [filteredTasks]);
+  }, [filteredTasks, filters.sortOrder]);
 
   if (isLoading) {
     return (
@@ -666,7 +697,7 @@ const ClientReview = () => {
                       >
                         <FiList className="text-sm" />
                         <span className="truncate">
-                          {filters.sortBy === "dueDate" && "Sort by Due Date"}
+                          {filters.sortBy === "dueDate" && "Deadline (earliest first)"}
                           {filters.sortBy === "updatedAt" && filters.sortOrder === "desc" && "Sort by Review Time (Newest)"}
                           {filters.sortBy === "updatedAt" && filters.sortOrder === "asc" && "Sort by Review Time (Oldest)"}
                         </span>
@@ -680,7 +711,7 @@ const ClientReview = () => {
                       {isSortDropdownOpen && (
                         <div className="absolute top-full right-0 mt-1 w-56 bg-white border border-gray-200 rounded-md shadow-lg z-50 py-1">
                           {[
-                            { value: "dueDate-asc", label: "Sort by Due Date" },
+                            { value: "dueDate-asc", label: "Deadline (earliest first)" },
                             { value: "updatedAt-desc", label: "Sort by Review Time (Newest)" },
                             { value: "updatedAt-asc", label: "Sort by Review Time (Oldest)" },
                           ].map((option) => {
@@ -743,7 +774,9 @@ const ClientReview = () => {
                           isBoardView={false}
                           index={index}
                           compact
-                          onSendToClient={handleSendToClient}
+                          showWorkPreview
+                          onSendToClient={openSendModal}
+                          onEditPreview={CLIENT_PREVIEW_ENABLED ? openSendModal : undefined}
                           isSendingToClient={
                             markSentMutation.isPending &&
                             markSentMutation.variables?.itemId === task._id
@@ -758,6 +791,18 @@ const ClientReview = () => {
           </div>
         </div>
       </div>
+
+      {CLIENT_PREVIEW_ENABLED && (
+      <SendToClientModal
+        isOpen={Boolean(sendModalTask)}
+        onClose={() => setSendModalTask(null)}
+        title={sendModalTask?.title}
+        isSent={Boolean(sendModalTask?.sentToClientAt)}
+        existingPreviewUrl={sendModalTask?.clientPreview?.url || ""}
+        isSubmitting={markSentMutation.isPending}
+        onSubmit={handleSendToClient}
+      />
+      )}
 
       <FilterMenu
         isOpen={showFilter}

@@ -163,7 +163,11 @@ const RealtimeAlertsProvider = () => {
             ? `/projects/${notification.data.projectId}/${notification.data.taskId}`
             : notification?.type === "digital_alert"
               ? notification?.data?.url || "/digital-dashboard?tab=radar"
-              : "/",
+              : notification?.type === "overtime_request"
+                ? "/attendance?overtime=pending"
+                : notification?.type === "overtime_reviewed"
+                  ? "/attendance"
+                  : "/",
         tag: `notif-${notification?._id || Date.now()}`,
       });
     };

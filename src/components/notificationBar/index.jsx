@@ -73,6 +73,8 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
       case "deadline_reminder":
       case "shoot_pending":
       case "project_deadline_reminder":
+      case "overtime_request":
+      case "overtime_reviewed":
         return "/icons/clock.svg";
       case "project_update":
         return "/icons/project.svg";
@@ -114,6 +116,9 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
         return "bg-teal-100 text-teal-600";
       case "meeting":
         return "bg-blue-100 text-blue-600";
+      case "overtime_request":
+      case "overtime_reviewed":
+        return "bg-violet-100 text-violet-600";
       default:
         return "bg-gray-100 text-gray-600";
     }
@@ -167,6 +172,13 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
         break;
       case "meeting":
         navigate("/meetings");
+        break;
+      case "overtime_request":
+        // The review drawer lives in the header, on every page
+        window.dispatchEvent(new CustomEvent("open-attendance-requests"));
+        break;
+      case "overtime_reviewed":
+        navigate("/attendance");
         break;
       default:
         break;

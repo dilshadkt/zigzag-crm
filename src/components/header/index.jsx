@@ -31,7 +31,10 @@ import MobileSidebar from "./components/MobileSidebar";
 import UserProfile from "./components/UserProfile";
 import NotificationBar from "../notificationBar";
 import AttendanceRequestsDrawer from "../../features/attendance/components/AttendanceRequestsDrawer";
-import { usePendingCorrectionRequests } from "../../features/attendance/hooks/useAttendanceMutations";
+import {
+  usePendingCorrectionRequests,
+  usePendingOvertimeRequests,
+} from "../../features/attendance/hooks/useAttendanceMutations";
 import { signOutOfApp } from "../../pwa/closeGuard";
 
 const DashboardHeader = () => {
@@ -82,6 +85,8 @@ const DashboardHeader = () => {
     endBreakError,
     isEndShiftBlocked,
     pendingTasksWithoutReasonCount,
+    overtimeRequest,
+    todaySubTasks,
   } = useAttendanceManager();
 
   // Prevent multiple modal opens
@@ -101,8 +106,29 @@ const DashboardHeader = () => {
     isCompanyAdmin || hasPermission("attendance", "edit");
   const { data: correctionRequestsData, isLoading: correctionRequestsLoading } =
     usePendingCorrectionRequests(canReviewAttendanceRequests);
-  const attendanceRequestCount = correctionRequestsData?.count || 0;
+  // Overtime requests: same people the API's checkPermissionOrHrAccess("attendance",
+  // "approve") lets through (its exact HR route entries, see features/vacations)
+  const hasHrAccess = (user?.positionDetails?.allowedRoutes || []).some(
+    (route) => route === "hr-dashboard" || route === "/hr-dashboard" || route === "*"
+  );
+  const canReviewOvertime =
+    isCompanyAdmin || hasHrAccess || hasPermission("attendance", "approve");
+  const { data: overtimeRequestsData, isLoading: overtimeRequestsLoading } =
+    usePendingOvertimeRequests(canReviewOvertime);
+  const overtimeRequests = overtimeRequestsData?.overtimeRequests || [];
+  const attendanceRequestCount =
+    (correctionRequestsData?.count || 0) + overtimeRequests.length;
   const attendanceRequests = correctionRequestsData?.requests || [];
+  const showAttendanceRequests = canReviewAttendanceRequests || canReviewOvertime;
+
+  // A new overtime request notification (bell or browser notification) opens the drawer
+  useEffect(() => {
+    if (!showAttendanceRequests) return undefined;
+    const open = () => setAttendanceRequestsOpen(true);
+    if (new URLSearchParams(window.location.search).get("overtime") === "pending") open();
+    window.addEventListener("open-attendance-requests", open);
+    return () => window.removeEventListener("open-attendance-requests", open);
+  }, [showAttendanceRequests]);
   const showHeaderActions = isCompanyAdmin || isShiftActive;
   const canAccessAdminDashboard = !isCompanyAdmin && hasAdminDashboardAccess();
 
@@ -409,6 +435,8 @@ const DashboardHeader = () => {
           isStartingBreak={isStartingBreak}
           isEndShiftBlocked={isEndShiftBlocked}
           pendingTasksWithoutReasonCount={pendingTasksWithoutReasonCount}
+          overtimeRequest={overtimeRequest}
+          todaySubTasks={todaySubTasks}
         />
 
         <ActionButtons
@@ -423,7 +451,7 @@ const DashboardHeader = () => {
           stickyNotesCount={stickyNotesCount}
           upcomingMeetingCount={upcomingMeetingCount}
           attendanceRequestCount={attendanceRequestCount}
-          showAttendanceRequests={canReviewAttendanceRequests}
+          showAttendanceRequests={showAttendanceRequests}
           remainingTime={remainingTime}
           isRunning={isRunning}
           formatTime={formatTime}
@@ -450,12 +478,16 @@ const DashboardHeader = () => {
         <NotificationBar setNotifyMenuOpen={setNotifyMenuOpen} />
       )}
 
-      {canReviewAttendanceRequests && (
+      {showAttendanceRequests && (
         <AttendanceRequestsDrawer
           isOpen={isAttendanceRequestsOpen}
           onClose={() => setAttendanceRequestsOpen(false)}
           requests={attendanceRequests}
           isLoading={correctionRequestsLoading}
+          showCorrections={canReviewAttendanceRequests}
+          overtimeRequests={overtimeRequests}
+          overtimeLoading={overtimeRequestsLoading}
+          showOvertime={canReviewOvertime}
         />
       )}
 

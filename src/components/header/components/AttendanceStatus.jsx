@@ -50,6 +50,8 @@ const AttendanceStatus = ({
   onStartBreak,
   isStartingBreak,
   shiftStartTime,
+  overtimeRequest,
+  todaySubTasks,
 }) => {
   const [showEndShiftModal, setShowEndShiftModal] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -68,6 +70,12 @@ const AttendanceStatus = ({
     : Math.max(0, Math.round(shiftElapsedTime / 60) - breakMinutes);
   const workLabel = formatBreakMinutes(workMinutes);
   const breakLabel = formatBreakMinutes(breakMinutes);
+  const overtimeChip =
+    overtimeRequest?.status === "pending"
+      ? { label: "OT pending", className: "bg-amber-50 text-amber-700" }
+      : overtimeRequest?.status === "approved"
+        ? { label: "OT approved", className: "bg-violet-50 text-violet-700" }
+        : null;
 
   useEffect(() => {
     if (!isShiftActive) return undefined;
@@ -122,6 +130,18 @@ const AttendanceStatus = ({
               {breakLabel} break
             </span>
           </span>
+          {overtimeChip && (
+            <span
+              className={`hidden sm:inline rounded-full px-2 py-0.5 text-[10px] font-semibold ${overtimeChip.className}`}
+              title={
+                overtimeChip.label === "OT pending"
+                  ? "Waiting for HR. Time after office end counts only if approved."
+                  : "Time after office end counts toward your hours"
+              }
+            >
+              {overtimeChip.label}
+            </span>
+          )}
         </button>
 
         {menuOpen && (
@@ -129,6 +149,13 @@ const AttendanceStatus = ({
             <p className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
               {isOnBreak ? "On break" : "Checked in"} · today {workLabel} work · {breakLabel} break
             </p>
+            {overtimeChip && (
+              <p className={`mx-1 mb-1 rounded-lg px-2 py-1.5 text-[11px] font-medium ${overtimeChip.className}`}>
+                {overtimeChip.label === "OT pending"
+                  ? "Overtime request waiting for HR"
+                  : "Overtime approved"}
+              </p>
+            )}
             {isOnBreak ? null : (
               <button
                 type="button"
@@ -162,6 +189,8 @@ const AttendanceStatus = ({
         shiftStartTime={shiftStartTime}
         workedLabel={workLabel}
         onClockOut={() => setShowEndShiftModal(true)}
+        overtimeRequest={overtimeRequest}
+        todaySubTasks={todaySubTasks}
       />
 
       <EndShiftModal

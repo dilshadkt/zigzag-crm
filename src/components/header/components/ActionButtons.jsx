@@ -98,7 +98,7 @@ const ActionButtons = ({
           type="button"
           onClick={onAttendanceRequestsClick}
           className="flexCenter cursor-pointer w-11 h-11 sm:w-12 sm:h-12 rounded-[14px] bg-white relative shrink-0"
-          title="Attendance time-change requests"
+          title="Attendance requests (overtime and time changes)"
         >
           <IoCalendarOutline className="w-5 h-5 text-gray-600" />
           {attendanceRequestCount > 0 && (

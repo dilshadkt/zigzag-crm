@@ -380,6 +380,34 @@ export const getClientReviewTasks = async (filters = {}) => {
   }
 };
 
+// Client portal "Work" page: package slots (delivered / building / not started)
+// for one month. A client's project comes from its token; staff may pass a
+// projectId to see what a client sees.
+export const getPortalWork = async ({ month, projectId } = {}) => {
+  const params = new URLSearchParams();
+  if (month) params.append("month", month);
+  if (projectId) params.append("projectId", projectId);
+  const { data } = await apiClient.get(`/portal-work?${params.toString()}`);
+  return data;
+};
+
+// Client portal "Review" page: work the team sent to the client, and the
+// client's answer (approve, or ask for changes with a comment).
+export const getPortalReviewList = async () => {
+  const { data } = await apiClient.get("/portal-review");
+  return data;
+};
+
+export const getPortalReviewItem = async (id) => {
+  const { data } = await apiClient.get(`/portal-review/${id}`);
+  return data;
+};
+
+export const submitPortalReviewDecision = async (id, payload) => {
+  const { data } = await apiClient.post(`/portal-review/${id}/decision`, payload);
+  return data;
+};
+
 export const markSentToClient = async (itemId, payload = {}) => {
   const { data } = await apiClient.post(
     `/tasks/${itemId}/sent-to-client`,

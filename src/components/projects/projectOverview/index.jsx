@@ -378,6 +378,10 @@ const ProjectOverView = ({
       toast.error("No project associated with this view.");
       return;
     }
+    if (!clientCreds.permissions?.length) {
+      toast.error("Select at least one access permission, or the client will see an empty menu.");
+      return;
+    }
     try {
       await updateProjectPortalConfig(projectId, {
         ...clientCreds,

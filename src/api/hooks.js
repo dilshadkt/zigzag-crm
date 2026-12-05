@@ -39,6 +39,10 @@ import {
   getTasksOnPublish,
   getClientReviewTasks,
   markSentToClient,
+  getPortalWork,
+  getPortalReviewList,
+  getPortalReviewItem,
+  submitPortalReviewDecision,
   getUnscheduledTasks,
   scheduleSubTask,
   // Sticky Notes imports
@@ -1754,13 +1758,66 @@ export const useSidebarTaskCounts = (taskMonth, enabled = true) => {
   };
 };
 
+export const useGetPortalWork = (month, projectId) => {
+  return useQuery({
+    queryKey: ["portalWork", month, projectId || null],
+    queryFn: () => getPortalWork({ month, projectId }),
+    staleTime: 1000 * 60, // new deliveries show within a minute
+    refetchOnWindowFocus: true,
+    retry: (count, error) => error?.response?.status >= 500 && count < 2,
+  });
+};
+
+export const useGetPortalReview = (enabled = true) => {
+  return useQuery({
+    queryKey: ["portalReview", "list"],
+    queryFn: getPortalReviewList,
+    enabled,
+    staleTime: 1000 * 30,
+    refetchInterval: 1000 * 60 * 2,
+    refetchOnWindowFocus: true,
+    retry: (count, error) => error?.response?.status >= 500 && count < 2,
+  });
+};
+
+export const useGetPortalReviewItem = (id) => {
+  return useQuery({
+    queryKey: ["portalReview", "item", id],
+    queryFn: () => getPortalReviewItem(id),
+    enabled: Boolean(id),
+    retry: (count, error) => error?.response?.status >= 500 && count < 2,
+  });
+};
+
+export const useSubmitPortalReviewDecision = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, decision, comment }) =>
+      submitPortalReviewDecision(id, { decision, comment }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["portalReview"] });
+      // The team's Client Review page shows the answer too.
+      queryClient.invalidateQueries({ queryKey: ["clientReviewTasks"] });
+    },
+  });
+};
+
 export const useMarkSentToClient = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ itemId, isSubtask }) =>
-      markSentToClient(itemId, { isSubtask }),
-    onSuccess: () => {
+    mutationFn: ({ itemId, isSubtask, previewUrl, previewOnly }) =>
+      markSentToClient(itemId, {
+        isSubtask,
+        ...(previewUrl !== undefined ? { previewUrl } : {}),
+        ...(previewOnly ? { previewOnly: true } : {}),
+      }),
+    onSuccess: (_data, { itemId }) => {
       queryClient.invalidateQueries(["clientReviewTasks"]);
+      // The task page shows the same "sent to client" state on the subtask.
+      queryClient.invalidateQueries(["subTasksByParentTask"]);
+      queryClient.invalidateQueries(["getSubTaskById", itemId]);
+      queryClient.invalidateQueries(["getTaskById"]);
+      queryClient.invalidateQueries(["portalWork"]);
     },
   });
 };
@@ -2855,6 +2912,8 @@ export const useAttendanceManager = () => {
     // Status data
     currentStatus: currentStatus?.attendance,
     todayRecords: currentStatus?.today || [],
+    // Today's overtime request (pending / approved / rejected), or null
+    overtimeRequest: currentStatus?.overtimeRequest || null,
     isShiftActive,
     isOnBreak,
     shiftStartTime,

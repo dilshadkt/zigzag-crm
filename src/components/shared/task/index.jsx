@@ -1,13 +1,17 @@
 import React, { memo, useState } from "react";
+import { getCurrentClientReview } from "../../../lib/clientReview";
 // ... (rest of imports)
 import Progress from "../progress";
 import { IoArrowUpOutline } from "react-icons/io5";
-import { FiMoreVertical, FiSend } from "react-icons/fi";
+import { FiImage, FiLink, FiMoreVertical, FiSend } from "react-icons/fi";
+import { toast } from "react-hot-toast";
+import { buildReviewLink, copyText } from "../../../lib/reviewLink";
 import { BsPlusCircleFill } from "react-icons/bs";
 import { useUpdateTaskOrder } from "../../../api/hooks";
 import RecurringBadge, { isRecurringItem } from "../RecurringBadge";
 import { formatDate, getMonthKey, formatMonthKeyShort } from "../../../lib/dateUtils";
 import { formatDistanceToNow } from "date-fns";
+import WorkPreviewThumb, { getWorkPreview } from "./WorkPreviewThumb";
 
 const priorityColors = {
   low: "#00D097", // green
@@ -76,15 +80,38 @@ const getSentToClientMeta = (task) => {
   };
 };
 
+const CLIENT_DECISION_STYLES = {
+  approved: { label: "Client approved", cls: "bg-emerald-100 text-emerald-800" },
+  changes: { label: "Client wants changes", cls: "bg-red-100 text-red-700" },
+};
+
+const CopyReviewLinkButton = ({ task }) => (
+  <button
+    type="button"
+    onClick={async (event) => {
+      event.stopPropagation();
+      const ok = await copyText(buildReviewLink(task._id));
+      if (ok) toast.success("Review link copied. Send it to the client.");
+      else toast.error("Could not copy the link");
+    }}
+    title="Copy a link the client can open to review this work"
+    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-teal-200 bg-white px-2 py-1 text-[11px] font-semibold text-teal-700 transition-colors hover:bg-teal-50"
+  >
+    <FiLink className="h-3 w-3" />
+    Copy link
+  </button>
+);
+
 const SentToClientAction = ({
   task,
   onSendToClient,
   isSendingToClient,
+  onEditPreview,
   compact = false,
 }) => {
   const meta = getSentToClientMeta(task);
   if (meta) {
-    return (
+    const pill = (
       <div
         className={`${compact ? "" : "mt-2"} inline-flex max-w-full items-center gap-1.5 rounded-full bg-teal-100 px-2.5 py-1 text-[11px] font-semibold text-teal-800`}
         title={`Sent to client by ${meta.sender} on ${new Date(
@@ -97,6 +124,41 @@ const SentToClientAction = ({
             ? `${meta.sender}${meta.timeAgo ? ` · ${meta.timeAgo}` : ""}`
             : `Sent to client · ${meta.sender}${meta.timeAgo ? ` · ${meta.timeAgo}` : ""}`}
         </span>
+      </div>
+    );
+    const hasPreview = Boolean(task?.clientPreview?.url);
+    const clientReview = getCurrentClientReview(task);
+    const decision = CLIENT_DECISION_STYLES[clientReview?.decision];
+    return (
+      <div className="inline-flex max-w-full flex-wrap items-center gap-1.5">
+        {pill}
+        {decision && (
+          <span
+            className={`inline-flex shrink-0 items-center rounded-full px-2 py-1 text-[11px] font-semibold ${decision.cls}`}
+            title={clientReview.comment || decision.label}
+          >
+            {decision.label}
+          </span>
+        )}
+        <CopyReviewLinkButton task={task} />
+        {onEditPreview && (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onEditPreview(task);
+            }}
+            title={hasPreview ? "Change the preview the client sees" : "Add a preview image for the client"}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-semibold transition-colors ${
+              hasPreview
+                ? "border-teal-200 bg-white text-teal-700 hover:bg-teal-50"
+                : "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100"
+            }`}
+          >
+            <FiImage className="h-3 w-3" />
+            {hasPreview ? "Preview" : "Add preview"}
+          </button>
+        )}
       </div>
     );
   }
@@ -155,7 +217,11 @@ const Task = memo(({
   onMoreOptions,
   onSendToClient,
   isSendingToClient,
+  onEditPreview,
   compact = false,
+  // Compact cards: show a thumbnail of the submitted work instead of the
+  // project logo (Client Review). Falls back to the logo when there is no work.
+  showWorkPreview = false,
   // "YYYY-MM" of the month the card is shown under. When given, a card whose due
   // date falls in another month is highlighted (work done ahead of, or after, its month).
   monthKey,
@@ -167,6 +233,7 @@ const Task = memo(({
   const isExtraTask = task?.taskGroup === "extraTask";
   const isSubtaskItem = task?.itemType === "subtask" || task?.type === "subtask";
   const isSentToClient = Boolean(task?.sentToClientAt);
+  const currentReview = getCurrentClientReview(task);
   const compactCardTone = isSentToClient
     ? "bg-teal-50 border-teal-200"
     : "bg-white border-gray-100 hover:border-gray-200 hover:bg-gray-50/60";
@@ -280,12 +347,19 @@ const Task = memo(({
 
   if (compact) {
     const parentTitle = task?.parentTask?.title;
+    const workPreview = showWorkPreview ? getWorkPreview(task) : null;
     return (
       <div
         onClick={() => handleClick()}
         className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4 px-4 py-3 rounded-2xl border cursor-pointer transition-colors ${compactCardTone}`}
       >
-        {(task?.project?.thumbImg || task?.project?.name || task?.project?.displayName) && (
+        <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
+        {workPreview ? (
+          <WorkPreviewThumb
+            preview={workPreview}
+            className="h-16 w-24 sm:h-[72px] sm:w-[120px]"
+          />
+        ) : (task?.project?.thumbImg || task?.project?.name || task?.project?.displayName) && (
           <div className="shrink-0 w-12 h-12 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-400">
             {task.project?.thumbImg ? (
               <img 
@@ -371,6 +445,19 @@ const Task = memo(({
               </span>
             )}
           </div>
+          {currentReview?.decision && currentReview.comment && (
+            <p
+              className={`mt-1.5 line-clamp-2 break-words rounded-lg px-2.5 py-1.5 text-xs ${
+                currentReview.decision === "approved"
+                  ? "bg-emerald-50 text-emerald-800"
+                  : "bg-red-50 text-red-700"
+              }`}
+            >
+              <span className="font-semibold">Client: </span>
+              {currentReview.comment}
+            </p>
+          )}
+        </div>
         </div>
 
         <div className="flex items-center gap-3 sm:gap-4 shrink-0 self-stretch sm:self-auto">
@@ -409,6 +496,7 @@ const Task = memo(({
             task={task}
             onSendToClient={onSendToClient}
             isSendingToClient={isSendingToClient}
+            onEditPreview={onEditPreview}
             compact
           />
 

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { IoTimeOutline } from "react-icons/io5";
 import { useAuth } from "../../../hooks/useAuth";
 import { useGetWorkSchedule } from "../../../api/hooks";
+import OvertimeRequestModal from "./OvertimeRequestModal";
 
 const SNOOZE_KEY = "officeEndReminderSnoozeUntil";
 const DEFAULT_END = "18:00";
@@ -33,14 +34,23 @@ const formatClock = (date) =>
   date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
 
 /**
- * Asks anyone still clocked in after office hours to clock out, so open sessions
- * don't pile up as "missing clock-out". Re-appears after a snooze.
+ * Asks anyone still clocked in after office hours to clock out, or to ask HR for
+ * overtime. Time after office end counts toward hours only with approved
+ * overtime, so "continue" without a request is unpaid. Re-appears after a snooze.
  */
-const OfficeEndReminder = ({ isShiftActive, shiftStartTime, workedLabel, onClockOut }) => {
+const OfficeEndReminder = ({
+  isShiftActive,
+  shiftStartTime,
+  workedLabel,
+  onClockOut,
+  overtimeRequest,
+  todaySubTasks,
+}) => {
   const { user, companyId } = useAuth();
   const { data: schedule } = useGetWorkSchedule(companyId || user?.company);
   const [now, setNow] = useState(() => Date.now());
   const [snoozeUntil, setSnoozeUntil] = useState(readSnooze);
+  const [showRequest, setShowRequest] = useState(false);
 
   useEffect(() => {
     if (!isShiftActive) return undefined;
@@ -54,8 +64,7 @@ const OfficeEndReminder = ({ isShiftActive, shiftStartTime, workedLabel, onClock
   const startedBeforeEnd = !shiftStartTime || shiftStartTime < officeEnd;
   const startedToday =
     shiftStartTime && shiftStartTime.toDateString() === new Date().toDateString();
-
-  if (now < officeEnd.getTime() || !startedBeforeEnd || now < snoozeUntil) return null;
+  const overtimeStatus = startedToday ? overtimeRequest?.status : null;
 
   const snooze = (minutes) => {
     const until = Date.now() + minutes * 60 * 1000;
@@ -63,17 +72,34 @@ const OfficeEndReminder = ({ isShiftActive, shiftStartTime, workedLabel, onClock
     setSnoozeUntil(until);
   };
 
+  if (showRequest) {
+    return (
+      <OvertimeRequestModal
+        isOpen
+        todaySubTasks={todaySubTasks}
+        onClose={() => setShowRequest(false)}
+        onSent={() => setShowRequest(false)}
+      />
+    );
+  }
+
+  // Overtime already asked for (or approved): nothing to decide until they clock out
+  if (overtimeStatus === "pending" || overtimeStatus === "approved") return null;
+  if (now < officeEnd.getTime() || !startedBeforeEnd || now < snoozeUntil) return null;
+
   const handleClockOut = () => {
     snooze(10);
     onClockOut();
   };
+
+  const rejected = overtimeStatus === "rejected";
 
   return (
     <div className="fixed inset-0 z-[1050] flex items-center justify-center bg-black/45 px-4">
       <div
         role="alertdialog"
         aria-labelledby="office-end-title"
-        className="w-full max-w-[340px] rounded-3xl bg-white p-5 shadow-2xl"
+        className="w-full max-w-[360px] rounded-3xl bg-white p-5 shadow-2xl"
       >
         <div className="mb-4 flex flex-col items-center text-center">
           <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
@@ -90,6 +116,13 @@ const OfficeEndReminder = ({ isShiftActive, shiftStartTime, workedLabel, onClock
           {workedLabel && (
             <p className="mt-2 text-xs font-medium text-gray-400">Worked today: {workedLabel}</p>
           )}
+          {startedToday && rejected && (
+            <p className="mt-3 w-full rounded-xl bg-red-50 px-3 py-2 text-xs text-red-600">
+              Your overtime request was rejected
+              {overtimeRequest?.reviewNotes ? `: ${overtimeRequest.reviewNotes}` : ""}. Time after
+              office end will not count.
+            </p>
+          )}
         </div>
 
         <button
@@ -99,22 +132,39 @@ const OfficeEndReminder = ({ isShiftActive, shiftStartTime, workedLabel, onClock
         >
           Clock out now
         </button>
-        <div className="flex gap-2">
+
+        {startedToday ? (
+          <>
+            {!rejected && (
+              <button
+                type="button"
+                onClick={() => setShowRequest(true)}
+                className="mb-2 w-full rounded-xl bg-violet-600 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-violet-700"
+              >
+                Request overtime
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => snooze(60)}
+              className="w-full rounded-xl bg-gray-100 py-2.5 text-xs font-semibold text-gray-600 transition-colors hover:bg-gray-200"
+            >
+              Continue without overtime
+            </button>
+            <p className="mt-2 text-center text-[11px] leading-snug text-gray-400">
+              Without approved overtime, time after {formatClock(officeEnd)} is not counted in your
+              hours. We will remind you again in an hour.
+            </p>
+          </>
+        ) : (
           <button
             type="button"
             onClick={() => snooze(30)}
-            className="flex-1 rounded-xl bg-gray-100 py-2.5 text-xs font-semibold text-gray-600 transition-colors hover:bg-gray-200"
+            className="w-full rounded-xl bg-gray-100 py-2.5 text-xs font-semibold text-gray-600 transition-colors hover:bg-gray-200"
           >
             Remind me in 30 min
           </button>
-          <button
-            type="button"
-            onClick={() => snooze(60)}
-            className="flex-1 rounded-xl bg-gray-100 py-2.5 text-xs font-semibold text-gray-600 transition-colors hover:bg-gray-200"
-          >
-            Working late
-          </button>
-        </div>
+        )}
       </div>
     </div>
   );

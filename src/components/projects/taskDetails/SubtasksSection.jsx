@@ -1,6 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import SubTaskStatusButton from "../subTaskStatus";
 import SubtaskActionBar from "./SubtaskActionBar";
+import ClientPreviewButton from "./ClientPreviewButton";
+import { CLIENT_PREVIEW_ENABLED } from "../../../constants/clientPreview";
 import ShootSubmissionSummary from "./ShootSubmissionSummary";
 import SubTaskAttachments from "../../shared/SubTaskAttachments";
 import Modal from "../../shared/modal";
@@ -72,6 +75,11 @@ const SubtasksSection = ({
   isDepartmentHead,
 }) => {
   const { hasPermission } = usePermissions();
+  // ?subtask=<id> (from Client Review, points ledger ...): scroll to that
+  // subtask once the list has loaded and flash it so it is easy to spot.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const targetSubtaskId = searchParams.get("subtask");
+  const [highlightedId, setHighlightedId] = useState(null);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [reworkModalOpen, setReworkModalOpen] = useState(false);
   const [timelineModalOpen, setTimelineModalOpen] = useState(false);
@@ -213,6 +221,34 @@ const SubtasksSection = ({
 
 
 
+  const targetFound = Boolean(
+    targetSubtaskId && subTasks.some((subtask) => subtask._id === targetSubtaskId)
+  );
+  useEffect(() => {
+    if (!targetFound) return undefined;
+    // Wait a frame so the row (and the page layout around it) is painted.
+    const frame = requestAnimationFrame(() => {
+      const el = document.getElementById(`subtask-${targetSubtaskId}`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightedId(targetSubtaskId);
+      // Drop the param so a later refresh / back does not jump again.
+      const next = new URLSearchParams(searchParams);
+      next.delete("subtask");
+      setSearchParams(next, { replace: true });
+    });
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetFound, targetSubtaskId]);
+
+  // Fade the highlight out (separate effect: removing the param above re-runs
+  // the scroll effect, which must not cancel this timer).
+  useEffect(() => {
+    if (!highlightedId) return undefined;
+    const timer = setTimeout(() => setHighlightedId(null), 3000);
+    return () => clearTimeout(timer);
+  }, [highlightedId]);
+
   // Check if subtask has additional content to show
   const hasAdditionalContent = (subtask) => {
     return (
@@ -287,9 +323,14 @@ const SubtasksSection = ({
             return (
               <div
                 key={subtask._id}
-                className={`rounded-2xl p-4 relative group transition-all duration-200 ${getSubTaskClasses(
+                id={`subtask-${subtask._id}`}
+                className={`rounded-2xl p-4 relative group transition-all duration-200 scroll-mt-24 ${getSubTaskClasses(
                   subtask
-                )}`}
+                )} ${
+                  highlightedId === subtask._id
+                    ? "ring-2 ring-blue-500 ring-offset-2 shadow-lg"
+                    : ""
+                }`}
               >
                 <div className="flex flex-col gap-2.5 mb-3">
                   {/* Title & status first so the card isn't a wall of chips */}
@@ -332,6 +373,12 @@ const SubtasksSection = ({
                       >
                         <FiActivity className="w-4 h-4" />
                       </button>
+
+                      {/* Finished work: let reviewers add the image the client sees on their portal */}
+                      {CLIENT_PREVIEW_ENABLED && ["completed", "client-approved"].includes(subtask.status) &&
+                        (isCompany || isAdmin || isProjectReviewer || hasPermission("tasks", "changeStatus") || isDepartmentReviewerFor(subtask)) && (
+                          <ClientPreviewButton subtask={subtask} />
+                        )}
 
                       {/* Permission-gated status controls */}
                       {(() => {

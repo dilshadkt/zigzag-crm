@@ -121,6 +121,27 @@ export const attendanceApi = {
     return response.data;
   },
 
+  // Overtime: time after office end counts only once HR or an admin approves it
+  requestOvertime: async (data) => {
+    const response = await apiClient.post("/attendance/overtime-requests", data);
+    return response.data;
+  },
+
+  getOvertimeRequests: async (status = "pending") => {
+    const response = await apiClient.get("/attendance/overtime-requests", {
+      params: { status },
+    });
+    return response.data;
+  },
+
+  reviewOvertime: async (requestId, data) => {
+    const response = await apiClient.put(
+      `/attendance/overtime-requests/${requestId}`,
+      data
+    );
+    return response.data;
+  },
+
   // Approve attendance
   approveAttendance: async (attendanceId) => {
     const response = await apiClient.put(`/attendance/${attendanceId}/approve`);

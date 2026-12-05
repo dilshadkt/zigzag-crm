@@ -56,7 +56,12 @@ apiClient.interceptors.response.use(
       if (isDesktop && !window.location.hash.includes(targetPath)) {
         window.location.hash = targetPath;
       } else if (!isDesktop && !window.location.pathname.includes(targetPath)) {
-        window.location.href = targetPath;
+        // Remember a portal page (e.g. a shared review link) to return to after login.
+        const keepPath =
+          isPortalRoute && path.startsWith("/portal/")
+            ? `${targetPath}?redirect=${encodeURIComponent(path + (window.location.search || ""))}`
+            : targetPath;
+        window.location.href = keepPath;
       }
     };
 

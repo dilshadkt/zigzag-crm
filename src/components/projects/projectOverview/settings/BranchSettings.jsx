@@ -173,6 +173,8 @@ export const BranchSettings = ({
             <div className="grid grid-cols-2 gap-y-2 gap-x-4">
               {[
                  { id: "view_overview", label: "View Overview" },
+                 { id: "view_work", label: "View Work Progress" },
+                 { id: "view_review", label: "Review & Approve Work" },
                  { id: "view_leads", label: "View Leads" },
                  { id: "add_lead", label: "Can Add Leads" },
                  { id: "view_campaigns", label: "View Campaigns" },
