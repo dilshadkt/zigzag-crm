@@ -95,6 +95,12 @@ const OvertimeCard = ({ request }) => {
             {task.projectName ? <span className="text-gray-400"> · {task.projectName}</span> : null}
           </li>
         ))}
+        {request.otherWork && (
+          <li className="text-xs text-gray-700">
+            • {request.otherWork}
+            <span className="text-gray-400"> · not in task list</span>
+          </li>
+        )}
       </ul>
 
       {request.note && (

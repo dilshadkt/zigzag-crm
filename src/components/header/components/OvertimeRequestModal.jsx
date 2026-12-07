@@ -29,13 +29,40 @@ const pendingTasksOf = (todaySubTasks) => {
   });
 };
 
+/** One tickable row in the work list. */
+const CheckRow = ({ checked, onToggle, title, subtitle }) => (
+  <button
+    type="button"
+    onClick={onToggle}
+    aria-pressed={checked}
+    className={`flex w-full items-start gap-3 rounded-xl border p-2.5 text-left transition-colors ${
+      checked ? "border-violet-300 bg-violet-50" : "border-gray-100 hover:bg-gray-50"
+    }`}
+  >
+    <span
+      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+        checked ? "border-violet-600 bg-violet-600 text-white" : "border-gray-300"
+      }`}
+    >
+      {checked && <IoCheckmark className="h-3 w-3" />}
+    </span>
+    <span className="min-w-0">
+      <span className="block truncate text-sm font-medium text-gray-800">{title}</span>
+      {subtitle && <span className="block truncate text-xs text-gray-400">{subtitle}</span>}
+    </span>
+  </button>
+);
+
 /**
  * Asks HR / an admin for overtime. The employee picks the tasks they will work
- * on; the time after office end counts only if the request is approved.
+ * on, or describes other work that is not in their task list; the time after
+ * office end counts only if the request is approved.
  */
 const OvertimeRequestModal = ({ isOpen, onClose, todaySubTasks, onSent }) => {
   const [selected, setSelected] = useState(() => new Set());
   const [note, setNote] = useState("");
+  const [otherChosen, setOtherChosen] = useState(false);
+  const [otherWork, setOtherWork] = useState("");
   const requestMutation = useRequestOvertime();
   const tasks = useMemo(() => pendingTasksOf(todaySubTasks), [todaySubTasks]);
 
@@ -49,16 +76,26 @@ const OvertimeRequestModal = ({ isOpen, onClose, todaySubTasks, onSent }) => {
       return next;
     });
 
-  const canSend = selected.size > 0 && note.trim().length > 0 && !requestMutation.isPending;
+  // With no pending tasks, "other work" is the only way to ask, so it is on
+  const otherOn = otherChosen || tasks.length === 0;
+  const otherText = otherOn ? otherWork.trim() : "";
+  const itemCount = selected.size + (otherText ? 1 : 0);
+  const canSend = itemCount > 0 && note.trim().length > 0 && !requestMutation.isPending;
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (!canSend) return;
     try {
-      await requestMutation.mutateAsync({ plannedTasks: [...selected], note: note.trim() });
+      await requestMutation.mutateAsync({
+        plannedTasks: [...selected],
+        otherWork: otherText,
+        note: note.trim(),
+      });
       toast.success("Overtime request sent to HR");
       setSelected(new Set());
       setNote("");
+      setOtherChosen(false);
+      setOtherWork("");
       onSent?.();
     } catch (error) {
       toast.error(apiErrorMessage(error, "Could not send the overtime request"));
@@ -94,50 +131,53 @@ const OvertimeRequestModal = ({ isOpen, onClose, todaySubTasks, onSent }) => {
 
         <div className="flex-1 overflow-y-auto p-5">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-            Tasks you plan to work on
+            What will you work on?
           </p>
-          {tasks.length === 0 ? (
-            <p className="rounded-xl bg-gray-50 p-3 text-sm text-gray-500">
-              You have no pending tasks for today, so there is nothing to request overtime for.
+          {tasks.length === 0 && (
+            <p className="mb-2 rounded-xl bg-gray-50 p-3 text-xs text-gray-500">
+              You have no pending tasks for today. Describe the work you plan to do below.
             </p>
-          ) : (
-            <ul className="space-y-1.5">
-              {tasks.map((task) => {
-                const id = String(task._id);
-                const checked = selected.has(id);
-                const project = projectName(task);
-                return (
-                  <li key={id}>
-                    <button
-                      type="button"
-                      onClick={() => toggle(id)}
-                      aria-pressed={checked}
-                      className={`flex w-full items-start gap-3 rounded-xl border p-2.5 text-left transition-colors ${
-                        checked
-                          ? "border-violet-300 bg-violet-50"
-                          : "border-gray-100 hover:bg-gray-50"
-                      }`}
-                    >
-                      <span
-                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                          checked ? "border-violet-600 bg-violet-600 text-white" : "border-gray-300"
-                        }`}
-                      >
-                        {checked && <IoCheckmark className="h-3 w-3" />}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium text-gray-800">
-                          {task.title || "Untitled task"}
-                        </span>
-                        {project && (
-                          <span className="block truncate text-xs text-gray-400">{project}</span>
-                        )}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+          )}
+          <ul className="space-y-1.5">
+            {tasks.map((task) => {
+              const id = String(task._id);
+              return (
+                <li key={id}>
+                  <CheckRow
+                    checked={selected.has(id)}
+                    onToggle={() => toggle(id)}
+                    title={task.title || "Untitled task"}
+                    subtitle={projectName(task)}
+                  />
+                </li>
+              );
+            })}
+            {tasks.length > 0 && (
+              <li>
+                <CheckRow
+                  checked={otherChosen}
+                  onToggle={() => setOtherChosen((on) => !on)}
+                  title="Something else"
+                  subtitle="Work that is not in my task list"
+                />
+              </li>
+            )}
+          </ul>
+
+          {otherOn && (
+            <label className="mt-3 block">
+              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
+                Describe the other work
+              </span>
+              <input
+                type="text"
+                value={otherWork}
+                onChange={(e) => setOtherWork(e.target.value)}
+                maxLength={500}
+                placeholder="For example: client call, server fix, month-end report"
+                className="w-full rounded-xl border border-gray-200 p-2.5 text-sm outline-none focus:border-violet-400"
+              />
+            </label>
           )}
 
           <label className="mt-4 block">
@@ -168,7 +208,7 @@ const OvertimeRequestModal = ({ isOpen, onClose, todaySubTasks, onSent }) => {
             disabled={!canSend}
             className="flex-1 rounded-xl bg-violet-600 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
           >
-            {requestMutation.isPending ? "Sending..." : `Send request${selected.size ? ` (${selected.size})` : ""}`}
+            {requestMutation.isPending ? "Sending..." : `Send request${itemCount ? ` (${itemCount})` : ""}`}
           </button>
         </div>
       </form>
