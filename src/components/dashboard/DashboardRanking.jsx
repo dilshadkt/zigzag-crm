@@ -8,16 +8,15 @@ const DashboardRanking = () => {
     const navigate = useNavigate();
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [type, setType] = useState("weekly");
 
     useEffect(() => {
         fetchData();
-    }, [type]);
+    }, []);
 
     const fetchData = async () => {
         try {
             setLoading(true);
-            const res = await getLeaderboard(type);
+            const res = await getLeaderboard("monthly");
             if (res.success) {
                 setData(res.leaderboard);
             }
@@ -79,21 +78,8 @@ const DashboardRanking = () => {
                     </div>
                     <div>
                         <h3 className="font-semibold text-base text-[#0A1629]">Top Performers</h3>
-                        <p className="text-[10px] text-[#7D8592] font-bold uppercase tracking-widest leading-none mt-1">Real-time Ranking</p>
+                        <p className="text-[10px] text-[#7D8592] font-bold uppercase tracking-widest leading-none mt-1">This month</p>
                     </div>
-                </div>
-
-                <div className="flex gap-1 p-1 bg-gray-50 rounded-lg">
-                    {["weekly", "monthly"].map((t) => (
-                        <button
-                            key={t}
-                            onClick={() => setType(t)}
-                            className={`px-3 py-1 rounded-md text-[9px] font-black uppercase transition-all ${type === t ? "bg-[#3F8CFF] text-white shadow-sm" : "text-[#7D8592] hover:bg-white"
-                                }`}
-                        >
-                            {t}
-                        </button>
-                    ))}
                 </div>
             </div>
 
