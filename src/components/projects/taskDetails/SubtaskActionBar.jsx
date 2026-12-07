@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { getCurrentClientReview } from "../../../lib/clientReview";
+import { canSendAgain, getCurrentClientReview, needsResend } from "../../../lib/clientReview";
 import { useUpdateSubTaskById, useCreateReworkEvent, useMarkSentToClient } from "../../../api/hooks";
 import { formatDistanceToNow } from "date-fns";
 import ReworkReasonModal from "../../shared/reworkReasonModal";
@@ -35,8 +35,34 @@ const REVIEW_SUBMISSION_STATUSES = ["on-review", "approved", "client-approved", 
  *  - reviewer: Approve / Reject / Forward to Client
  */
 // "Send to client" until the work has gone out, then who sent it and when.
+// After a change it asks to be sent again.
 // Same state as the Client Review page (sentToClientAt / sentToClientBy).
-const SentToClientControl = ({ subtask, onOpen, isSending }) => {
+const SentToClientControl = ({ subtask, onOpen, onSendAgain, isSending }) => {
+  const sendAgainButton = (
+    <button
+      type="button"
+      onClick={onSendAgain}
+      disabled={isSending}
+      className="flex items-center gap-1.5 px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg transition-all shadow-sm hover:shadow active:scale-95 disabled:opacity-50"
+    >
+      <FiSend className="w-3.5 h-3.5" />
+      {isSending ? "Sending..." : "Send to client again"}
+    </button>
+  );
+
+  // The work changed after the last send: the client has not seen this version
+  if (needsResend(subtask)) {
+    return (
+      <>
+        {sendAgainButton}
+        <span className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
+          Updated since it was sent on{" "}
+          {new Date(subtask.sentToClientAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+        </span>
+      </>
+    );
+  }
+
   if (subtask.sentToClientAt) {
     const hasPreview = Boolean(subtask.clientPreview?.url);
     const sender = [subtask.sentToClientBy?.firstName, subtask.sentToClientBy?.lastName]
@@ -95,6 +121,7 @@ const SentToClientControl = ({ subtask, onOpen, isSending }) => {
         </button>
         )}
       </span>
+      {canSendAgain(subtask) && sendAgainButton}
       {decision && (
         <div
           className={`basis-full rounded-lg border px-3 py-2 text-xs ${
@@ -116,7 +143,7 @@ const SentToClientControl = ({ subtask, onOpen, isSending }) => {
           <p className="mt-0.5 opacity-75">
             {decision === "approved"
               ? "Use Client Approved to finish it."
-              : "Use Client Rejected to send it back for rework."}
+              : "Use Client Rejected to send it back for rework, or send it again if it is already fixed."}
           </p>
         </div>
       )}
@@ -151,6 +178,15 @@ const SubtaskActionBar = ({
   const updateMutation = useUpdateSubTaskById(subtask._id, parentTaskId);
   const sendToClientMutation = useMarkSentToClient();
   const [isSendModalOpen, setIsSendModalOpen] = useState(false);
+  const sendToClient = () =>
+    sendToClientMutation.mutate(
+      { itemId: subtask._id, isSubtask: true },
+      {
+        onSuccess: (data) => toast.success(data?.message || "Marked as sent to client"),
+        onError: (error) =>
+          toast.error(error?.response?.data?.message || "Failed to mark as sent to client"),
+      }
+    );
   const reworkMutation = useCreateReworkEvent(parentTaskId);
   const submitCampaignReport = useSubmitSubTaskCampaignReport(subtask._id);
   const [elapsed, setElapsed] = useState(0);
@@ -459,6 +495,7 @@ const SubtaskActionBar = ({
   const waitingForClient =
     status === "approved" && isClientApprovalRequired;
   const actionsDisabled = isUpdating || isLocked;
+  const resendDue = waitingForClient && needsResend(subtask);
 
   // ─── Render ─────────────────────────────────────────────────────────────
 
@@ -561,6 +598,8 @@ const SubtaskActionBar = ({
             >
               {status === "on-review"
                 ? "📋 In Review"
+                : resendDue
+                ? "Ready to send again"
                 : waitingForClient
                 ? "Waiting for client"
                 : status === "approved"
@@ -673,22 +712,13 @@ const SubtaskActionBar = ({
               <SentToClientControl
                 subtask={subtask}
                 isSending={sendToClientMutation.isPending}
+                onSendAgain={sendToClient}
                 onOpen={() => {
                   if (CLIENT_PREVIEW_ENABLED) {
                     setIsSendModalOpen(true);
                     return;
                   }
-                  sendToClientMutation.mutate(
-                    { itemId: subtask._id, isSubtask: true },
-                    {
-                      onSuccess: (data) =>
-                        toast.success(data?.message || "Marked as sent to client"),
-                      onError: (error) =>
-                        toast.error(
-                          error?.response?.data?.message || "Failed to mark as sent to client"
-                        ),
-                    }
-                  );
+                  sendToClient();
                 }}
               />
               {CLIENT_PREVIEW_ENABLED && (
@@ -799,7 +829,7 @@ const SubtaskActionBar = ({
     const info =
       status === "approved" && isClientApprovalRequired
         ? {
-            label: "Waiting for client",
+            label: needsResend(subtask) ? "Ready to send again" : "Waiting for client",
             cls: "bg-amber-50 text-amber-700 border-amber-200",
           }
         : statusLabels[status] || statusLabels["todo"];

@@ -169,9 +169,11 @@ const AnswerArea = ({ item }) => {
         </div>
       )}
 
-      {!item.open && !answered && (
+      {!item.open && (item.updating || !answered) && (
         <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
-          This work is complete. No answer is needed.
+          {item.updating
+            ? "We are updating this work and will send it to you again when it is ready."
+            : "This work is complete. No answer is needed."}
         </p>
       )}
 

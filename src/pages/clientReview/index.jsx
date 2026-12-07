@@ -22,10 +22,14 @@ import socketService from "../../services/socketService";
 import PrimaryButton from "../../components/shared/buttons/primaryButton";
 import Task from "../../components/shared/task";
 import SendToClientModal from "../../components/shared/SendToClientModal";
+import { canSendAgain, needsResend } from "../../lib/clientReview";
 import { CLIENT_PREVIEW_ENABLED } from "../../constants/clientPreview";
 import FilterMenu from "../../components/projects/FilterMenu";
 import { assetPath } from "../../utils/assetPath";
 import TaskQuickFilters from "../../components/tasks/TaskQuickFilters";
+
+// Work changed after it was sent counts as not sent
+const isSentToClient = (task) => Boolean(task.sentToClientAt) && !needsResend(task);
 
 const ClientReview = () => {
   const { user } = useAuth();
@@ -328,8 +332,8 @@ const ClientReview = () => {
       if (isSubTask && !showSubtasks) return false;
       if (!isSubTask && !showTasks) return false;
 
-      if (sentFilter === "sent" && !task.sentToClientAt) return false;
-      if (sentFilter === "unsent" && task.sentToClientAt) return false;
+      if (sentFilter === "sent" && !isSentToClient(task)) return false;
+      if (sentFilter === "unsent" && isSentToClient(task)) return false;
 
       return true;
     });
@@ -486,7 +490,7 @@ const ClientReview = () => {
 
   const sendTask = (task, previewUrl) => {
     if (!task?._id || markSentMutation.isPending) return;
-    const wasSent = Boolean(task.sentToClientAt);
+    const wasSent = Boolean(task.sentToClientAt) && !canSendAgain(task);
     markSentMutation.mutate(
       {
         itemId: task._id,
@@ -518,7 +522,7 @@ const ClientReview = () => {
 
   const sentCounts = React.useMemo(() => {
     const tasks = clientReviewData?.tasks || [];
-    const sent = tasks.filter((task) => task.sentToClientAt).length;
+    const sent = tasks.filter(isSentToClient).length;
     return {
       total: tasks.length,
       sent,

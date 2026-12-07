@@ -1,5 +1,5 @@
 import React, { memo, useState } from "react";
-import { getCurrentClientReview } from "../../../lib/clientReview";
+import { canSendAgain, getCurrentClientReview, needsResend } from "../../../lib/clientReview";
 // ... (rest of imports)
 import Progress from "../progress";
 import { IoArrowUpOutline } from "react-icons/io5";
@@ -110,6 +110,25 @@ const SentToClientAction = ({
   compact = false,
 }) => {
   const meta = getSentToClientMeta(task);
+  const sendAgain = onSendToClient && canSendAgain(task) && (
+    <button
+      type="button"
+      disabled={isSendingToClient}
+      onClick={(event) => {
+        event.stopPropagation();
+        onSendToClient(task);
+      }}
+      title="The client has not seen the latest changes"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-teal-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      <FiSend className="h-3 w-3" />
+      {isSendingToClient ? "Sending..." : "Send again"}
+    </button>
+  );
+  // Changed since the last send: only the button, the old "sent" state is out of date
+  if (sendAgain && needsResend(task)) {
+    return <div className={compact ? "inline-flex" : "mt-2 inline-flex"}>{sendAgain}</div>;
+  }
   if (meta) {
     const pill = (
       <div
@@ -140,6 +159,7 @@ const SentToClientAction = ({
             {decision.label}
           </span>
         )}
+        {sendAgain}
         <CopyReviewLinkButton task={task} />
         {onEditPreview && (
           <button
@@ -232,7 +252,7 @@ const Task = memo(({
   const progressValue = task?.computedProgress !== undefined ? task.computedProgress : getProgressValue(task?.status);
   const isExtraTask = task?.taskGroup === "extraTask";
   const isSubtaskItem = task?.itemType === "subtask" || task?.type === "subtask";
-  const isSentToClient = Boolean(task?.sentToClientAt);
+  const isSentToClient = Boolean(task?.sentToClientAt) && !needsResend(task);
   const currentReview = getCurrentClientReview(task);
   const compactCardTone = isSentToClient
     ? "bg-teal-50 border-teal-200"

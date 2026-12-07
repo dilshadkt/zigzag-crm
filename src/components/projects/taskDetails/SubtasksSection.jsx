@@ -10,6 +10,7 @@ import Modal from "../../shared/modal";
 import WorkLinkModal from "../../shared/workLinkModal";
 import CampaignReportModal from "../../shared/campaignReportModal";
 import ActivityTimeline from "./ActivityTimeline";
+import ClientTrail from "./ClientTrail";
 import ReworkAttachmentList from "./ReworkAttachmentList";
 import { FiActivity, FiClock, FiEdit3, FiLink, FiFileText } from "react-icons/fi";
 import { usePermissions } from "../../../hooks/usePermissions";
@@ -682,6 +683,8 @@ const SubtasksSection = ({
                   </div>
                 )}
 
+
+                <ClientTrail item={subtask} />
 
                 {/* Values captured for the category's configured fields */}
                 {(() => {

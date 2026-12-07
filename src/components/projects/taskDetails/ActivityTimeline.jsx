@@ -20,6 +20,8 @@ import {
     FiZap,
     FiLayers,
     FiRepeat,
+    FiSend,
+    FiRotateCcw,
 } from "react-icons/fi";
 
 // Only theme-aware palette classes are used here (slate-*, white, the 50-200
@@ -50,6 +52,8 @@ const CHANGE_LABELS = {
     task_moved: "Task moved",
     task_month_changed: "Month changed",
     deleted: "Deleted",
+    sent_to_client: "Sent to client",
+    client_answer: "Client answered",
 };
 
 const iconClass = "w-[18px] h-[18px]";
@@ -69,6 +73,12 @@ const getTheme = (activity) => {
         };
     }
     switch (changeType) {
+        case "sent_to_client":
+            return { icon: <FiSend className={iconClass} />, marker: "bg-teal-50 text-teal-600 border-teal-200", accent: "bg-teal-500", card: CARD };
+        case "client_answer":
+            return newValue === "approved"
+                ? { icon: <FiCheckCircle className={iconClass} />, marker: "bg-emerald-50 text-emerald-600 border-emerald-200", accent: "bg-emerald-500", card: CARD }
+                : { icon: <FiRotateCcw className={iconClass} />, marker: "bg-rose-50 text-rose-600 border-rose-200", accent: "bg-rose-500", card: CARD };
         case "created":
             return { icon: <FiPlusCircle className={iconClass} />, marker: "bg-green-50 text-green-600 border-green-200", accent: "bg-green-500", card: CARD };
         case "status_change":
@@ -397,8 +407,13 @@ const ActivityTimeline = ({ activities, subTask = null }) => {
                             const isLast = index === items.length - 1;
                             const info = analysis.perEntry.get(activity) || {};
                             const hasDuration = Boolean(info.workedMs !== undefined || info.waitedMs || info.running);
+                            const isClientAnswer = activity.changeType === "client_answer";
                             const title = clientApproved
                                 ? "Client approved"
+                                : isClientAnswer
+                                ? activity.newValue === "approved"
+                                    ? "Client approved on the portal"
+                                    : "Client asked for changes"
                                 : CHANGE_LABELS[activity.changeType] ||
                                   activity.changeType?.replace(/_/g, " ") ||
                                   "Update";
@@ -436,7 +451,10 @@ const ActivityTimeline = ({ activities, subTask = null }) => {
                                                     <span className="text-slate-400">{getTimeAgo(activity.createdAt)}</span>
                                                 </time>
                                             </div>
-                                            <Performer user={activity.performedBy} />
+                                            <Performer
+                                                // A portal login is not a staff user; its name is kept on the entry
+                                                user={isClientAnswer ? { firstName: activity.oldValue, position: "client" } : activity.performedBy}
+                                            />
                                         </div>
 
                                         {isStatus ? (
