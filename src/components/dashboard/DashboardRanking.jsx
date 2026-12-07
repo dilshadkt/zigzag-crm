@@ -3,20 +3,30 @@ import { motion } from "framer-motion";
 import { Trophy, Medal, Award, Star, ArrowRight, Zap, TrendingUp } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getLeaderboard } from "../../api/service";
+import { useAuth } from "../../hooks/useAuth";
 
 const DashboardRanking = () => {
     const navigate = useNavigate();
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [type, setType] = useState("weekly");
+    const { user } = useAuth();
+    // Admin and HR (anyone with the HR Dashboard) can switch to monthly;
+    // everyone else sees the week only
+    const canPickPeriod =
+        user?.role === "company-admin" ||
+        (user?.positionDetails?.allowedRoutes || []).some(
+            (route) => route === "hr-dashboard" || route === "/hr-dashboard" || route === "*"
+        );
 
     useEffect(() => {
         fetchData();
-    }, []);
+    }, [type]);
 
     const fetchData = async () => {
         try {
             setLoading(true);
-            const res = await getLeaderboard("monthly");
+            const res = await getLeaderboard(type);
             if (res.success) {
                 setData(res.leaderboard);
             }
@@ -78,9 +88,24 @@ const DashboardRanking = () => {
                     </div>
                     <div>
                         <h3 className="font-semibold text-base text-[#0A1629]">Top Performers</h3>
-                        <p className="text-[10px] text-[#7D8592] font-bold uppercase tracking-widest leading-none mt-1">This month</p>
+                        <p className="text-[10px] text-[#7D8592] font-bold uppercase tracking-widest leading-none mt-1">{canPickPeriod ? "Real-time Ranking" : "This week"}</p>
                     </div>
                 </div>
+
+                {canPickPeriod && (
+                    <div className="flex gap-1 p-1 bg-gray-50 rounded-lg">
+                        {["weekly", "monthly"].map((t) => (
+                            <button
+                                key={t}
+                                onClick={() => setType(t)}
+                                className={`px-3 py-1 rounded-md text-[9px] font-black uppercase transition-all ${type === t ? "bg-[#3F8CFF] text-white shadow-sm" : "text-[#7D8592] hover:bg-white"
+                                    }`}
+                            >
+                                {t}
+                            </button>
+                        ))}
+                    </div>
+                )}
             </div>
 
             <div className="flex-1 space-y-3 overflow-y-auto pr-1 scrollbar-hide">
