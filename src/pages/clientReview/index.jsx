@@ -31,6 +31,16 @@ import TaskQuickFilters from "../../components/tasks/TaskQuickFilters";
 // Work changed after it was sent counts as not sent
 const isSentToClient = (task) => Boolean(task.sentToClientAt) && !needsResend(task);
 
+// A subtask carries its main task as parentTask; a main task is its own
+const mainTaskDueDate = (item) =>
+  item.parentTask ? item.parentTask.dueDate : item.dueDate;
+
+// Earliest first; no deadline goes last
+const compareDeadlines = (a, b) => {
+  if (!a || !b) return !a - !b;
+  return new Date(a).setHours(0, 0, 0, 0) - new Date(b).setHours(0, 0, 0, 0);
+};
+
 const ClientReview = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -373,13 +383,12 @@ const ClientReview = () => {
             aValue = new Date(a.updatedAt || a.createdAt);
             bValue = new Date(b.updatedAt || b.createdAt);
             break;
-          default: {
-            // dueDate: earliest deadline first; items with no deadline go last
-            // whatever the direction.
-            if (!a.dueDate !== !b.dueDate) return a.dueDate ? -1 : 1;
-            aValue = new Date(a.dueDate || 0);
-            bValue = new Date(b.dueDate || 0);
-          }
+          default:
+            // dueDate: by the main task's deadline, then the item's own
+            return (
+              compareDeadlines(mainTaskDueDate(a), mainTaskDueDate(b)) ||
+              compareDeadlines(a.dueDate, b.dueDate)
+            );
         }
 
         if (filters.sortOrder === "desc") {
@@ -530,55 +539,6 @@ const ClientReview = () => {
     };
   }, [clientReviewData]);
 
-  const formatMonthKey = (monthKey) => {
-    if (monthKey === "Other") return "Other Tasks";
-    const [year, month] = monthKey.split("-");
-    const date = new Date(parseInt(year), parseInt(month) - 1, 1);
-    return date.toLocaleString('default', { month: 'long', year: 'numeric' });
-  };
-
-  const groupedTasks = React.useMemo(() => {
-    const groups = {};
-    filteredTasks.forEach(task => {
-      let monthKey = "Other";
-      const isSubTask = task.parentTask || task.isSubTask || task.type === "subtask";
-      
-      if (isSubTask) {
-        const dateString = task.startDate || task.dueDate;
-        if (dateString) {
-          const date = new Date(dateString);
-          monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-        }
-      } else {
-        if (task.taskMonth) {
-          monthKey = task.taskMonth;
-        } else if (task.dueDate) {
-          const date = new Date(task.dueDate);
-          monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-        }
-      }
-
-      if (!groups[monthKey]) {
-        groups[monthKey] = [];
-      }
-      groups[monthKey].push(task);
-    });
-
-    // Month sections follow the chosen sort direction, so with the default
-    // "deadline, earliest first" the oldest month (overdue work) comes first
-    // instead of being pushed to the bottom.
-    const ascending = filters.sortOrder !== "desc";
-    return Object.keys(groups).sort((a, b) => {
-      if (a === "Other") return 1;
-      if (b === "Other") return -1;
-      return ascending ? a.localeCompare(b) : b.localeCompare(a);
-    }).map(key => ({
-      key,
-      title: formatMonthKey(key),
-      tasks: groups[key]
-    }));
-  }, [filteredTasks, filters.sortOrder]);
-
   if (isLoading) {
     return (
       <div className="h-screen w-full flexCenter">
@@ -701,7 +661,7 @@ const ClientReview = () => {
                       >
                         <FiList className="text-sm" />
                         <span className="truncate">
-                          {filters.sortBy === "dueDate" && "Deadline (earliest first)"}
+                          {filters.sortBy === "dueDate" && "Main task deadline (earliest first)"}
                           {filters.sortBy === "updatedAt" && filters.sortOrder === "desc" && "Sort by Review Time (Newest)"}
                           {filters.sortBy === "updatedAt" && filters.sortOrder === "asc" && "Sort by Review Time (Oldest)"}
                         </span>
@@ -715,7 +675,7 @@ const ClientReview = () => {
                       {isSortDropdownOpen && (
                         <div className="absolute top-full right-0 mt-1 w-56 bg-white border border-gray-200 rounded-md shadow-lg z-50 py-1">
                           {[
-                            { value: "dueDate-asc", label: "Deadline (earliest first)" },
+                            { value: "dueDate-asc", label: "Main task deadline (earliest first)" },
                             { value: "updatedAt-desc", label: "Sort by Review Time (Newest)" },
                             { value: "updatedAt-asc", label: "Sort by Review Time (Oldest)" },
                           ].map((option) => {
@@ -758,38 +718,26 @@ const ClientReview = () => {
                   <p className="text-gray-500">{getEmptyStateMessage()}</p>
                 </div>
               ) : (
-                groupedTasks.map((group) => (
-                  <div key={group.key} className="mb-6 last:mb-0">
-                    <div className="sticky top-0 z-10 bg-gray-50 pb-3 pt-1">
-                      <h4 className="text-md font-semibold text-gray-700 flex items-center gap-2">
-                        <FiCalendar className="w-4 h-4 text-gray-500" />
-                        {group.title}
-                        <span className="text-sm font-normal text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full ml-2">
-                          {group.tasks.length}
-                        </span>
-                      </h4>
-                    </div>
-                    <div className="flex flex-col gap-y-2">
-                      {group.tasks.map((task, index) => (
-                        <Task
-                          key={task._id}
-                          task={task}
-                          onClick={handleTaskClick}
-                          isBoardView={false}
-                          index={index}
-                          compact
-                          showWorkPreview
-                          onSendToClient={openSendModal}
-                          onEditPreview={CLIENT_PREVIEW_ENABLED ? openSendModal : undefined}
-                          isSendingToClient={
-                            markSentMutation.isPending &&
-                            markSentMutation.variables?.itemId === task._id
-                          }
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ))
+                // One list in the chosen order: month sections would break it
+                <div className="flex flex-col gap-y-2">
+                  {filteredTasks.map((task, index) => (
+                    <Task
+                      key={task._id}
+                      task={task}
+                      onClick={handleTaskClick}
+                      isBoardView={false}
+                      index={index}
+                      compact
+                      showWorkPreview
+                      onSendToClient={openSendModal}
+                      onEditPreview={CLIENT_PREVIEW_ENABLED ? openSendModal : undefined}
+                      isSendingToClient={
+                        markSentMutation.isPending &&
+                        markSentMutation.variables?.itemId === task._id
+                      }
+                    />
+                  ))}
+                </div>
               )}
             </div>
           </div>
