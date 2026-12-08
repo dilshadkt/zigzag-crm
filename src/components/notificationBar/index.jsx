@@ -7,6 +7,7 @@ import {
 } from "../../api/hooks";
 import { useNavigate } from "react-router-dom";
 import socketService from "../../services/socketService";
+import { useScheduleLink } from "../../hooks/useScheduleLink";
 import {
   areBrowserNotificationsEnabled,
   disableBrowserNotifications,
@@ -17,6 +18,7 @@ import {
 
 const NotificationBar = ({ setNotifyMenuOpen }) => {
   const navigate = useNavigate();
+  const scheduleLink = useScheduleLink();
   const { data: notificationsData, isLoading, refetch } = useGetNotifications(10);
   const markAsReadMutation = useMarkNotificationAsRead();
   const markAllAsReadMutation = useMarkAllNotificationsAsRead();
@@ -76,6 +78,9 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
       case "overtime_request":
       case "overtime_reviewed":
         return "/icons/clock.svg";
+      case "schedule_changed":
+      case "leave_conflict":
+        return "/icons/calender.svg";
       case "project_update":
         return "/icons/project.svg";
       case "comment":
@@ -119,6 +124,10 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
       case "overtime_request":
       case "overtime_reviewed":
         return "bg-violet-100 text-violet-600";
+      case "schedule_changed":
+        return "bg-indigo-100 text-indigo-600";
+      case "leave_conflict":
+        return "bg-rose-100 text-rose-600";
       default:
         return "bg-gray-100 text-gray-600";
     }
@@ -179,6 +188,14 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
         break;
       case "overtime_reviewed":
         navigate("/attendance");
+        break;
+      case "schedule_changed":
+        // Workload rebalance: the moved work, on the calendar (or the board)
+        navigate(scheduleLink);
+        break;
+      case "leave_conflict":
+        // Admins and HR: the leave page; a department head: their dashboard
+        navigate(notification.data?.link || "/vacations");
         break;
       default:
         break;

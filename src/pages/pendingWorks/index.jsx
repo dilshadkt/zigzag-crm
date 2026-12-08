@@ -3,11 +3,19 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { MdOutlineKeyboardArrowLeft, MdOutlineKeyboardArrowRight } from "react-icons/md";
 import { useCompanyWorkDetailsByMonth } from "../../api/hooks";
 import { useAuth } from "../../hooks/useAuth"; // access from pages/pendingWorks/index.jsx -> ../../hooks/useAuth
+import { usePermissions } from "../../hooks/usePermissions";
+import { FiCalendar } from "react-icons/fi";
+import MonthPlannerPanel from "../../features/monthPlanner/MonthPlannerPanel";
 
 const PendingWorks = () => {
     const navigate = useNavigate();
-    const { companyId } = useAuth();
+    const { companyId, user } = useAuth();
+    const { hasPermission } = usePermissions();
     const [searchParams, setSearchParams] = useSearchParams();
+    // Planning creates work for others: the same rule as the calendar rebalance
+    const canPlan =
+        user?.role === "company-admin" || (hasPermission("tasks", "create") && hasPermission("tasks", "edit"));
+    const [plannerOpen, setPlannerOpen] = useState(false);
 
     // Get month from query param or default to current month
     const currentMonth = useMemo(() => {
@@ -80,6 +88,17 @@ const PendingWorks = () => {
                     <h1 className="text-xl md:text-2xl font-bold text-gray-800">Pending Works</h1>
                 </div>
 
+                <div className="flex items-center gap-3">
+                {canPlan && (
+                    <button
+                        type="button"
+                        onClick={() => setPlannerOpen(true)}
+                        className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+                        data-testid="open-month-planner"
+                    >
+                        <FiCalendar /> Plan the month
+                    </button>
+                )}
                 <div className="flex items-center justify-center gap-4 bg-gray-50 px-4 py-2 rounded-xl">
                     <button
                         onClick={() => navigateMonth(-1)}
@@ -97,7 +116,9 @@ const PendingWorks = () => {
                         <MdOutlineKeyboardArrowRight className="w-5 h-5" />
                     </button>
                 </div>
+                </div>
             </div>
+            {plannerOpen && <MonthPlannerPanel month={monthKey} onClose={() => setPlannerOpen(false)} />}
 
             {/* Grid Content */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

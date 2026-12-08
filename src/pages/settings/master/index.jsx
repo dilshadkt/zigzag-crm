@@ -36,6 +36,7 @@ import {
   useGetTaskCategories,
   useCreateTaskCategory,
   useUpdateTaskCategory,
+  useCategoryTimeStats,
   useDeleteTaskCategory,
   useGetDepartments,
   useCreateDepartment,
@@ -172,6 +173,13 @@ const Master = () => {
   const deleteCategory = useDeleteTaskCategory(companyId, () => {
     toast.success("Task category deleted successfully");
   });
+  // Actual times from the timer, offered as the category's time (workload)
+  const { data: categoryTimeStats } = useCategoryTimeStats(companyId);
+  const saveCategoryTime = useUpdateTaskCategory(companyId, () => {
+    toast.success("Category time updated: workload now uses it");
+  });
+  const handleUseCategoryTime = (category, minutes) =>
+    saveCategoryTime.mutate({ categoryId: category._id, data: { time: minutes } });
 
   const handleEditCategory = (category) => { setSelectedCategory(category); setShowCategoryModal(true); };
   const handleDeleteCategory = (category) => {
@@ -398,6 +406,9 @@ const Master = () => {
             error={categoriesError}
             onEdit={handleEditCategory}
             onDelete={handleDeleteCategory}
+            timeStats={categoryTimeStats}
+            onUseTime={handleUseCategoryTime}
+            savingTime={saveCategoryTime.isPending}
           />
         </div>
       </div>

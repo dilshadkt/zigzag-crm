@@ -1,5 +1,42 @@
 import React from "react";
 import { FiEdit3, FiTrash2, FiTag, FiAlertCircle } from "react-icons/fi";
+import { formatDuration } from "../../../utils/workHours";
+
+// Offer the timer's typical time when it differs from the set time by this much
+const SUGGEST_DIFFERENCE = 0.15;
+
+// A category's actual time from the timer next to its set time, with a button
+// to use it (workload counts tasks by their category's time).
+const ActualTime = ({ category, stat, onUseTime, saving }) => {
+  if (!stat) return null;
+  const set = Number(category.time) || 0;
+  const typical = stat.medianMinutes;
+  const differs = !set || Math.abs(typical - set) / set >= SUGGEST_DIFFERENCE;
+  return (
+    <span
+      className="flex items-center gap-1.5"
+      data-testid="category-actual-time"
+      title={`From the timer: ${stat.samples} finished task${stat.samples === 1 ? "" : "s"} in the last 30 days. Typical (median) ${formatDuration(
+        typical
+      )}, average ${formatDuration(stat.averageMinutes)}.`}
+    >
+      <span className={differs && stat.canSuggest ? "font-semibold text-amber-700" : ""}>
+        Actual: {formatDuration(typical)} ({stat.samples})
+      </span>
+      {stat.canSuggest && differs && onUseTime && (
+        <button
+          type="button"
+          data-testid="category-use-time"
+          disabled={saving}
+          onClick={() => onUseTime(category, typical)}
+          className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-600 hover:bg-indigo-100 disabled:opacity-50"
+        >
+          Use {formatDuration(typical)}
+        </button>
+      )}
+    </span>
+  );
+};
 
 const TaskCategorySection = ({
   categories = [],
@@ -7,7 +44,14 @@ const TaskCategorySection = ({
   error,
   onEdit,
   onDelete,
+  timeStats,
+  onUseTime,
+  savingTime = false,
 }) => {
+  const statByCategory = React.useMemo(
+    () => new Map((timeStats?.categories || []).map((stat) => [String(stat.categoryId), stat])),
+    [timeStats]
+  );
   const [searchTerm, setSearchTerm] = React.useState("");
   const [departmentFilter, setDepartmentFilter] = React.useState("");
 
@@ -181,11 +225,17 @@ const TaskCategorySection = ({
                           </span>
                         )}
                       </div>
-                      {(category.points > 0 || category.price > 0 || category.time > 0 || category.department || category.fields?.length > 0) && (
-                        <div className="text-[11px] text-gray-500 truncate leading-tight mt-0.5 flex gap-2">
+                      {(category.points > 0 || category.price > 0 || category.time > 0 || category.department || category.fields?.length > 0 || statByCategory.has(String(category._id))) && (
+                        <div className="text-[11px] text-gray-500 truncate leading-tight mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                           {category.points > 0 && <span>Points: {category.points}</span>}
                           {category.price > 0 && <span>Price: {category.price}</span>}
-                          {category.time > 0 && <span>Time: {category.time}m</span>}
+                          {category.time > 0 && <span>Time: {formatDuration(category.time)}</span>}
+                          <ActualTime
+                            category={category}
+                            stat={statByCategory.get(String(category._id))}
+                            onUseTime={onUseTime}
+                            saving={savingTime}
+                          />
                           {category.department && <span>Dept: {category.department.name || 'Unknown'}</span>}
                           {category.fields?.length > 0 && (
                             <span className="text-blue-500 font-semibold">
@@ -246,6 +296,12 @@ const TaskCategorySection = ({
         <p className="text-[11px] font-bold text-gray-400 uppercase tracking-tighter">
           Total Categories: {categories.length}
         </p>
+        {timeStats && (
+          <p className="text-[11px] text-gray-400">
+            Time is what workload counts a task of the category as. &quot;Actual&quot; is the typical time from the
+            timer over the last 30 days.
+          </p>
+        )}
         {isFiltering && (
           <p className="text-[11px] font-bold text-gray-400 uppercase tracking-tighter">
             Showing: {filteredCategories.length}

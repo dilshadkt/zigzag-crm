@@ -1,4 +1,5 @@
 import React from "react";
+import { format } from "date-fns";
 import CalendarDay from "./CalendarDay";
 
 const CalendarGrid = ({
@@ -9,6 +10,8 @@ const CalendarGrid = ({
   onMenuItemClick,
   isEmployee,
   canCreateTask,
+  loadByDay = null,
+  loadName = "",
 }) => {
   // Day name headers for the calendar
   const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -45,6 +48,8 @@ const CalendarGrid = ({
               canCreateTask={canCreateTask}
               weekIndex={weekIndex}
               dayIndex={index % 7}
+              load={item.fullDate && loadByDay ? loadByDay.get(format(item.fullDate, "yyyy-MM-dd")) : null}
+              loadName={loadName}
             />
           );
         })}

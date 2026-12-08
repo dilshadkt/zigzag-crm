@@ -50,6 +50,13 @@ import {
   resolveTaskCategoryId,
   taskHoursToMinutes,
 } from "../workDetailsForm/workTypeMapping";
+import {
+  stageEstimate,
+  totalWeightOf,
+  hoursInputToMinutes,
+  minutesToHoursInput,
+} from "./stageEstimates";
+import { formatDuration, formatHoursShort, minutesSourceLabel } from "../../../utils/workHours";
 
 const formatConflictDate = (value) => {
   if (!value) return "—";
@@ -166,18 +173,38 @@ const isoDay = (value) => (value ? String(value).slice(0, 10) : null);
 
 const keyToDate = (key) => new Date(`${key}T00:00:00`);
 
+const daysApart = (fromKey, toKey) =>
+  Math.round((Date.parse(`${toKey}T00:00:00Z`) - Date.parse(`${fromKey}T00:00:00Z`)) / 86400000);
+
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const isLeaveItem = (item) => item.type === "vacation" || item.type === "sick_leave";
 
+// How full one day is for the person, from the server's time load (minutes).
+// Only days inside the assignment's dates are sent; others give null.
+const dayTone = (status) =>
+  status === "over"
+    ? { cell: "border-red-300 bg-red-50", badge: "bg-red-600 text-white" }
+    : status === "busy"
+    ? { cell: "border-amber-300 bg-amber-50", badge: "bg-amber-500 text-white" }
+    : { cell: "border-blue-100 bg-blue-50/50", badge: "bg-blue-100 text-blue-700" };
+
 // Full-screen view of one person's load: a month calendar on the left, their
-// conflicting tasks on the right. A task sits on its due date, the day the
-// daily limit is counted on; leave fills every day it covers.
+// conflicting tasks on the right. A task sits on its due date; leave fills
+// every day it covers. When the server measures time (unit "minutes"), days in
+// the assignment's dates show hours booked against the person's working hours,
+// this assignment included; otherwise task counts against the daily task limit.
 const ConflictCalendar = ({ conflict, weeklyOffs = [], holidays = [] }) => {
   const limit = conflict.dailyTaskLimit || 10;
   const items = conflict.conflictingDates || [];
   const windowStart = isoDay(conflict.checkStartDate);
   const windowEnd = isoDay(conflict.checkEndDate);
+  const timeBased = conflict.unit === "minutes" && Array.isArray(conflict.days);
+  const addedMinutes = Number(conflict.addedMinutes) || 0;
+  const dayInfo = useMemo(
+    () => new Map((timeBased ? conflict.days : []).map((day) => [day.date, day])),
+    [timeBased, conflict.days]
+  );
 
   const { tasks, tasksByDay, leaveByDay } = useMemo(() => {
     const taskList = [];
@@ -204,9 +231,23 @@ const ConflictCalendar = ({ conflict, weeklyOffs = [], holidays = [] }) => {
     return { tasks: taskList, tasksByDay: byDay, leaveByDay: leave };
   }, [items]);
 
-  // Days this assignment could be due on without going over the limit.
+  // Days this assignment could be due on without going over the limit. By time:
+  // a working day in its dates that still has room for its hours.
   const suggestions = useMemo(() => {
     if (!windowEnd) return [];
+    if (timeBased) {
+      return [...dayInfo.values()]
+        .filter(
+          (day) =>
+            day.date !== windowEnd &&
+            day.capacity > 0 &&
+            !(leaveByDay[day.date] || []).length &&
+            day.load + addedMinutes <= day.capacity
+        )
+        .map((day) => ({ key: day.date, load: day.load, offset: daysApart(windowEnd, day.date) }))
+        .sort((a, b) => Math.abs(a.offset) - Math.abs(b.offset) || b.offset - a.offset)
+        .slice(0, 5);
+    }
     const anchor = keyToDate(windowEnd);
     const earliest = windowStart ? keyToDate(windowStart) : anchor;
     const out = [];
@@ -224,14 +265,20 @@ const ConflictCalendar = ({ conflict, weeklyOffs = [], holidays = [] }) => {
     return out
       .sort((a, b) => Math.abs(a.offset) - Math.abs(b.offset) || b.offset - a.offset)
       .slice(0, 5);
-  }, [windowStart, windowEnd, tasksByDay, leaveByDay, weeklyOffs, holidays, limit]);
+  }, [windowStart, windowEnd, tasksByDay, leaveByDay, weeklyOffs, holidays, limit, timeBased, dayInfo, addedMinutes]);
   const suggestedKeys = useMemo(() => new Set(suggestions.map((s) => s.key)), [suggestions]);
 
   const dueLoad = windowEnd ? (tasksByDay[windowEnd] || []).length : 0;
+  const dueInfo = windowEnd ? dayInfo.get(windowEnd) : null;
   const dueDayIsFine =
     windowEnd &&
-    dueLoad + 1 <= limit &&
+    (timeBased ? dueInfo && dueInfo.capacity > 0 && dueInfo.load <= dueInfo.capacity : dueLoad + 1 <= limit) &&
     !(leaveByDay[windowEnd] || []).length;
+  const dueLoadText = timeBased
+    ? dueInfo
+      ? `${formatHoursShort(dueInfo.load)} of ${formatHoursShort(dueInfo.capacity)}`
+      : "not a working day"
+    : `${dueLoad + 1} of ${limit}`;
 
   const initialDay = windowEnd || tasks[0]?.dueKey || toLocalKey(new Date());
   const [selectedDay, setSelectedDay] = useState(initialDay);
@@ -286,10 +333,23 @@ const ConflictCalendar = ({ conflict, weeklyOffs = [], holidays = [] }) => {
         });
       }
     }
-    lines.push({
-      tone: load + 1 > limit ? "red" : load === limit ? "amber" : "gray",
-      text: `${load} task${load === 1 ? "" : "s"} already due on ${formatConflictDate(task.dueKey)}; with this assignment it would be ${load + 1} of a ${limit}-task daily limit.`,
-    });
+    const info = dayInfo.get(task.dueKey);
+    if (timeBased && info) {
+      lines.push({
+        tone: info.status === "over" ? "red" : info.status === "busy" ? "amber" : "gray",
+        text: `${formatConflictDate(task.dueKey)}: ${formatHoursShort(info.load)} of ${formatHoursShort(info.capacity)} booked, this assignment included.`,
+      });
+    } else if (timeBased) {
+      lines.push({
+        tone: "gray",
+        text: `${load} task${load === 1 ? "" : "s"} due on ${formatConflictDate(task.dueKey)}, outside this assignment's dates.`,
+      });
+    } else {
+      lines.push({
+        tone: load + 1 > limit ? "red" : load === limit ? "amber" : "gray",
+        text: `${load} task${load === 1 ? "" : "s"} already due on ${formatConflictDate(task.dueKey)}; with this assignment it would be ${load + 1} of a ${limit}-task daily limit.`,
+      });
+    }
     if (windowEnd && task.dueKey === windowEnd && suggestions.length > 0) {
       lines.push({
         tone: "green",
@@ -351,8 +411,20 @@ const ConflictCalendar = ({ conflict, weeklyOffs = [], holidays = [] }) => {
             const isDue = key === windowEnd;
             const isSuggested = suggestedKeys.has(key) && !isDue;
             const picked = selectedTask && selectedTask.dueKey === key;
+            const info = timeBased ? dayInfo.get(key) : null;
+            const timeTone = info && info.capacity > 0 && info.load > 0 ? dayTone(info.status) : null;
             const tone = onLeave
               ? "border-rose-200 bg-rose-50"
+              : timeBased
+              ? timeTone
+                ? timeTone.cell
+                : count > 0
+                ? "border-gray-200 bg-white"
+                : off
+                ? "border-gray-100 bg-gray-50"
+                : inWindow
+                ? "border-indigo-100 bg-indigo-50/40"
+                : "border-gray-100 bg-white"
               : count > limit
               ? "border-red-300 bg-red-50"
               : count === limit
@@ -386,10 +458,25 @@ const ConflictCalendar = ({ conflict, weeklyOffs = [], holidays = [] }) => {
                   <span className={`text-xs font-semibold ${off ? "text-gray-400" : "text-gray-700"}`}>
                     {date.getDate()}
                   </span>
-                  {count > 0 && (
-                    <span className={`rounded-full px-1.5 text-[10px] font-bold ${countTone}`}>
-                      {count}/{limit}
-                    </span>
+                  {timeBased ? (
+                    timeTone ? (
+                      <span
+                        className={`rounded-full px-1.5 text-[10px] font-bold ${timeTone.badge}`}
+                        title={`${formatDuration(info.load)} booked of ${formatDuration(info.capacity)}`}
+                      >
+                        {formatHoursShort(info.load)}/{formatHoursShort(info.capacity)}
+                      </span>
+                    ) : count > 0 ? (
+                      <span className="rounded-full bg-gray-100 px-1.5 text-[10px] font-bold text-gray-600">
+                        {count} task{count === 1 ? "" : "s"}
+                      </span>
+                    ) : null
+                  ) : (
+                    count > 0 && (
+                      <span className={`rounded-full px-1.5 text-[10px] font-bold ${countTone}`}>
+                        {count}/{limit}
+                      </span>
+                    )
                   )}
                 </span>
                 {isDue && (
@@ -420,13 +507,27 @@ const ConflictCalendar = ({ conflict, weeklyOffs = [], holidays = [] }) => {
         </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-500">
-          <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded border border-blue-200 bg-blue-100" />Under limit</span>
-          <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded border border-amber-300 bg-amber-100" />At limit ({limit})</span>
-          <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded border border-red-300 bg-red-100" />Over limit</span>
+          {timeBased ? (
+            <>
+              <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded border border-blue-200 bg-blue-100" />Has room</span>
+              <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded border border-amber-300 bg-amber-100" />Busy (over {formatDuration(conflict.comfortMinutes)})</span>
+              <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded border border-red-300 bg-red-100" />Over {formatDuration(conflict.dailyMinutes)}</span>
+            </>
+          ) : (
+            <>
+              <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded border border-blue-200 bg-blue-100" />Under limit</span>
+              <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded border border-amber-300 bg-amber-100" />At limit ({limit})</span>
+              <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded border border-red-300 bg-red-100" />Over limit</span>
+            </>
+          )}
           <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded border border-rose-200 bg-rose-100" />Leave</span>
           <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded border border-indigo-100 bg-indigo-50" />This assignment</span>
           <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded border-2 border-green-400" />Suggested</span>
-          <span>Tasks are shown on their due date.</span>
+          <span>
+            {timeBased
+              ? "Hours are shown for this assignment's dates and include it; a long task is spread over the days before it is due."
+              : "Tasks are shown on their due date."}
+          </span>
         </div>
       </div>
 
@@ -437,14 +538,20 @@ const ConflictCalendar = ({ conflict, weeklyOffs = [], holidays = [] }) => {
             <p className="mt-1 text-xs text-gray-400">Set a due date to get suggestions.</p>
           ) : dueDayIsFine ? (
             <p className="mt-1 text-xs text-green-600">
-              {formatConflictDate(windowEnd)} is within the daily limit ({dueLoad + 1} of {limit}).
+              {timeBased
+                ? `${formatConflictDate(windowEnd)} has room (${dueLoadText}).`
+                : `${formatConflictDate(windowEnd)} is within the daily limit (${dueLoadText}).`}
             </p>
           ) : suggestions.length === 0 ? (
-            <p className="mt-1 text-xs text-gray-500">No free working day within two weeks of the current due date.</p>
+            <p className="mt-1 text-xs text-gray-500">
+              {timeBased
+                ? `No working day in this assignment's dates has room for ${formatDuration(addedMinutes)}.`
+                : "No free working day within two weeks of the current due date."}
+            </p>
           ) : (
             <>
               <p className="mt-1 text-xs text-gray-500">
-                {formatConflictDate(windowEnd)} is {(leaveByDay[windowEnd] || []).length ? "a leave day" : `over the limit (${dueLoad + 1} of ${limit})`}. These days are free:
+                {formatConflictDate(windowEnd)} is {(leaveByDay[windowEnd] || []).length ? "a leave day" : timeBased ? `too full (${dueLoadText})` : `over the limit (${dueLoadText})`}. These days have room:
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {suggestions.map((s) => (
@@ -454,7 +561,8 @@ const ConflictCalendar = ({ conflict, weeklyOffs = [], holidays = [] }) => {
                     onClick={() => goToDay(s.key)}
                     className="rounded-full border border-green-200 bg-green-50 px-2.5 py-1 text-[11px] font-semibold text-green-700 hover:bg-green-100"
                   >
-                    {formatConflictDate(s.key)} · {s.load} task{s.load === 1 ? "" : "s"}
+                    {formatConflictDate(s.key)} ·{" "}
+                    {timeBased ? `${formatHoursShort(s.load)} booked` : `${s.load} task${s.load === 1 ? "" : "s"}`}
                   </button>
                 ))}
               </div>
@@ -550,6 +658,23 @@ const ConflictCalendar = ({ conflict, weeklyOffs = [], holidays = [] }) => {
   );
 };
 
+// One line on how full the person's busiest day in the assignment's dates is.
+const loadSummary = (conflict) => {
+  const firstName = String(conflict.employeeName || "Employee").trim().split(" ")[0] || "Employee";
+  if (conflict.unit !== "minutes") {
+    const projected = conflict.projectedTasksInOneDay ?? conflict.maxTasksInOneDay;
+    return conflict.isOverloaded
+      ? `This assignment exceeds the daily task limit (${conflict.dailyTaskLimit}). Would have ${projected} task(s) on a single day (${conflict.maxTasksInOneDay} already assigned).`
+      : `Workload is within the daily limit (${conflict.dailyTaskLimit}). Would have ${projected} task(s) on a single day (${conflict.maxTasksInOneDay} already assigned).`;
+  }
+  const added = Number(conflict.addedMinutes) > 0 ? ` This subtask counts for ${formatDuration(conflict.addedMinutes)}.` : "";
+  if (!conflict.peakDay) return `${firstName} has no working day in these dates.${added}`;
+  const day = `${firstName}, ${formatConflictDate(conflict.peakDay)}: ${formatHoursShort(conflict.peakMinutes)} of ${formatHoursShort(conflict.dailyMinutes)}`;
+  if (conflict.isOverloaded) return `${day}, more than their working hours.${added}`;
+  if (conflict.peakMinutes > conflict.comfortMinutes) return `${day}, busy but within their hours.${added}`;
+  return `${day}, within their hours.${added}`;
+};
+
 const ConflictDetails = ({ conflicts, title, emptyText, weeklyOffs = [], holidays = [] }) => {
   const [openConflict, setOpenConflict] = useState(null);
 
@@ -597,18 +722,12 @@ const ConflictDetails = ({ conflicts, title, emptyText, weeklyOffs = [], holiday
             {isOverloaded ? (
               <div className="text-[11px] font-medium text-red-700 bg-red-100/50 rounded-lg px-2 py-1.5 flex items-start gap-1.5">
                 <FiAlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-                <span>
-                  This assignment exceeds the daily task limit ({conflict.dailyTaskLimit}). 
-                  Would have {conflict.projectedTasksInOneDay ?? conflict.maxTasksInOneDay} task(s) on a single day ({conflict.maxTasksInOneDay} already assigned).
-                </span>
+                <span data-testid="conflict-load-summary">{loadSummary(conflict)}</span>
               </div>
             ) : (
               <div className="text-[11px] font-medium text-gray-600 bg-gray-50 rounded-lg px-2 py-1.5 flex items-start gap-1.5 border border-gray-100">
                 <FiCheck className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-green-500" />
-                <span>
-                  Workload is within the daily limit ({conflict.dailyTaskLimit}). 
-                  Would have {conflict.projectedTasksInOneDay ?? conflict.maxTasksInOneDay} task(s) on a single day ({conflict.maxTasksInOneDay} already assigned).
-                </span>
+                <span data-testid="conflict-load-summary">{loadSummary(conflict)}</span>
               </div>
             )}
           </div>
@@ -974,15 +1093,23 @@ const AddTask = ({
 
     // 2. Add subtask assignees to check list
     if (hasSubtasks) {
+      const totalWeight = totalWeightOf(values.subtasks);
       values.subtasks.forEach((sub, idx) => {
         const subAssigneeId = typeof sub.assignee === "object" ? sub.assignee?._id : sub.assignee;
         if (subAssigneeId && sub.startDate && sub.dueDate) {
+          const estimate = stageEstimate({
+            step: sub,
+            taskCategoryId: values.taskCategory,
+            categories: taskCategories,
+            totalWeight,
+          });
           checks.push({
             employeeId: subAssigneeId,
             startDate: sub.startDate,
             endDate: sub.dueDate,
             label: `subtask-${idx}`,
             taskCategory: sub.taskCategory?._id || sub.taskCategory || undefined,
+            estimateMinutes: estimate.minutes || undefined,
           });
         }
       });
@@ -1007,6 +1134,8 @@ const AddTask = ({
     values.startDate,
     values.dueDate,
     values.taskFlow, // Also check when flow changes as it updates subtasks
+    values.taskCategory, // a stage's time can be a share of the task category's time
+    taskCategories,
   ]);
 
 
@@ -1335,6 +1464,10 @@ const AddTask = ({
                 String(s.taskName || "").toLowerCase()
             );
             const previous = existingFlowSubtasks[idx];
+            const sameStage =
+              previous &&
+              String(previous.taskName || "").toLowerCase() ===
+                String(s.taskName || "").toLowerCase();
             const keepPreviousCategory =
               previous &&
               String(previous.taskName || "").toLowerCase() ===
@@ -1362,6 +1495,14 @@ const AddTask = ({
             skippedDay: s.skippedDay,
             skippedDayType: s.skippedDayType,
             weightage: s.weightage,
+            // A time typed for this stage survives a date or flow refresh
+            ...(sameStage && previous.estimateSource === "manual"
+              ? {
+                  estimateMinutes: previous.estimateMinutes,
+                  estimateSource: "manual",
+                  estimateHoursText: previous.estimateHoursText,
+                }
+              : {}),
             requiresClientApproval: selectedFlow.flows[idx].requiresClientApproval,
             requiresWorkLink: selectedFlow.flows[idx].requiresWorkLink,
             requiresCampaignReport:
@@ -1449,6 +1590,20 @@ const AddTask = ({
     const updated = [...(values.subtasks || [])];
     updated[index][field] = value;
     if (field === "assignee") updated[index].assigneeSource = "manual";
+    setFieldValue("subtasks", updated);
+  };
+
+  // Typed hours for one subtask; empty goes back to the suggested time
+  const handleSubtaskEstimateChange = (index, text) => {
+    const updated = [...(values.subtasks || [])];
+    if (!updated[index]) return;
+    const minutes = hoursInputToMinutes(text);
+    updated[index] = {
+      ...updated[index],
+      estimateHoursText: text,
+      estimateMinutes: minutes,
+      estimateSource: minutes ? "manual" : null,
+    };
     setFieldValue("subtasks", updated);
   };
 
@@ -2487,6 +2642,23 @@ const AddTask = ({
                       const assigneeOptions = getAssigneeOptions();
                       const currentAssigneeId = typeof step.assignee === "object" ? step.assignee?._id : step.assignee;
                       const stepConflicts = availabilityConflicts.filter((c) => c.label === `subtask-${index}`);
+                      const estimate = stageEstimate({
+                        step,
+                        taskCategoryId: values.taskCategory,
+                        categories: taskCategories,
+                        totalWeight: totalWeightOf(values.subtasks),
+                      });
+                      const stageCategory = (Array.isArray(taskCategories) ? taskCategories : []).find(
+                        (category) => String(category._id) === String(step.taskCategory?._id || step.taskCategory || "")
+                      );
+                      const estimateNote =
+                        estimate.source === "manual"
+                          ? "Your estimate"
+                          : estimate.source === "flow_share"
+                          ? `${formatDuration(estimate.minutes)}: this step's share of ${parentCategory?.name || "the task"} (${formatDuration(parentCategory?.time)})`
+                          : estimate.source === "category"
+                          ? `${formatDuration(estimate.minutes)}: ${stageCategory?.name || "category"} time`
+                          : "No time set: counts as an average task for the person";
 
                       return (
                         <div
@@ -2618,6 +2790,46 @@ const AddTask = ({
                                 Goes past the task due date ({formatShortDate(new Date(`${taskDueDay}T00:00:00`))}).
                               </p>
                             )}
+
+                          {!isEdit && (
+                            <div className="mt-2 flex flex-wrap items-center gap-2" data-testid={`subtask-estimate-${index}`}>
+                              <label
+                                className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-xs text-gray-500 ${
+                                  estimate.source === "manual" ? "border-blue-200 bg-blue-50" : "border-gray-200 bg-gray-50"
+                                }`}
+                                title={`Time this subtask takes, in hours. Empty uses ${minutesSourceLabel(estimate.source) || "the suggested time"}.`}
+                              >
+                                <FiClock className="h-3.5 w-3.5 text-gray-400" />
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={
+                                    // What was typed stays, even part-way ("0", "1.")
+                                    step.estimateHoursText ??
+                                    (estimate.source === "manual" ? minutesToHoursInput(step.estimateMinutes) : "")
+                                  }
+                                  placeholder={minutesToHoursInput(estimate.minutes) || "–"}
+                                  onChange={(e) => handleSubtaskEstimateChange(index, e.target.value)}
+                                  aria-label="Hours for this subtask"
+                                  data-testid="subtask-estimate-input"
+                                  className="w-14 bg-transparent text-xs font-semibold text-gray-700 outline-none placeholder:font-normal placeholder:text-gray-400"
+                                />
+                                <span>h</span>
+                              </label>
+                              <span className="text-[11px] text-gray-500" data-testid="subtask-estimate-note">
+                                {estimateNote}
+                              </span>
+                              {estimate.source === "manual" && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSubtaskEstimateChange(index, "")}
+                                  className="text-[11px] font-semibold text-blue-600 hover:underline"
+                                >
+                                  Use suggested
+                                </button>
+                              )}
+                            </div>
+                          )}
 
                           {step.isFromFlow && (
                             <p

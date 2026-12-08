@@ -304,7 +304,7 @@ const VacationCard = ({
                   )}
 
                   {/* Overlapping Tasks integration */}
-                  <OverlappingTasks vacationId={request.id} />
+                  <OverlappingTasks vacationId={request.id} canPlanCover={canApproveVacations} />
                 </div>
 
                 <div className="flex items-center gap-1.5 self-start">

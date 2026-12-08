@@ -3,14 +3,17 @@ import { format } from "date-fns";
 import { RiErrorWarningLine, RiNotification3Line, RiCheckLine, RiCheckboxCircleFill, RiCheckboxBlankCircleLine } from "react-icons/ri";
 import { RxCross2 } from "react-icons/rx";
 import { useGetOverlappingTasks, useNotifyReporter } from "../hooks/useVacations";
+import LeaveCoverPanel from "./LeaveCoverPanel";
 
-const OverlappingTasks = ({ vacationId, showHeading = true }) => {
+// canPlanCover: admins and HR see "Plan cover" (suggested moves and people) first
+const OverlappingTasks = ({ vacationId, canPlanCover = false }) => {
   const { data, isLoading } = useGetOverlappingTasks(vacationId);
   const notifyReporter = useNotifyReporter();
   const [notifiedTasks, setNotifiedTasks] = useState(new Set());
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedTasks, setSelectedTasks] = useState(new Set());
   const [isBulkNotifying, setIsBulkNotifying] = useState(false);
+  const [view, setView] = useState(canPlanCover ? "cover" : "report");
 
   const handleNotify = async (taskId) => {
     try {
@@ -62,10 +65,16 @@ const OverlappingTasks = ({ vacationId, showHeading = true }) => {
   }
 
   const tasks = data?.tasks || [];
+  // Cover already moved the work off this leave: keep a way back to it (Undo)
+  const coverOnly = tasks.length === 0 && canPlanCover && (data?.covers || 0) > 0;
 
-  if (tasks.length === 0) {
+  // Nothing clashes: no chip. An open window stays open (e.g. right after an
+  // undo) so the result can be read; it then shows the cover view only.
+  const nothingToShow = tasks.length === 0 && !coverOnly;
+  if (nothingToShow && !isModalOpen) {
     return null; // No overlapping tasks
   }
+  const coverView = tasks.length === 0;
 
   const unnotifiedTasks = tasks.filter(t => !notifiedTasks.has(t._id) && !t.isReportedConflict);
   const isAllSelected = unnotifiedTasks.length > 0 && selectedTasks.size === unnotifiedTasks.length;
@@ -80,6 +89,22 @@ const OverlappingTasks = ({ vacationId, showHeading = true }) => {
 
   return (
     <>
+      {nothingToShow ? null : coverOnly ? (
+        <div
+          onClick={() => {
+            setView("cover");
+            setIsModalOpen(true);
+          }}
+          className="mt-2 bg-indigo-50/80 hover:bg-indigo-100/80 cursor-pointer rounded-lg p-2 border border-indigo-100 transition-colors flex items-center justify-between"
+          data-testid="cover-arranged"
+        >
+          <div className="flex items-center gap-1.5 text-[10px] font-bold text-indigo-700 uppercase tracking-wider">
+            <RiCheckLine size={12} />
+            Cover arranged
+          </div>
+          <div className="text-[10px] font-semibold text-indigo-600">View · Undo</div>
+        </div>
+      ) : (
       <div 
         onClick={() => setIsModalOpen(true)}
         className="mt-2 bg-red-50/80 hover:bg-red-100/80 cursor-pointer rounded-lg p-2 border border-red-100 transition-colors flex items-center justify-between"
@@ -92,17 +117,28 @@ const OverlappingTasks = ({ vacationId, showHeading = true }) => {
           {tasks.length}
         </div>
       </div>
+      )}
 
       {isModalOpen && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-[60] p-4 transition-all">
-          <div className="bg-white rounded-[24px] p-6 w-full max-w-xl shadow-2xl shadow-slate-200/50 animate-in fade-in zoom-in duration-200 flex flex-col max-h-[90vh]">
+          <div className={`bg-white rounded-[24px] p-6 w-full ${view === "cover" || coverView ? "max-w-2xl" : "max-w-xl"} shadow-2xl shadow-slate-200/50 animate-in fade-in zoom-in duration-200 flex flex-col max-h-[90vh]`}>
             <div className="flex justify-between items-center mb-6">
               <div>
                 <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                  <RiErrorWarningLine className="text-red-500" /> Overlapping Tasks
+                  {coverView ? (
+                    <>
+                      <RiCheckLine className="text-indigo-500" /> Leave cover
+                    </>
+                  ) : (
+                    <>
+                      <RiErrorWarningLine className="text-red-500" /> Overlapping Tasks
+                    </>
+                  )}
                 </h2>
                 <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                  The employee has {tasks.length} tasks scheduled during this leave period.
+                  {coverView
+                    ? "No work is due on this leave any more. What was changed is below."
+                    : `The employee has ${tasks.length} tasks scheduled during this leave period.`}
                 </p>
               </div>
               <button
@@ -113,6 +149,33 @@ const OverlappingTasks = ({ vacationId, showHeading = true }) => {
               </button>
             </div>
 
+            {canPlanCover && !coverView && (
+              <div className="mb-4 flex gap-1 rounded-xl bg-slate-100 p-1 text-[11px] font-bold">
+                {[
+                  ["cover", "Plan cover"],
+                  ["report", "Report to project reporters"],
+                ].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setView(key)}
+                    data-testid={`overlap-view-${key}`}
+                    className={`flex-1 rounded-lg px-3 py-1.5 transition-colors ${
+                      view === key ? "bg-white text-indigo-700 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {view === "cover" || (coverView && canPlanCover) ? (
+              <div className="min-h-0 flex-1 overflow-y-auto pr-1 custom-scrollbar">
+                <LeaveCoverPanel vacationId={vacationId} />
+              </div>
+            ) : (
+            <>
             {/* Select All Bar */}
             {unnotifiedTasks.length > 0 && (
               <div className="flex items-center gap-2 mb-3 px-1">
@@ -216,6 +279,8 @@ const OverlappingTasks = ({ vacationId, showHeading = true }) => {
                   {isBulkNotifying ? "Reporting..." : `Report ${selectedTasks.size} Tasks`}
                 </button>
               </div>
+            )}
+            </>
             )}
           </div>
         </div>

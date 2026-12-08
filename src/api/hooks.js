@@ -968,12 +968,13 @@ export const useUpdatePermissions = (companyId) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ["updatePermissions"],
-    mutationFn: ({ positionId, permissions, allowedRoutes, dailyTaskLimit }) =>
+    mutationFn: ({ positionId, permissions, allowedRoutes, dailyTaskLimit, dailyWorkHours }) =>
       apiClient
         .put(`/companies/${companyId}/positions/${positionId}/permissions`, {
           permissions,
           allowedRoutes,
           dailyTaskLimit,
+          dailyWorkHours,
         })
         .then((res) => res.data),
     onSuccess: () => {
@@ -3503,6 +3504,16 @@ export const useGetTaskCategories = (companyId) => {
     queryKey: ["taskCategories", companyId],
     queryFn: () => import("./service").then(m => m.getTaskCategories(companyId)),
     enabled: !!companyId,
+  });
+};
+
+// Median and average actual time per category over the last `days` days
+export const useCategoryTimeStats = (companyId, days = 30) => {
+  return useQuery({
+    queryKey: ["categoryTimeStats", companyId, days],
+    queryFn: () => import("./service").then((m) => m.getCategoryTimeStats(companyId, days)),
+    enabled: !!companyId,
+    staleTime: 5 * 60 * 1000,
   });
 };
 

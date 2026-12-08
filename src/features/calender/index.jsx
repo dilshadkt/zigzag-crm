@@ -6,7 +6,7 @@ import {
   startOfMonth,
   subMonths,
 } from "date-fns";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
@@ -19,6 +19,9 @@ import {
   EventsModal,
 } from "./components";
 import UnscheduledTasksModal from "./components/UnscheduledTasksModal";
+import WorkloadStrip from "./components/WorkloadStrip";
+import RebalancePanel from "./components/rebalance/RebalancePanel";
+import { useGetDailyLoad } from "./api";
 import AddTask from "../../components/projects/addTask";
 import {
   useCreateTaskFromBoard,
@@ -59,6 +62,9 @@ const Calendar = () => {
   const isPrivilegedUser = canEditTasks && canCreateTask;
   // If user is employee but has task admin privileges, treat them as non-employee (admin-view) for calendar
   const isEmployee = user?.role === "employee" && !isPrivilegedUser;
+  // Rebalancing moves other people's work: same rule as the server
+  const canRebalance = user?.role === "company-admin" || isPrivilegedUser;
+  const [rebalanceOpen, setRebalanceOpen] = useState(false);
 
   // Default to current month
   const [currentDate, setCurrentDate] = useState(() => new Date());
@@ -102,6 +108,7 @@ const Calendar = () => {
       setShowModalTask(false);
       // Refresh calendar data after task creation
       queryClient.invalidateQueries(["calendarData"]);
+      queryClient.invalidateQueries({ queryKey: ["dailyLoad"] });
       if (data?.data?.task?._id) {
         const t = data.data.task;
         if (t.project) {
@@ -136,6 +143,27 @@ const Calendar = () => {
   const firstDay = startOfMonth(currentDate);
   const lastDay = endOfMonth(currentDate);
   const daysInMonth = eachDayOfInterval({ start: firstDay, end: lastDay });
+
+  // Filtered to one employee (admin view): show their load per day against
+  // their daily task limit, from today to the end of the month shown.
+  const loadEmployeeId =
+    !isEmployee && assignerFilter?.length === 1 ? assignerFilter[0] : null;
+  const todayKey = format(new Date(), "yyyy-MM-dd");
+  const monthStartKey = format(firstDay, "yyyy-MM-dd");
+  const monthEndKey = format(lastDay, "yyyy-MM-dd");
+  const loadFrom = monthStartKey > todayKey ? monthStartKey : todayKey;
+  const showLoad = Boolean(loadEmployeeId) && loadFrom <= monthEndKey;
+  const { data: loadData, isLoading: isLoadLoading } = useGetDailyLoad({
+    userIds: loadEmployeeId ? [loadEmployeeId] : [],
+    from: loadFrom,
+    to: monthEndKey,
+    enabled: showLoad,
+  });
+  const loadPerson = showLoad ? loadData?.people?.[0] || null : null;
+  const loadByDay = useMemo(
+    () => (loadPerson ? new Map(loadPerson.days.map((day) => [day.date, day])) : null),
+    [loadPerson]
+  );
 
   // Calculate day of week for the first day (0 = Sunday, 6 = Saturday)
   const firstDayOfWeek = firstDay.getDay();
@@ -294,6 +322,13 @@ const Calendar = () => {
             isLoading={isLoading}
           />
         </div>
+        {showLoad && (
+          <WorkloadStrip
+            person={loadPerson}
+            isLoading={isLoadLoading}
+            onRebalance={canRebalance ? () => setRebalanceOpen(true) : undefined}
+          />
+        )}
         {/* Calendar Grid */}
         <CalendarGrid
           calendarDays={calendarDays}
@@ -303,6 +338,8 @@ const Calendar = () => {
           onMenuItemClick={handleMenuItemClick}
           isEmployee={isEmployee}
           canCreateTask={canCreateTask}
+          loadByDay={loadByDay}
+          loadName={loadPerson?.name || ""}
         />
       </div>
       {/* Event Type Filters */}
@@ -328,6 +365,15 @@ const Calendar = () => {
         showProjectSelection={true}
         initialValues={taskStartValues}
       />
+
+      {rebalanceOpen && loadEmployeeId && (
+        <RebalancePanel
+          key={loadEmployeeId}
+          userId={loadEmployeeId}
+          name={loadPerson?.name}
+          onClose={() => setRebalanceOpen(false)}
+        />
+      )}
 
       {/* Unscheduled Tasks Modal */}
       <UnscheduledTasksModal

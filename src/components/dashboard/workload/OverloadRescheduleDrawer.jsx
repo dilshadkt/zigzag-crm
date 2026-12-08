@@ -1,11 +1,14 @@
 import React, { useState, useCallback, useEffect } from "react";
-import { format, addDays, isToday } from "date-fns";
+import { formatDuration, formatHoursShort } from "../../../utils/workHours";
+import { format, addDays } from "date-fns";
 import { IoClose } from "react-icons/io5";
 import { MdDragIndicator, MdCalendarToday, MdWarning, MdCheckCircle } from "react-icons/md";
-import { FiCalendar, FiArrowRight, FiClock, FiAlertTriangle } from "react-icons/fi";
+import { FiCalendar, FiArrowRight, FiClock, FiAlertTriangle, FiShuffle } from "react-icons/fi";
+import { toast } from "react-hot-toast";
 import { useTodayTasks } from "../../../api/hooks/dashboard";
 import { useQueryClient } from "@tanstack/react-query";
 import apiClient from "../../../api/client";
+import RebalancePanel from "../../../features/calender/components/rebalance/RebalancePanel";
 
 // Helper: Generate next N days
 const getNextDays = (count = 14) => {
@@ -18,6 +21,9 @@ const PRIORITY_STYLES = {
   Medium: "bg-amber-100 text-amber-700 border-amber-200",
   Low: "bg-emerald-100 text-emerald-700 border-emerald-200",
 };
+
+const fmtDay = (value) => format(new Date(value), "MMM d, yyyy");
+const fmtKey = (key) => format(new Date(`${key}T12:00:00`), "EEE, MMM d");
 
 const DraggableTaskCard = ({ task, onDragStart, onDragEnd, isHighlighted }) => {
   const [isDragging, setIsDragging] = useState(false);
@@ -90,24 +96,29 @@ const DraggableTaskCard = ({ task, onDragStart, onDragEnd, isHighlighted }) => {
   );
 };
 
-// Capacity status helpers
-const getCapacityStatus = (existing, limit) => {
-  if (existing >= limit) return "full";
-  if (existing >= limit - 1) return "near-full";
-  return "available";
-};
-
-const CalendarDropZone = ({ date, onDrop, rescheduledTasks = [], existingTasks = [], dailyLimit = 10, dropError = null, draggingTask }) => {
+/**
+ * One future day as a drop target. `day` is the employee's load for that day
+ * from /calendar/load, in minutes: work on the day, capacity (their working
+ * minutes; 0 on a day off or full leave, half on a half-day leave) and the
+ * comfortable 80% target. The load is read again after each move, so work moved
+ * here in this session is already in it.
+ */
+const CalendarDropZone = ({ date, onDrop, rescheduledTasks = [], day, draggingTask }) => {
   const [dragOver, setDragOver] = useState(false);
 
-  const existingCount = existingTasks.length;
-  // Combine existing + already-rescheduled-to-this-date
-  const effectiveCount = existingCount + rescheduledTasks.length;
+  // Without the day's load (still loading or failed) the day is left open
+  const capacity = day ? day.capacity : null;
+  const comfort = day ? day.comfort : null;
+  const existingTasks = day?.items || [];
+  const existingCount = day?.count ?? existingTasks.length;
+  const load = day ? day.load : 0;
 
-  const capacity = getCapacityStatus(effectiveCount, dailyLimit);
-  const isFull = capacity === "full";
-  const isNearFull = capacity === "near-full";
-  const slotsLeft = Math.max(0, dailyLimit - effectiveCount);
+  const unavailable = capacity !== null && capacity <= 0;
+  const unavailableLabel = day?.offDay ? "Day off" : "On leave";
+  const isFull = unavailable || (capacity !== null && load >= capacity);
+  // Past the comfortable target: more work makes the day tight
+  const isNearFull = !isFull && comfort !== null && load >= comfort;
+  const timeLeft = capacity !== null ? Math.max(0, capacity - load) : null;
 
   const handleDragOver = (e) => {
     e.preventDefault();
@@ -120,7 +131,7 @@ const CalendarDropZone = ({ date, onDrop, rescheduledTasks = [], existingTasks =
   const handleDrop = (e) => {
     e.preventDefault();
     setDragOver(false);
-    if (isFull) return; // Block drop on full dates
+    if (isFull) return; // Block drop on full days and days the person is out
     const taskId = e.dataTransfer.getData("taskId");
     const taskType = e.dataTransfer.getData("taskType");
     if (taskId) {
@@ -147,13 +158,23 @@ const CalendarDropZone = ({ date, onDrop, rescheduledTasks = [], existingTasks =
   const dateColor = isFull ? "text-gray-400" : dragOver ? "text-blue-600" : hasRescheduled ? "text-emerald-700" : "text-gray-500";
   const numColor = isFull ? "text-gray-400" : dragOver ? "text-blue-700" : hasRescheduled ? "text-emerald-800" : "text-gray-800";
 
+  const tooltip = unavailable
+    ? `${unavailableLabel}: no tasks can be planned`
+    : capacity === null
+      ? "Workload not loaded"
+      : isFull
+        ? `This day is full (${formatDuration(load)} of ${formatDuration(capacity)})`
+        : `${formatDuration(timeLeft)} free · ${formatDuration(load)} planned · comfortable up to ${formatDuration(comfort)}`;
+
   return (
     <div
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={containerClass}
-      title={isFull ? `This day is full (${effectiveCount}/${dailyLimit} tasks)` : `${slotsLeft} slot${slotsLeft !== 1 ? "s" : ""} available`}
+      title={tooltip}
+      data-testid={`drop-${format(date, "yyyy-MM-dd")}`}
+      data-capacity-state={unavailable ? "unavailable" : isFull ? "full" : isNearFull ? "near" : "open"}
     >
       {/* Date header */}
       <div className="flex items-center justify-between mb-1.5">
@@ -172,28 +193,37 @@ const CalendarDropZone = ({ date, onDrop, rescheduledTasks = [], existingTasks =
               +{rescheduledTasks.length}
             </span>
           )}
-          {/* Capacity pill */}
-          {isFull ? (
+          {unavailable ? (
+            <span className="text-[9px] bg-gray-200 text-gray-600 font-bold px-1.5 py-0.5 rounded-full">
+              {unavailableLabel}
+            </span>
+          ) : isFull ? (
             <span className="text-[9px] bg-red-100 text-red-600 font-bold px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
               🔒 Full
             </span>
           ) : isNearFull ? (
             <span className="text-[9px] bg-amber-100 text-amber-700 font-bold px-1.5 py-0.5 rounded-full">
-              {slotsLeft} left
+              {formatHoursShort(timeLeft)} left
             </span>
-          ) : existingCount > 0 ? (
+          ) : load > 0 && capacity !== null ? (
             <span className="text-[9px] bg-blue-50 text-blue-500 font-medium px-1.5 py-0.5 rounded-full">
-              {effectiveCount}/{dailyLimit}
+              {formatHoursShort(load)}/{formatHoursShort(capacity)}
             </span>
           ) : null}
         </div>
       </div>
 
+      {day?.leave && day.leave !== "full" && (
+        <p className="text-[9px] text-gray-500 mb-1">Half-day leave: {formatDuration(capacity)}</p>
+      )}
+
       {/* Body content */}
       <div className="flex-1 flex flex-col justify-end">
         {isFull ? (
           <div className="flex items-center justify-center py-1.5 border border-dashed border-gray-300 rounded-lg bg-gray-100/60 mt-1">
-            <span className="text-[10px] text-gray-400 font-semibold">At capacity</span>
+            <span className="text-[10px] text-gray-400 font-semibold">
+              {unavailable ? "Not available" : "At capacity"}
+            </span>
           </div>
         ) : dragOver ? (
           <div className="flex items-center justify-center py-1.5 border-2 border-dashed border-blue-300 rounded-lg bg-blue-100/60 mt-1">
@@ -211,7 +241,7 @@ const CalendarDropZone = ({ date, onDrop, rescheduledTasks = [], existingTasks =
         ) : (
           <div className="flex items-center justify-center py-1 mt-1">
             <span className={`text-[10px] font-medium ${isNearFull ? "text-amber-400" : "text-gray-300"}`}>
-              {isNearFull ? "Almost full — 1 slot" : "Drag task here"}
+              {isNearFull ? "Near the limit" : "Drag task here"}
             </span>
           </div>
         )}
@@ -228,7 +258,7 @@ const CalendarDropZone = ({ date, onDrop, rescheduledTasks = [], existingTasks =
                   window.open(`/projects/${projectId}/${parentId}?subTaskId=${task._id}`, "_blank");
                 }
               };
-              
+
               const draggedParentId = draggingTask?.parentTask ? (typeof draggingTask.parentTask === 'object' ? draggingTask.parentTask._id : draggingTask.parentTask) : null;
               const isSibling = draggedParentId && parentId && draggedParentId === parentId;
               const isSubsequent = isSibling && draggingTask && (task.order || 0) > (draggingTask.order || 0);
@@ -238,7 +268,7 @@ const CalendarDropZone = ({ date, onDrop, rescheduledTasks = [], existingTasks =
               if (task.priority === "High") colorClass = "bg-red-400";
               else if (task.priority === "Medium") colorClass = "bg-amber-400";
               else if (task.priority === "Low") colorClass = "bg-emerald-400";
-              
+
               if (isSubsequent) {
                 colorClass = "bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.8)] animate-pulse border-2 border-amber-500";
               }
@@ -259,6 +289,31 @@ const CalendarDropZone = ({ date, onDrop, rescheduledTasks = [], existingTasks =
   );
 };
 
+const OWNER_STYLES = {
+  over: "bg-red-100 text-red-700 border-red-200",
+  busy: "bg-amber-100 text-amber-800 border-amber-200",
+  ok: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  off: "bg-gray-100 text-gray-600 border-gray-200",
+};
+
+// A person's working time on the day their work would land, e.g. "Ameen · 9h/8h"
+const OwnerLoadChip = ({ owner }) => {
+  const away = owner.offDay ? "day off" : owner.leave === "full" ? "on leave" : null;
+  const style = OWNER_STYLES[owner.status] || OWNER_STYLES.ok;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 text-[11px] font-semibold border rounded-full px-2 py-0.5 ${style}`}
+      title={`${owner.name} on ${fmtKey(owner.date)}: ${formatDuration(owner.loadAfter)} of work with this one${
+        owner.minutes ? ` (this task about ${formatDuration(owner.minutes)})` : ""
+      }, ${formatDuration(owner.capacity)} working day`}
+    >
+      {owner.name} · {away || `${formatHoursShort(owner.loadAfter)}/${formatHoursShort(owner.capacity)}`}
+    </span>
+  );
+};
+
+const isOverloaded = (owner) => owner.status === "over";
+
 const OverloadRescheduleDrawer = ({ isOpen, onClose, employee, dailyLimit }) => {
   const queryClient = useQueryClient();
   const [draggingTask, setDraggingTask] = useState(null);
@@ -266,34 +321,39 @@ const OverloadRescheduleDrawer = ({ isOpen, onClose, employee, dailyLimit }) => 
   const [removedTaskIds, setRemovedTaskIds] = useState(new Set());
   const [isRescheduling, setIsRescheduling] = useState(false);
   const [successCount, setSuccessCount] = useState(0);
-  const [dropError, setDropError] = useState(null);
-  const [dateCapacity, setDateCapacity] = useState({});
+  const [dayLoad, setDayLoad] = useState({}); // { dateStr: day from /calendar/load }
   const [capacityLoading, setCapacityLoading] = useState(false);
   const [pendingDrop, setPendingDrop] = useState(null);
+  const [confirmExtend, setConfirmExtend] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const futureDays = getNextDays(14);
 
-  // Fetch upcoming subtask counts for the next 14 days when drawer opens
+  const employeeName = employee?.name ||
+    `${employee?.firstName || ""} ${employee?.lastName || ""}`.trim() ||
+    "Employee";
+
+  // Employee's load for the next 14 days, read when the drawer opens and again
+  // after each move (the server counts the moved work at its real time).
+  const [loadVersion, setLoadVersion] = useState(0);
   useEffect(() => {
     if (!isOpen || !employee?._id) return;
     const fetchCapacity = async () => {
       setCapacityLoading(true);
       try {
-        const startStr = format(futureDays[0], "yyyy-MM-dd");
-        const endStr = format(futureDays[futureDays.length - 1], "yyyy-MM-dd");
-        // Fetch all upcoming subtasks for this employee in the next 14 days
-        const res = await apiClient.get(
-          `/subtasks/employee/${employee._id}?dueDateRangeStart=${startStr}&dueDateRangeEnd=${endStr}&limit=500`
-        );
-        const upcoming = res.data?.subTasks || res.data?.subtasks || [];
-        // Group by dueDate
-        const grouped = {};
-        upcoming.forEach((task) => {
-          if (!task.dueDate) return;
-          const dateKey = task.dueDate.split("T")[0]; // YYYY-MM-DD
-          if (!grouped[dateKey]) grouped[dateKey] = [];
-          grouped[dateKey].push(task);
+        const res = await apiClient.get("/calendar/load", {
+          params: {
+            userIds: employee._id,
+            from: format(futureDays[0], "yyyy-MM-dd"),
+            to: format(futureDays[futureDays.length - 1], "yyyy-MM-dd"),
+            items: 1,
+          },
         });
-        setDateCapacity(grouped);
+        const person = res.data?.people?.[0];
+        const byDay = {};
+        (person?.days || []).forEach((day) => {
+          byDay[day.date] = day;
+        });
+        setDayLoad(byDay);
       } catch (err) {
         console.warn("Could not fetch capacity data:", err);
       } finally {
@@ -301,7 +361,7 @@ const OverloadRescheduleDrawer = ({ isOpen, onClose, employee, dailyLimit }) => 
       }
     };
     fetchCapacity();
-  }, [isOpen, employee?._id]);
+  }, [isOpen, employee?._id, loadVersion]);
 
   const { data: todayTasksData, isLoading } = useTodayTasks(
     isOpen ? employee?._id : null
@@ -319,22 +379,25 @@ const OverloadRescheduleDrawer = ({ isOpen, onClose, employee, dailyLimit }) => 
   const todayCount = availableTasks.length;
   const isStillOverloaded = todayCount > dailyLimit;
 
-  const executeReschedule = async (taskId, targetDate, shiftSubsequent = false) => {
+  const executeReschedule = async (taskId, targetDate, shiftSubsequent = false, extendParentDeadline = false) => {
     const task = availableTasks.find(t => t._id === taskId);
     if (!task) return;
 
     const dateStr = format(targetDate, "yyyy-MM-dd");
     setIsRescheduling(true);
     setPendingDrop(null);
+    setConfirmExtend(false);
 
     try {
-      const updatePayload = {
+      const res = await apiClient.put(`/subtasks/${taskId}/schedule`, {
         startDate: dateStr,
         dueDate: dateStr,
-        shiftSubsequent
-      };
-
-      await apiClient.put(`/subtasks/${taskId}/schedule`, updatePayload);
+        shiftSubsequent,
+        extendParentDeadline,
+        // A workload decision by management: recorded, nobody is penalised
+        reasonType: "management_priority",
+        reason: `Workload rebalance: ${employeeName} was over the daily task limit`,
+      });
 
       // Update local state
       setRemovedTaskIds(prev => new Set([...prev, taskId]));
@@ -343,22 +406,32 @@ const OverloadRescheduleDrawer = ({ isOpen, onClose, employee, dailyLimit }) => 
         return { ...prev, [dateStr]: [...existing, task] };
       });
       setSuccessCount(prev => prev + 1);
-      // Optimistically update the target date's task array
-      setDateCapacity(prev => {
-        const existingArr = prev[dateStr] || [];
-        return {
-          ...prev,
-          [dateStr]: [...existingArr, task],
-        };
-      });
+      setLoadVersion((v) => v + 1);
+
+      const shifted = res.data?.shiftedSubTasks?.length || 0;
+      if (shifted > 0 || res.data?.parentTaskImpact) {
+        toast.success(
+          [
+            shifted > 0 ? `${shifted} later stage${shifted === 1 ? "" : "s"} moved` : null,
+            res.data?.parentTaskImpact
+              ? `main task deadline now ${fmtDay(res.data.parentTaskImpact.newDueDate)}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        );
+      }
 
       // Invalidate relevant queries
       queryClient.invalidateQueries({ queryKey: ["todayTasks", employee._id] });
       queryClient.invalidateQueries({ queryKey: ["employees"] });
       queryClient.invalidateQueries({ queryKey: ["calendarData"] });
+      queryClient.invalidateQueries({ queryKey: ["dailyLoad"] });
       queryClient.invalidateQueries({ queryKey: ["employeesTodayStatus"] });
     } catch (err) {
       console.error("Failed to reschedule task:", err);
+      // apiClient rejects with the response body
+      toast.error(err?.message || err?.response?.data?.message || "Could not move the task. Please try again.");
     } finally {
       setIsRescheduling(false);
     }
@@ -366,12 +439,16 @@ const OverloadRescheduleDrawer = ({ isOpen, onClose, employee, dailyLimit }) => 
 
   const handleDrop = useCallback(async (taskId, taskType, targetDate) => {
     const dateStr = format(targetDate, "yyyy-MM-dd");
-    
-    // Check for reschedule impact
+
+    // What the move would do to later stages, their owners and the main deadline
     try {
       const res = await apiClient.get(`/subtasks/${taskId}/reschedule-impact?newDueDate=${dateStr}`);
       const impact = res.data;
-      if (impact.success && impact.affectedSubTasks && impact.affectedSubTasks.length > 0) {
+      const needsDecision =
+        impact.success &&
+        ((impact.affectedSubTasks || []).length > 0 || impact.parentTaskImpactMoveOnly);
+      if (needsDecision) {
+        setConfirmExtend(false);
         setPendingDrop({ taskId, targetDate, impact });
         return;
       }
@@ -379,7 +456,7 @@ const OverloadRescheduleDrawer = ({ isOpen, onClose, employee, dailyLimit }) => 
       console.warn("Failed to check reschedule impact:", err);
     }
 
-    // Proceed if no impact
+    // Nothing else is affected
     executeReschedule(taskId, targetDate, false);
   }, [availableTasks, employee?._id, queryClient]);
 
@@ -389,17 +466,23 @@ const OverloadRescheduleDrawer = ({ isOpen, onClose, employee, dailyLimit }) => 
     setRemovedTaskIds(new Set());
     setRescheduledMap({});
     setSuccessCount(0);
-    setDropError(null);
-    setDateCapacity({});
+    setDayLoad({});
     setDraggingTask(null);
+    setPendingDrop(null);
+    setConfirmExtend(false);
+    setPlanOpen(false);
     onClose();
   };
 
   if (!isOpen) return null;
 
-  const employeeName = employee?.name ||
-    `${employee?.firstName || ""} ${employee?.lastName || ""}`.trim() ||
-    "Employee";
+  const impact = pendingDrop?.impact;
+  const affected = impact?.affectedSubTasks || [];
+  const shiftExtension = impact?.parentTaskImpact || null;
+  const moveOnlyExtension = impact?.parentTaskImpactMoveOnly || null;
+  const overloadedOwners = affected.flatMap((st) => (st.owners || []).filter(isOverloaded));
+  const moveOnlyBlocked = Boolean(moveOnlyExtension) && !confirmExtend;
+  const shiftBlocked = Boolean(shiftExtension) && !confirmExtend;
 
   return (
     <>
@@ -436,13 +519,25 @@ const OverloadRescheduleDrawer = ({ isOpen, onClose, employee, dailyLimit }) => 
                   </p>
                 </div>
               </div>
-              <button
-                onClick={handleClose}
-                className="w-8 h-8 bg-white/20 hover:bg-white/30 rounded-lg flex items-center justify-center
-                  text-white transition-colors backdrop-blur-sm"
-              >
-                <IoClose className="text-lg" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="drawer-suggest-plan"
+                  onClick={() => setPlanOpen(true)}
+                  title="Let the planner suggest moves for the next 30 days; nothing changes until you apply"
+                  className="h-8 px-3 bg-white/20 hover:bg-white/30 rounded-lg flex items-center gap-1.5
+                    text-white text-xs font-semibold transition-colors backdrop-blur-sm"
+                >
+                  <FiShuffle /> Suggest a full plan
+                </button>
+                <button
+                  onClick={handleClose}
+                  className="w-8 h-8 bg-white/20 hover:bg-white/30 rounded-lg flex items-center justify-center
+                    text-white transition-colors backdrop-blur-sm"
+                >
+                  <IoClose className="text-lg" />
+                </button>
+              </div>
             </div>
 
             {/* Stats row */}
@@ -543,7 +638,9 @@ const OverloadRescheduleDrawer = ({ isOpen, onClose, employee, dailyLimit }) => 
               <div className="flex items-center gap-2">
                 <MdCalendarToday className="text-gray-500 text-sm" />
                 <span className="text-sm font-bold text-gray-700">Reschedule To</span>
-                <span className="ml-auto text-xs text-gray-400 font-medium">Next 14 days</span>
+                <span className="ml-auto text-xs text-gray-400 font-medium">
+                  {capacityLoading ? "Loading…" : "Next 14 days"}
+                </span>
               </div>
               {/* Legend */}
               <div className="flex items-center gap-3 mt-2">
@@ -551,10 +648,13 @@ const OverloadRescheduleDrawer = ({ isOpen, onClose, employee, dailyLimit }) => 
                   <span className="w-2 h-2 rounded-full bg-blue-400 inline-block" />Available
                 </span>
                 <span className="flex items-center gap-1 text-[10px] text-gray-500">
-                  <span className="w-2 h-2 rounded-full bg-amber-400 inline-block" />1 slot left
+                  <span className="w-2 h-2 rounded-full bg-amber-400 inline-block" />Near the limit
                 </span>
                 <span className="flex items-center gap-1 text-[10px] text-gray-500">
                   <span className="w-2 h-2 rounded-full bg-red-400 inline-block" />Full
+                </span>
+                <span className="flex items-center gap-1 text-[10px] text-gray-500">
+                  <span className="w-2 h-2 rounded-full bg-gray-400 inline-block" />Day off / leave
                 </span>
               </div>
             </div>
@@ -569,8 +669,7 @@ const OverloadRescheduleDrawer = ({ isOpen, onClose, employee, dailyLimit }) => 
                       date={date}
                       onDrop={handleDrop}
                       rescheduledTasks={rescheduledMap[dateStr] || []}
-                      existingTasks={dateCapacity[dateStr] || []}
-                      dailyLimit={dailyLimit}
+                      day={dayLoad[dateStr]}
                       draggingTask={draggingTask}
                     />
                   );
@@ -610,7 +709,10 @@ const OverloadRescheduleDrawer = ({ isOpen, onClose, employee, dailyLimit }) => 
       {/* Impact Modal */}
       {pendingDrop && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[70] flex items-center justify-center p-4 overflow-hidden">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col transform transition-all animate-in zoom-in-95 duration-200">
+          <div
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col transform transition-all animate-in zoom-in-95 duration-200"
+            data-testid="reschedule-impact"
+          >
             <div className="bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-5 relative overflow-hidden">
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.2),transparent_70%)]" />
               <div className="flex items-center gap-3 relative z-10">
@@ -623,62 +725,106 @@ const OverloadRescheduleDrawer = ({ isOpen, onClose, employee, dailyLimit }) => 
                 </div>
               </div>
             </div>
-            
+
             <div className="p-6 flex flex-col gap-5 overflow-y-auto max-h-[60vh]">
-              <div className="bg-amber-50 text-amber-800 p-4 rounded-xl border border-amber-100 flex items-start gap-3">
-                <div className="mt-0.5"><MdWarning className="text-amber-500 text-lg" /></div>
-                <p className="text-sm font-medium leading-relaxed">
-                  You are moving a subtask by <span className="font-bold bg-amber-200 px-1.5 py-0.5 rounded text-amber-900">{pendingDrop.impact.shiftDays} days</span>. 
-                  To maintain the correct order of work, the following subsequent tasks should also be shifted forward.
-                </p>
-              </div>
+              {affected.length > 0 && (
+                <>
+                  <div className="bg-amber-50 text-amber-800 p-4 rounded-xl border border-amber-100 flex items-start gap-3">
+                    <div className="mt-0.5"><MdWarning className="text-amber-500 text-lg" /></div>
+                    <p className="text-sm font-medium leading-relaxed">
+                      Moving this subtask to <span className="font-bold bg-amber-200 px-1.5 py-0.5 rounded text-amber-900">{format(pendingDrop.targetDate, "MMM d")}</span> would
+                      leave the later stages below due before it. Shifting the sequence moves only those, each to
+                      the first day its owner has room for it (never a day off or leave). Stages that still have
+                      room keep their dates.
+                    </p>
+                  </div>
 
-              <div>
-                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Subsequent Tasks Affected</h4>
-                <div className="space-y-3">
-                  {pendingDrop.impact.affectedSubTasks.map(st => (
-                    <div key={st._id} className="bg-white border border-gray-200 rounded-xl p-3 shadow-sm hover:border-amber-300 transition-colors">
-                      <p className="font-bold text-gray-800 text-sm mb-2 truncate" title={st.title}>{st.title}</p>
-                      
-                      <div className="flex items-center gap-4 bg-gray-50 p-2.5 rounded-lg">
-                        <div className="flex-1 flex items-center gap-2">
-                          <FiClock className="text-gray-400" />
-                          <span className="text-sm text-gray-500 font-medium line-through decoration-gray-400">
-                            {format(new Date(st.oldDueDate), "MMM d, yyyy")}
-                          </span>
+                  <div>
+                    <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Later Stages That Would Move</h4>
+                    <div className="space-y-3">
+                      {affected.map(st => (
+                        <div key={st._id} className="bg-white border border-gray-200 rounded-xl p-3 shadow-sm hover:border-amber-300 transition-colors">
+                          <p className="font-bold text-gray-800 text-sm mb-2 truncate" title={st.title}>{st.title}</p>
+
+                          <div className="flex items-center gap-4 bg-gray-50 p-2.5 rounded-lg">
+                            <div className="flex-1 flex items-center gap-2">
+                              <FiClock className="text-gray-400" />
+                              <span className="text-sm text-gray-500 font-medium line-through decoration-gray-400">
+                                {fmtDay(st.oldDueDate)}
+                              </span>
+                            </div>
+
+                            <div className="w-8 flex justify-center">
+                              <FiArrowRight className="text-amber-500 text-lg" />
+                            </div>
+
+                            <div className="flex-1 flex items-center gap-2 bg-amber-100 px-3 py-1.5 rounded-md text-amber-800">
+                              <MdCalendarToday className="text-amber-600" />
+                              <span className="text-sm font-bold">
+                                {fmtDay(st.newDueDate)}
+                              </span>
+                            </div>
+                          </div>
+
+                          {(st.owners || []).length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              {st.owners.map((owner) => (
+                                <OwnerLoadChip key={owner.userId} owner={owner} />
+                              ))}
+                            </div>
+                          )}
                         </div>
-                        
-                        <div className="w-8 flex justify-center">
-                          <FiArrowRight className="text-amber-500 text-lg" />
-                        </div>
-                        
-                        <div className="flex-1 flex items-center gap-2 bg-amber-100 px-3 py-1.5 rounded-md text-amber-800">
-                          <MdCalendarToday className="text-amber-600" />
-                          <span className="text-sm font-bold">
-                            {format(new Date(st.newDueDate), "MMM d, yyyy")}
-                          </span>
-                        </div>
-                      </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </div>
+                  </div>
 
-              {pendingDrop.impact.parentTaskImpact && (
-                <div className="mt-2 bg-rose-50 border border-rose-100 rounded-xl p-4 flex items-start gap-3">
+                  {overloadedOwners.length > 0 && (
+                    <div className="bg-red-50 border border-red-100 rounded-xl p-3 text-xs text-red-700 leading-relaxed">
+                      Shifting the sequence would put{" "}
+                      <span className="font-bold">
+                        {[...new Set(overloadedOwners.map((o) => o.name))].join(", ")}
+                      </span>{" "}
+                      over their daily limit: they have no free day in the next 45 days. Consider moving only this
+                      task, or dropping it on a different day.
+                    </div>
+                  )}
+                </>
+              )}
+
+              {(shiftExtension || moveOnlyExtension) && (
+                <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 flex items-start gap-3" data-testid="deadline-extension">
                   <div className="w-8 h-8 rounded-full bg-rose-100 flex items-center justify-center flex-shrink-0 mt-0.5">
                     <span className="text-rose-600 font-bold">!</span>
                   </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-rose-800 mb-1">Parent Task Extension</h4>
+                  <div className="flex-1">
+                    <h4 className="text-sm font-bold text-rose-800 mb-1">Main Task Deadline</h4>
                     <p className="text-xs text-rose-700 leading-relaxed mb-2">
-                      Because these subtasks are being pushed so far forward, the overall Project Task's deadline will also be automatically extended.
+                      The main task is due {fmtDay((shiftExtension || moveOnlyExtension).oldDueDate)}. It only moves if you approve it here.
                     </p>
-                    <div className="flex items-center gap-2 text-xs font-bold text-rose-800">
-                      <span className="line-through opacity-70">{format(new Date(pendingDrop.impact.parentTaskImpact.oldDueDate), "MMM d")}</span>
-                      <FiArrowRight />
-                      <span className="bg-rose-200 px-2 py-0.5 rounded">{format(new Date(pendingDrop.impact.parentTaskImpact.newDueDate), "MMM d, yyyy")}</span>
-                    </div>
+                    <ul className="text-xs text-rose-800 space-y-1 mb-3">
+                      {moveOnlyExtension && (
+                        <li>
+                          Move only this task: deadline becomes{" "}
+                          <span className="font-bold">{fmtDay(moveOnlyExtension.newDueDate)}</span>
+                        </li>
+                      )}
+                      {shiftExtension && affected.length > 0 && (
+                        <li>
+                          Shift the sequence: deadline becomes{" "}
+                          <span className="font-bold">{fmtDay(shiftExtension.newDueDate)}</span>
+                        </li>
+                      )}
+                    </ul>
+                    <label className="flex items-center gap-2 text-xs font-semibold text-rose-800 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={confirmExtend}
+                        onChange={(e) => setConfirmExtend(e.target.checked)}
+                        className="rounded border-rose-300"
+                        data-testid="confirm-extend"
+                      />
+                      I approve extending the main task deadline
+                    </label>
                   </div>
                 </div>
               )}
@@ -686,26 +832,46 @@ const OverloadRescheduleDrawer = ({ isOpen, onClose, employee, dailyLimit }) => 
 
             <div className="bg-gray-50 px-6 py-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-end gap-3">
               <button
-                onClick={() => setPendingDrop(null)}
+                onClick={() => { setPendingDrop(null); setConfirmExtend(false); }}
                 className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-200 transition-colors"
               >
                 Cancel Move
               </button>
               <button
-                onClick={() => executeReschedule(pendingDrop.taskId, pendingDrop.targetDate, false)}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-semibold border-2 border-gray-200 text-gray-700 bg-white hover:border-gray-300 hover:bg-gray-50 transition-all"
+                onClick={() => executeReschedule(pendingDrop.taskId, pendingDrop.targetDate, false, Boolean(moveOnlyExtension))}
+                disabled={moveOnlyBlocked}
+                title={moveOnlyBlocked ? "Approve the deadline extension first" : undefined}
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-semibold border-2 border-gray-200 text-gray-700 bg-white hover:border-gray-300 hover:bg-gray-50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Move Only This Task
               </button>
-              <button
-                onClick={() => executeReschedule(pendingDrop.taskId, pendingDrop.targetDate, true)}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-bold bg-amber-500 text-white hover:bg-amber-600 transition-all shadow-md shadow-amber-200 hover:shadow-lg hover:shadow-amber-300 flex items-center justify-center gap-2"
-              >
-                Shift Entire Sequence <FiArrowRight />
-              </button>
+              {affected.length > 0 && (
+                <button
+                  onClick={() => executeReschedule(pendingDrop.taskId, pendingDrop.targetDate, true, Boolean(shiftExtension))}
+                  disabled={shiftBlocked}
+                  title={shiftBlocked ? "Approve the deadline extension first" : undefined}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-bold bg-amber-500 text-white hover:bg-amber-600 transition-all shadow-md shadow-amber-200 hover:shadow-lg hover:shadow-amber-300 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Shift Sequence <FiArrowRight />
+                </button>
+              )}
             </div>
           </div>
         </div>
+      )}
+
+      {planOpen && employee?._id && (
+        <RebalancePanel
+          userId={employee._id}
+          name={employeeName}
+          onClose={() => {
+            setPlanOpen(false);
+            // The plan may have moved today's work: start the drawer afresh
+            setRemovedTaskIds(new Set());
+            setRescheduledMap({});
+            queryClient.invalidateQueries({ queryKey: ["todayTasks", employee._id] });
+          }}
+        />
       )}
     </>
   );

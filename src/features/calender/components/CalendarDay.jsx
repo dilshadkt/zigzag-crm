@@ -4,6 +4,7 @@ import { IoMdMore } from "react-icons/io";
 import CalendarEventItem from "./CalendarEventItem";
 import CalendarMenu from "./CalendarMenu";
 import CalendarDayContent from "./CalendarDayContent";
+import DayLoadBadge from "./DayLoadBadge";
 import { MAX_ITEMS_PER_DAY } from "../constants";
 
 const CalendarDay = ({
@@ -16,6 +17,8 @@ const CalendarDay = ({
   canCreateTask,
   weekIndex = 0, // Add weekIndex prop to determine if it's first row
   dayIndex = 0, // Column index (0 = Sun ... 6 = Sat)
+  load = null, // One employee's load that day, when the calendar is filtered to them
+  loadName = "",
 }) => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -61,7 +64,7 @@ const CalendarDay = ({
   return (
     <div
       className={`min-h-[60px] md:min-h-[220px] border group border-[#E6EBF5] relative p-1
-        ${isToday(item.fullDate) ? "bg-blue-50" : ""}
+        ${load?.status === "over" ? "bg-red-50/70" : isToday(item.fullDate) ? "bg-blue-50" : ""}
       `}
     >
       {/* Date Number */}
@@ -72,6 +75,13 @@ const CalendarDay = ({
           text-xs md:text-[13px] font-medium flexCenter absolute top-1 right-1`}
         >
           {item.date}
+        </div>
+      )}
+
+      {/* Daily load against the filtered employee's limit */}
+      {load && (
+        <div className="absolute top-1 left-1 z-10">
+          <DayLoadBadge day={load} name={loadName} />
         </div>
       )}
 

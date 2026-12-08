@@ -7,6 +7,7 @@ import { useUpdateSubTaskById, useGetAllEmployees } from "../../api/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import SearchableSelect from "../pages/campaigns/SearchableSelect";
 import { useNavigate } from "react-router-dom";
+import LeaveCoverPanel from "../../features/vacations/components/LeaveCoverPanel";
 
 const DepartmentConflictCard = ({ conflict, isDepartmentHead }) => {
   const navigate = useNavigate();
@@ -29,6 +30,7 @@ const DepartmentConflictCard = ({ conflict, isDepartmentHead }) => {
   const isReporter = hasNoReporters || project?.reporters?.some(r => r === user?._id || r?._id === user?._id) || isCompanyAdmin || isDepartmentHead || hasCloseConflicts;
 
   const parentTaskId = typeof parentTask === 'object' ? parentTask?._id : parentTask;
+  const leaveId = conflictVacationId?._id || (typeof conflictVacationId === "string" ? conflictVacationId : null);
   const updateTask = useUpdateSubTaskById(_id, parentTaskId);
   
   const handleSuccess = () => {
@@ -164,7 +166,10 @@ const DepartmentConflictCard = ({ conflict, isDepartmentHead }) => {
 
       {isModalOpen && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-[70] p-4">
-          <div className="bg-white rounded-[24px] p-6 w-full max-w-sm shadow-2xl animate-in fade-in zoom-in duration-200">
+          <div
+            className={`bg-white rounded-[24px] p-6 w-full ${leaveId ? "max-w-xl" : "max-w-sm"} max-h-[90vh] overflow-y-auto shadow-2xl animate-in fade-in zoom-in duration-200`}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-sm font-bold text-slate-800">Modify Task</h3>
               <button
@@ -174,6 +179,14 @@ const DepartmentConflictCard = ({ conflict, isDepartmentHead }) => {
                 <RxCross2 size={16} />
               </button>
             </div>
+            {leaveId && (
+              <div className="mb-4">
+                <LeaveCoverPanel vacationId={leaveId} onlySubTaskIds={[_id]} onApplied={handleSuccess} showHistory={false} />
+                <p className="mt-4 border-t border-slate-100 pt-3 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                  Or change it by hand
+                </p>
+              </div>
+            )}
             <form onSubmit={handleUpdateDate} className="space-y-4">
               <div>
                 <label className="block text-[11px] font-bold text-slate-500 mb-1">Assignee</label>

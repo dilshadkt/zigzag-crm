@@ -8,6 +8,7 @@ import {
   unlockNotificationSound,
 } from "../../services/realtimeNotificationHandler";
 import { showBrowserNotification } from "../../services/browserNotificationService";
+import { useScheduleLink } from "../../hooks/useScheduleLink";
 
 const TOAST_DURATION_MS = 4000;
 const FRESH_WINDOW_MS = 2 * 60 * 1000;
@@ -46,6 +47,9 @@ const RealtimeAlertsProvider = () => {
   const quietUntilRef = useRef(0);
   const bellFloorRef = useRef({ count: null, until: 0 });
   const alertedEntitiesRef = useRef(new Map());
+  // Read inside the socket handler, which is set up once
+  const scheduleLinkRef = useRef("/board");
+  scheduleLinkRef.current = useScheduleLink();
 
   const { data: notificationsData } = useGetNotifications(10);
 
@@ -143,6 +147,12 @@ const RealtimeAlertsProvider = () => {
         return;
       }
 
+      // A rebalance moved this person's work: their calendar and load are stale
+      if (notification?.type === "schedule_changed") {
+        queryClient.invalidateQueries({ queryKey: ["calendarData"] });
+        queryClient.invalidateQueries({ queryKey: ["dailyLoad"] });
+      }
+
       // task_assigned (and any other types) all get sound + toast + OS notification
       const entityId =
         notification?.data?.subTaskId ||
@@ -167,7 +177,11 @@ const RealtimeAlertsProvider = () => {
                 ? "/attendance?overtime=pending"
                 : notification?.type === "overtime_reviewed"
                   ? "/attendance"
-                  : "/",
+                  : notification?.type === "schedule_changed"
+                    ? scheduleLinkRef.current
+                    : notification?.type === "leave_conflict"
+                      ? notification?.data?.link || "/vacations"
+                      : "/",
         tag: `notif-${notification?._id || Date.now()}`,
       });
     };

@@ -251,6 +251,7 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
   const [permissions, setPermissions] = useState(role.permissions || {});
   const [allowedRoutes, setAllowedRoutes] = useState(role.allowedRoutes || []);
   const [dailyTaskLimit, setDailyTaskLimit] = useState(role.dailyTaskLimit || 10);
+  const [dailyWorkHours, setDailyWorkHours] = useState(role.dailyWorkHours || 8);
   const [activeModule, setActiveModule] = useState(MODULES[0]);
 
   const { mutate: updatePermissions, isLoading: isSaving } =
@@ -372,15 +373,22 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
         permissions: permissions,
         allowedRoutes: allowedRoutes,
         dailyTaskLimit: Number(dailyTaskLimit),
+        dailyWorkHours: Number(dailyWorkHours),
       },
       {
         onSuccess: () => {
           toast.success(`Access policy updated for ${role.name}`);
-          onUpdate({ ...role, permissions, allowedRoutes, dailyTaskLimit: Number(dailyTaskLimit) });
+          onUpdate({
+            ...role,
+            permissions,
+            allowedRoutes,
+            dailyTaskLimit: Number(dailyTaskLimit),
+            dailyWorkHours: Number(dailyWorkHours),
+          });
           onClose();
         },
         onError: (error) => {
-          toast.error(error.response?.data?.message || "Policy update failed");
+          toast.error(error?.message || error?.response?.data?.message || "Policy update failed");
         },
       }
     );
@@ -604,8 +612,29 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
           <div className="flex-1 flex flex-col gap-4 overflow-y-auto pr-2" style={{ scrollbarWidth: 'thin' }}>
             <div className="flex items-center justify-between p-4 bg-white border border-gray-100 rounded-2xl shadow-sm shadow-gray-200/40">
               <div className="flex flex-col">
+                <h3 className="text-[14px] font-bold text-gray-800 tracking-tight">Working Hours per Day</h3>
+                <p className="text-[11px] text-gray-500 font-medium">
+                  Workload is measured in time: each day&apos;s tasks are added up by their estimates and compared with these hours
+                </p>
+              </div>
+              <input
+                type="number"
+                min="0.5"
+                max="24"
+                step="0.5"
+                value={dailyWorkHours}
+                onChange={(e) => setDailyWorkHours(e.target.value)}
+                disabled={isAdminRole}
+                data-testid="position-daily-hours"
+                className="w-24 text-center border border-gray-200 rounded-lg py-1.5 text-[13px] font-bold focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:bg-gray-100 disabled:text-gray-400 outline-none"
+              />
+            </div>
+            <div className="flex items-center justify-between p-4 bg-white border border-gray-100 rounded-2xl shadow-sm shadow-gray-200/40">
+              <div className="flex flex-col">
                 <h3 className="text-[14px] font-bold text-gray-800 tracking-tight">Daily Task Limit</h3>
-                <p className="text-[11px] text-gray-500 font-medium">Maximum recommended tasks per day for this role</p>
+                <p className="text-[11px] text-gray-500 font-medium">
+                  Maximum recommended tasks per day for this role. A task with no time estimate counts as the working hours divided by this number
+                </p>
               </div>
               <input
                 type="number"

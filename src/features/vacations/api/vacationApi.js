@@ -60,6 +60,16 @@ export const getOverlappingTasksApi = (vacationId) => {
   return apiClient.get(`/vacations/${vacationId}/overlapping-tasks`).then((res) => res.data);
 };
 
+// Suggestions for work due on a leave (admins, HR, the department head)
+export const getLeaveCoverApi = (vacationId) =>
+  apiClient.get(`/vacations/${vacationId}/cover`).then((res) => res.data);
+
+export const applyLeaveCoverApi = ({ vacationId, actions }) =>
+  apiClient.post(`/vacations/${vacationId}/cover/apply`, { actions }).then((res) => res.data);
+
+export const undoLeaveCoverApi = ({ vacationId, coverId }) =>
+  apiClient.post(`/vacations/${vacationId}/cover/${coverId}/undo`).then((res) => res.data);
+
 export const notifyReporterApi = ({ vacationId, taskId }) => {
   return apiClient.post(`/vacations/${vacationId}/notify-reporter`, { taskId }).then((res) => res.data);
 };

@@ -7,9 +7,11 @@ import {
 } from "../../api/hooks";
 import { useNavigate } from "react-router-dom";
 import PrimaryButton from "../../components/shared/buttons/primaryButton";
+import { useScheduleLink } from "../../hooks/useScheduleLink";
 
 const NotificationsPage = () => {
   const navigate = useNavigate();
+  const scheduleLink = useScheduleLink();
   const [filter, setFilter] = useState("all"); // all, unread, task_assigned, message, etc.
   const [page, setPage] = useState(1);
   const limit = 20;
@@ -65,6 +67,9 @@ const NotificationsPage = () => {
         return "/icons/comment.svg";
       case "meeting":
         return "/icons/alert.svg";
+      case "schedule_changed":
+      case "leave_conflict":
+        return "/icons/calender.svg";
       default:
         return "/icons/alert.svg";
     }
@@ -88,6 +93,10 @@ const NotificationsPage = () => {
         return "bg-indigo-100 text-indigo-600";
       case "meeting":
         return "bg-blue-100 text-blue-600";
+      case "schedule_changed":
+        return "bg-indigo-100 text-indigo-600";
+      case "leave_conflict":
+        return "bg-rose-100 text-rose-600";
       default:
         return "bg-gray-100 text-gray-600";
     }
@@ -132,6 +141,12 @@ const NotificationsPage = () => {
       case "digital_alert":
         navigate(notification.data?.url || "/digital-dashboard?tab=radar");
         break;
+      case "schedule_changed":
+        navigate(scheduleLink);
+        break;
+      case "leave_conflict":
+        navigate(notification.data?.link || "/vacations");
+        break;
       default:
         break;
     }
@@ -175,6 +190,16 @@ const NotificationsPage = () => {
       value: "task_updated",
       label: "Task Updates",
       count: notifications.filter((n) => n.type === "task_updated").length,
+    },
+    {
+      value: "schedule_changed",
+      label: "Schedule Changes",
+      count: notifications.filter((n) => n.type === "schedule_changed").length,
+    },
+    {
+      value: "leave_conflict",
+      label: "Leave Clashes",
+      count: notifications.filter((n) => n.type === "leave_conflict").length,
     },
     {
       value: "project_update",

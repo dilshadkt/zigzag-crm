@@ -1,0 +1,46 @@
+import { formatDuration, formatHoursShort } from "../../../utils/workHours";
+
+const STATUS_STYLES = {
+  over: "bg-red-100 text-red-700 border-red-200",
+  busy: "bg-amber-100 text-amber-800 border-amber-200",
+  ok: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  off: "bg-gray-100 text-gray-500 border-gray-200",
+};
+
+const leaveLabel = (leave) =>
+  leave === "full" ? "Leave" : leave ? "½ leave" : null;
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// One person's working time on one day, e.g. "9h/8h" in red when over their
+// hours. Load, capacity and comfort are minutes.
+const DayLoadBadge = ({ day, name }) => {
+  if (!day) return null;
+  const { load, capacity, comfort, offDay, leave, status, count = 0 } = day;
+  const away = offDay ? "Off" : leaveLabel(leave);
+
+  let text;
+  if (capacity <= 0) text = load > 0 ? `${away} · ${formatHoursShort(load)}` : away;
+  else text = `${formatHoursShort(load)}/${formatHoursShort(capacity)}${leave ? " · ½" : ""}`;
+
+  const title =
+    capacity <= 0
+      ? `${name}: ${offDay ? "day off" : "on leave"}${load ? `, ${formatDuration(load)} of open work still falls here` : ""}`
+      : `${name}: ${formatDuration(load)} of work (${plural(count, "task")}) · ${formatDuration(capacity)} working day${
+          leave ? " (half-day leave)" : ""
+        } · comfortable up to ${formatDuration(comfort)}`;
+
+  return (
+    <span
+      title={title}
+      data-load-status={status}
+      className={`inline-flex items-center rounded-full border px-1.5 py-[1px] text-[9px] md:text-[10px] font-bold leading-none ${
+        STATUS_STYLES[status] || STATUS_STYLES.ok
+      }`}
+    >
+      {text}
+    </span>
+  );
+};
+
+export default DayLoadBadge;

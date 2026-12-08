@@ -1401,6 +1401,14 @@ export const updateTaskCategory = async (companyId, categoryId, data) => {
   return response.data;
 };
 
+// How long each category's work actually took recently, from the timer
+export const getCategoryTimeStats = async (companyId, days = 30) => {
+  const response = await apiClient.get(`/companies/${companyId}/task-categories/time-stats`, {
+    params: { days },
+  });
+  return response.data;
+};
+
 export const deleteTaskCategory = async (companyId, categoryId) => {
   const response = await apiClient.delete(`/companies/${companyId}/task-categories/${categoryId}`);
   return response.data;
