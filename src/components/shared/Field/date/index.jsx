@@ -25,10 +25,14 @@ const DatePicker = ({
   touched,
   readOnly = false,
   disabled,
+  max, // days after this date cannot be picked
 }) => {
   const dateValue = toDateValue(value);
+  const maxValue = toDateValue(max);
 
   const handleDateChange = (e) => {
+    // The calendar greys these days out, but they can still be typed.
+    if (maxValue && e.target.value > maxValue) return;
     if (onChange) {
       onChange({ target: { name, value: e.target.value || "" } });
     }
@@ -47,6 +51,7 @@ const DatePicker = ({
           type="date"
           name={name}
           value={dateValue}
+          max={maxValue || undefined}
           onChange={handleDateChange}
           disabled={disabled || readOnly}
           placeholder={placeholder}

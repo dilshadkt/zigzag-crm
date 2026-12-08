@@ -36,6 +36,7 @@ import {
   isWeeklyOff,
   isHoliday,
   formatShortDate,
+  toDayValue,
   getOffDayReason,
   findSubtasksOnOffDays,
   parseDayValue,
@@ -1280,6 +1281,13 @@ const AddTask = ({
     setFlowAssigneeBlocked(false);
   }, [values.taskFlow, flowProjectId]);
 
+  // Holidays and weekly offs load after the form opens: once they arrive, the
+  // flow's step dates are worked out again so they skip those days.
+  const offDaysKey = JSON.stringify([
+    weeklyOffs,
+    (holidays || []).map((h) => [h.date, h.active]),
+  ]);
+
   // ── Sync subtasks in Formik whenever flow or main dates change ──────────
   useEffect(() => {
     // Editing: the subtasks already exist (and the update does not recreate
@@ -1289,6 +1297,7 @@ const AddTask = ({
         taskFlow: values.taskFlow,
         startDate: values.startDate,
         dueDate: values.dueDate,
+        offDaysKey,
       };
       return;
     }
@@ -1300,7 +1309,8 @@ const AddTask = ({
       values.taskFlow !== prevMasterValues.current.taskFlow ||
       values.startDate !== prevMasterValues.current.startDate ||
       values.dueDate !== prevMasterValues.current.dueDate ||
-      flowProjectId !== (prevMasterValues.current.projectId ?? flowProjectId);
+      flowProjectId !== (prevMasterValues.current.projectId ?? flowProjectId) ||
+      offDaysKey !== (prevMasterValues.current.offDaysKey ?? offDaysKey);
 
     if (isMasterChanged) {
       if (values.taskFlow && values.startDate && values.dueDate && taskFlows.length > 0) {
@@ -1346,8 +1356,8 @@ const AddTask = ({
             assigneeSource: resolvedStages[idx]?.source || "",
             role: selectedFlow.flows[idx].role || resolvedStages[idx]?.role || "",
             candidateIds: (resolvedStages[idx]?.candidates || []).map((user) => String(user._id)),
-            startDate: s.startDate.toISOString().split('T')[0],
-            dueDate: s.dueDate.toISOString().split('T')[0],
+            startDate: toDayValue(s.startDate),
+            dueDate: toDayValue(s.dueDate),
             wasAdjusted: s.wasAdjusted,
             skippedDay: s.skippedDay,
             skippedDayType: s.skippedDayType,
@@ -1375,14 +1385,20 @@ const AddTask = ({
         startDate: values.startDate,
         dueDate: values.dueDate,
         projectId: flowProjectId,
+        offDaysKey,
       };
     }
-  }, [isEdit, values.taskFlow, values.startDate, values.dueDate, values.taskCategory, taskFlows, taskCategories, weeklyOffs, holidays, setFieldValue, resolvedStages, isResolvingFlow, flowProjectId]);
+  }, [offDaysKey, isEdit, values.taskFlow, values.startDate, values.dueDate, values.taskCategory, taskFlows, taskCategories, weeklyOffs, holidays, setFieldValue, resolvedStages, isResolvingFlow, flowProjectId]);
+
+  const taskDueDay = values.dueDate ? String(values.dueDate).slice(0, 10) : "";
 
   // Handle manual date overrides for subtasks
   const handleSubtaskDateChange = (index, field, newValue) => {
     const updated = [...(values.subtasks || [])];
     if (!updated[index]) return;
+    // A subtask cannot run past the task's due date. The calendar greys those
+    // days out, but they can still be typed.
+    if (taskDueDay && newValue > taskDueDay) return;
 
     updated[index][field] = newValue;
 
@@ -2581,6 +2597,7 @@ const AddTask = ({
                               <input
                                 type="date"
                                 value={step.startDate}
+                                max={taskDueDay || undefined}
                                 onChange={(e) => handleSubtaskDateChange(index, "startDate", e.target.value)}
                                 className="w-full bg-transparent text-xs text-gray-600 outline-none"
                               />
@@ -2588,11 +2605,19 @@ const AddTask = ({
                               <input
                                 type="date"
                                 value={step.dueDate}
+                                max={taskDueDay || undefined}
                                 onChange={(e) => handleSubtaskDateChange(index, "dueDate", e.target.value)}
                                 className="w-full bg-transparent text-xs text-gray-600 outline-none"
                               />
                             </div>
                           </div>
+
+                          {taskDueDay &&
+                            (step.startDate > taskDueDay || step.dueDate > taskDueDay) && (
+                              <p className="mt-1.5 text-[11px] font-semibold text-red-600">
+                                Goes past the task due date ({formatShortDate(new Date(`${taskDueDay}T00:00:00`))}).
+                              </p>
+                            )}
 
                           {step.isFromFlow && (
                             <p

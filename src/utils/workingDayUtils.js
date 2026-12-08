@@ -176,6 +176,31 @@ export const nextWorkingDay = (date, weeklyOffs = [], holidays = []) => {
 };
 
 /**
+ * Return the last working day on or before `date` (at most 14 days back).
+ * @returns {Date}  A new Date object (original is not mutated)
+ */
+export const previousWorkingDay = (date, weeklyOffs = [], holidays = []) => {
+  let d = new Date(date);
+  let safety = 0;
+  while (isOffDay(d, weeklyOffs, holidays) && safety < 14) {
+    d = new Date(d);
+    d.setDate(d.getDate() - 1);
+    safety++;
+  }
+  return isOffDay(d, weeklyOffs, holidays) ? new Date(date) : d;
+};
+
+/**
+ * A Date as its local "YYYY-MM-DD" day. Unlike toISOString(), this does not
+ * move the day back for users east of UTC.
+ */
+export const toDayValue = (date) => {
+  if (!date || isNaN(new Date(date).getTime())) return "";
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/**
  * Format a Date to "Mon Apr 21" style (for UI display).
  * @param {Date} date
  * @returns {string}
@@ -287,20 +312,27 @@ export const computeFlowDatesWithSchedule = (
 ) => {
   if (!taskStart || !taskDue || !flows || flows.length === 0) return [];
 
-  const rawTaskStart = new Date(taskStart);
-  const rawTaskDue = new Date(taskDue);
+  // Work in local calendar days: "2026-12-26" is the 26th wherever the user is.
+  const rawTaskStart = parseDayValue(taskStart);
+  const rawTaskDue = parseDayValue(taskDue);
+  if (!rawTaskStart || !rawTaskDue) return [];
+  rawTaskStart.setHours(0, 0, 0, 0);
+  rawTaskDue.setHours(0, 0, 0, 0);
 
-  if (isNaN(rawTaskStart.getTime()) || isNaN(rawTaskDue.getTime())) return [];
-
-  // Adjust task startDate if it falls on an off-day (cascade from first step)
-  const adjustedTaskStart = nextWorkingDay(rawTaskStart, weeklyOffs, holidays);
+  // Steps run from the first working day on or after the start to the last
+  // working day on or before the due date. Only when there is no working day
+  // in between do they keep the dates as given.
+  let firstDay = nextWorkingDay(rawTaskStart, weeklyOffs, holidays);
+  let lastDay = previousWorkingDay(rawTaskDue, weeklyOffs, holidays);
+  if (firstDay > rawTaskDue) firstDay = new Date(rawTaskStart);
+  if (lastDay < firstDay) lastDay = new Date(rawTaskDue);
 
   const weights = flows.map((s) => (s.weightage !== undefined ? s.weightage : 1));
   const totalWeightage = weights.reduce((sum, w) => sum + w, 0);
 
   const totalWorkingDays = Math.max(
     1,
-    getWorkingDaysCount(adjustedTaskStart, rawTaskDue, weeklyOffs, holidays)
+    getWorkingDaysCount(firstDay, lastDay, weeklyOffs, holidays)
   );
 
   // Proportional step durations (using working days)
@@ -319,50 +351,26 @@ export const computeFlowDatesWithSchedule = (
     }
   }
 
+  // When the task is due on an off day, the last step ends on the working day
+  // before it; say so on that step.
+  const dueOffReason = getOffDayReason(rawTaskDue, weeklyOffs, holidays);
+  const dueWasMoved = lastDay.getTime() !== rawTaskDue.getTime();
+
   const result = [];
-  let currentDate = new Date(adjustedTaskStart);
+  let currentDate = new Date(firstDay);
 
   for (let i = 0; i < flows.length; i++) {
     const step = flows[i];
-    const stepDuration = stepDurations[i];
-
     const stepStartDate = new Date(currentDate);
 
-    // Compute due date by adding working days
-    const rawDue = addWorkingDays(currentDate, stepDuration, weeklyOffs, holidays);
+    // Adding working days only ever lands on a working day.
+    const rawDue = addWorkingDays(currentDate, stepDurations[i], weeklyOffs, holidays);
 
-    // Clamp to task due date to ensure we never exceed the parent deadline
-    let finalDue = rawDue > rawTaskDue ? new Date(rawTaskDue) : rawDue;
+    // Never past the last working day, and the last step always ends on it.
+    const isLast = i === flows.length - 1;
+    const finalDue = isLast || rawDue > lastDay ? new Date(lastDay) : rawDue;
 
-    // The very last subtask ends exactly on the task's due date, even when that
-    // is a weekly off or holiday (the form warns about it).
-    if (i === flows.length - 1) {
-      finalDue = new Date(rawTaskDue);
-    }
-
-    // Check if the exact day was shifted due to holiday or weekend
-    const wasAdjusted =
-      isOffDay(rawDue, weeklyOffs, holidays) || finalDue.toDateString() !== rawDue.toDateString();
-
-    let skippedDayType = null;
-    let skippedDayName = null;
-
-    if (wasAdjusted && rawDue <= rawTaskDue) {
-      if (isHoliday(rawDue, holidays)) {
-        const holiday = holidays.find(h => {
-          const d1 = new Date(h.date);
-          const d2 = new Date(rawDue);
-          d1.setHours(0,0,0,0);
-          d2.setHours(0,0,0,0);
-          return d1.getTime() === d2.getTime();
-        });
-        skippedDayType = 'Holiday';
-        skippedDayName = holiday ? holiday.name : 'Holiday';
-      } else if (isWeeklyOff(rawDue, weeklyOffs)) {
-        skippedDayType = 'Weekly Off';
-        skippedDayName = rawDue.toLocaleDateString("en-US", { weekday: "long" });
-      }
-    }
+    const wasAdjusted = isLast && dueWasMoved && Boolean(dueOffReason);
 
     result.push({
       index: i,
@@ -372,8 +380,8 @@ export const computeFlowDatesWithSchedule = (
       startDate: new Date(stepStartDate),
       dueDate: new Date(finalDue),
       wasAdjusted,
-      skippedDay: skippedDayName,
-      skippedDayType: skippedDayType
+      skippedDay: wasAdjusted ? dueOffReason.name : null,
+      skippedDayType: wasAdjusted ? dueOffReason.type : null,
     });
 
     // Cascade: next step starts where this one ends

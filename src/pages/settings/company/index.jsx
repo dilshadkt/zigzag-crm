@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { useAuth } from "../../../hooks/useAuth";
 import {
@@ -9,7 +10,6 @@ import {
 } from "../../../api/hooks";
 
 // Import components
-import TaskFlowModal from "../../../components/settings/company/TaskFlowModal";
 import TaskFlowHeader from "../../../components/settings/company/TaskFlowHeader";
 import TaskFlowSection from "../../../components/settings/company/TaskFlowSection";
 import Modal from "../../../components/shared/modal";
@@ -23,8 +23,7 @@ const Company = () => {
   const canManageTaskFlows = hasPermission("settings", "manageTaskFlows");
 
   // Task Flow State
-  const [showTaskFlowModal, setShowTaskFlowModal] = useState(false);
-  const [selectedTaskFlow, setSelectedTaskFlow] = useState(null);
+  const navigate = useNavigate();
   const {
     data: taskFlows,
     isLoading: isTaskFlowsLoading,
@@ -53,15 +52,8 @@ const Company = () => {
     });
   };
 
-  const handleEditTaskFlow = (taskFlow) => {
-    setSelectedTaskFlow(taskFlow);
-    setShowTaskFlowModal(true);
-  };
-
-  const handleTaskFlowModalClose = () => {
-    setShowTaskFlowModal(false);
-    setSelectedTaskFlow(null);
-  };
+  // Adding and editing happen on the full-screen canvas (FlowBuilder)
+  const handleEditTaskFlow = (taskFlow) => navigate(`/settings/company/flows/${taskFlow._id}`);
 
   const handlePermanentDeleteClick = (taskFlow) => {
     setTaskFlowToDelete(taskFlow);
@@ -92,7 +84,7 @@ const Company = () => {
         <div className="mb-6">
           <TaskFlowHeader
             taskFlowsCount={taskFlows ? taskFlows.length : 0}
-            onAdd={() => setShowTaskFlowModal(true)}
+            onAdd={() => navigate("/settings/company/flows/new")}
           />
           <div className="px-1">
             <TaskFlowSection
@@ -119,18 +111,6 @@ const Company = () => {
           </p>
         </div>
       )}
-
-      {/* Modals */}
-      {showTaskFlowModal && (
-        <TaskFlowModal
-          isOpen={showTaskFlowModal}
-          onClose={handleTaskFlowModalClose}
-          companyId={companyId}
-          taskFlow={selectedTaskFlow}
-        />
-      )}
-
-
 
       {/* Permanent Delete Confirmation Modal */}
       <Modal

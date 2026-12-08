@@ -62,6 +62,7 @@ const EmployeeDetails = lazy(() => import("../pages/employeeDetails/EmployeeDeta
 const ProjectsAnalytics = lazy(() => import("../pages/projectAnalytics"));
 const ProjectAnalyticsDetails = lazy(() => import("../pages/ProjectAnalyticsDetails"));
 const Company = lazy(() => import("../pages/settings/company"));
+const FlowBuilder = lazy(() => import("../pages/settings/company/FlowBuilder"));
 const Master = lazy(() => import("../pages/settings/master"));
 const Rules = lazy(() => import("../pages/settings/rules"));
 const Notification = lazy(() => import("../pages/settings/notification"));
@@ -605,6 +606,17 @@ const AppRoutes = () => {
                 </RouteAccess>
               }
             />
+            {["company/flows/new", "company/flows/:flowId"].map((path) => (
+              <Route
+                key={path}
+                path={path}
+                element={
+                  <RouteAccess>
+                    <FlowBuilder />
+                  </RouteAccess>
+                }
+              />
+            ))}
             <Route
               path="master"
               element={

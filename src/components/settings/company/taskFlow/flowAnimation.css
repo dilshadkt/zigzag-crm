@@ -1,0 +1,57 @@
+/* Movement along the connectors of a task flow, on the list and on the canvas */
+
+.tf-dash {
+  stroke-dasharray: 6 6;
+  animation: tf-dash 0.8s linear infinite;
+}
+
+@keyframes tf-dash {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+
+/* A light that runs down the chain, one connector after another. Each connector
+   gets its turn through --tf-delay; --tf-cycle is the time for the whole chain. */
+.tf-pulse {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 9999px;
+  background: #3f8cff;
+  box-shadow: 0 0 10px 3px rgb(63 140 255 / 0.55);
+  opacity: 0;
+  animation: tf-pulse var(--tf-cycle) linear var(--tf-delay) infinite;
+}
+
+/* The trip takes the first slice of the cycle; --tf-cycle is built so that the
+   slice lasts as long as the gap between two neighbouring connectors */
+@keyframes tf-pulse {
+  0% {
+    left: 0;
+    opacity: 1;
+  }
+  12% {
+    left: 100%;
+    opacity: 1;
+  }
+  12.5%,
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-dash,
+  .react-flow__edge.animated path {
+    animation: none;
+  }
+
+  .tf-pulse {
+    display: none;
+  }
+}

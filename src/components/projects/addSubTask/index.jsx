@@ -340,10 +340,10 @@ const AddSubTask = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#2155A3]/20 p-4 backdrop-blur-sm">
-      <div className="relative flex max-h-[90vh] w-full max-w-[720px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+    <div className="fixed inset-0 z-[1000] bg-[#2155A3]/20 p-3 backdrop-blur-sm md:p-4">
+      <div className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         {isLoading ? (
-          <div className="flex h-64 items-center justify-center">
+          <div className="flex h-full items-center justify-center">
             <img src="/icons/loading.svg" alt="" className="w-16" />
           </div>
         ) : (
@@ -369,315 +369,320 @@ const AddSubTask = ({
               onSubmit={handleSubmit}
               className="flex min-h-0 flex-1 flex-col"
             >
-              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 md:px-6">
-                {!isAssignee && (
-                  <Input
-                    placeholder="Subtask name"
-                    title="Subtask Name"
-                    errors={errors}
-                    name="title"
-                    onchange={handleChange}
-                    touched={touched}
-                    value={values}
-                    disabled={isLoading}
-                  />
-                )}
-
-                {!isAssignee ? (
-                  <div>
-                    <label className="mb-[7px] block pl-[6px] text-sm font-bold text-[#7D8592]">
-                      Category
-                    </label>
-                    <CategoryPicker
-                      categories={taskCategories}
-                      value={values.taskCategory || ""}
-                      onChange={(categoryId) =>
-                        setFieldValue("taskCategory", categoryId || "")
-                      }
-                      disabled={isLoading || isLoadingTaskCategories}
-                      placeholder={
-                        isLoadingTaskCategories
-                          ? "Loading..."
-                          : "Select category..."
-                      }
-                      emptyLabel="No category — will not earn category points"
-                    />
-                    {hasNoCategory ? (
-                      <div className="mt-2 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
-                        <FiAlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-500" />
-                        <p className="text-xs text-amber-800">
-                          This subtask has no category, so it will not earn category points.
-                          {parentCategory?.name
-                            ? ` The parent task category (${parentCategory.name}, ${parentCategory.points || 0} pts) can be used as a fallback.`
-                            : ""}
-                        </p>
-                      </div>
-                    ) : (
-                      <p className="mt-1.5 px-0.5 text-[11px] text-gray-500">
-                        Completing this step awards {selectedCategory?.points || 0} category points
-                        {getCategoryDepartmentName(selectedCategory)
-                          ? ` · ${getCategoryDepartmentName(selectedCategory)}`
-                          : ""}
-                        .
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                      Category
-                    </p>
-                    <p className="mt-0.5 text-sm font-medium text-gray-800">
-                      {selectedCategory
-                        ? `${selectedCategory.name} (${selectedCategory.points} pts)`
-                        : initialValues?.taskCategory?.name
-                          ? `${initialValues.taskCategory.name} (${initialValues.taskCategory.points || 0} pts)`
-                          : "No category — will not earn category points"}
-                    </p>
-                    {(getCategoryDepartmentName(selectedCategory) ||
-                      getCategoryDepartmentName(initialValues?.taskCategory)) && (
-                      <p className="mt-0.5 text-xs text-gray-500">
-                        {getCategoryDepartmentName(selectedCategory) ||
-                          getCategoryDepartmentName(initialValues?.taskCategory)}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {!isAssignee && (
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <MultiSelect
-                      title="Assignees"
+              <div className="grid min-h-0 flex-1 grid-cols-1 content-start overflow-y-auto lg:grid-cols-2 lg:content-stretch lg:overflow-hidden">
+                <div className="space-y-4 px-5 py-4 md:px-6 lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-gray-100">
+                  {!isAssignee && (
+                    <Input
+                      placeholder="Subtask name"
+                      title="Subtask Name"
                       errors={errors}
-                      onChange={handleChange}
+                      name="title"
+                      onchange={handleChange}
                       touched={touched}
-                      name="assignedTo"
-                      value={values?.assignedTo || []}
-                      options={
-                        teams?.map((member) => ({
-                          label: `${member?.firstName || member?.name} (${member.position})`,
-                          value: member._id,
-                        })) || []
-                      }
-                      placeholder="Select assignees"
-                      disabled={isLoading}
-                    />
-                    <Select
-                      errors={errors}
-                      name="priority"
-                      touched={touched}
-                      value={values.priority || "Low"}
-                      onChange={handleChange}
-                      title="Priority"
-                      options={["Low", "Medium", "High"]}
-                      disabled={isLoading}
-                    />
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <DatePicker
-                    errors={errors}
-                    value={values.startDate}
-                    onChange={handleChange}
-                    name="startDate"
-                    title="Start Date"
-                    touched={touched}
-                    disabled={isLoading}
-                  />
-                  <AssigneeDatePicker
-                    title="Due Date"
-                    errors={errors}
-                    value={values.dueDate}
-                    onChange={handleDueDateChange}
-                    touched={touched}
-                    name="dueDate"
-                    disabled={isLoading}
-                    assignedTo={values.assignedTo}
-                    maxDate={parentDueDate}
-                  />
-                </div>
-
-                {!isAssignee && (
-                  <div>
-                    <p className="mb-2 pl-[6px] text-sm font-bold text-[#7D8592]">
-                      Requirements
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-700">
-                        <input
-                          type="checkbox"
-                          name="requiresClientApproval"
-                          checked={values.requiresClientApproval}
-                          onChange={handleChange}
-                          className="h-3.5 w-3.5 rounded text-blue-600"
-                          disabled={isLoading}
-                        />
-                        Client approval
-                      </label>
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-700">
-                        <input
-                          type="checkbox"
-                          name="requiresWorkLink"
-                          checked={values.requiresWorkLink}
-                          onChange={handleChange}
-                          className="h-3.5 w-3.5 rounded text-purple-600"
-                          disabled={isLoading}
-                        />
-                        Work link
-                      </label>
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-700">
-                        <input
-                          type="checkbox"
-                          name="requiresCampaignReport"
-                          checked={values.requiresCampaignReport}
-                          onChange={handleChange}
-                          className="h-3.5 w-3.5 rounded text-indigo-600"
-                          disabled={isLoading}
-                        />
-                        Campaign report
-                      </label>
-                    </div>
-                  </div>
-                )}
-
-                {isContentSubtask && (
-                  <div className="space-y-3 rounded-2xl border border-gray-100 bg-[#F7F9FC] p-4">
-                    <p className="text-sm font-semibold text-gray-800">Content details</p>
-                    <Description
-                      errors={errors}
-                      onChange={handleChange}
-                      touched={touched}
-                      name="copyOfDescription"
                       value={values}
-                      title="Content for Description"
-                      placeholder="Add content description"
                       disabled={isLoading}
                     />
-                    <Description
-                      errors={errors}
-                      onChange={handleChange}
-                      touched={touched}
-                      name="description"
-                      value={values}
-                      title="Description for publishing"
-                      placeholder="Add publish description"
-                      disabled={isLoading}
-                    />
-                    <Description
-                      errors={errors}
-                      onChange={handleChange}
-                      touched={touched}
-                      name="ideas"
-                      value={values}
-                      title="Ideas"
-                      placeholder="Record your ideas here..."
-                      disabled={isLoading}
-                    />
-                  </div>
-                )}
+                  )}
 
-                {isPublishSubtask && (
-                  <div className="space-y-3 rounded-2xl border border-gray-100 bg-[#F7F9FC] p-4">
+                  {!isAssignee ? (
                     <div>
-                      <p className="text-sm font-semibold text-gray-800">Publish URLs</p>
-                      <p className="mt-0.5 text-xs text-gray-500">
-                        Only platforms enabled in project settings are shown here.
-                      </p>
-                    </div>
-                    <PublishUrlFields
-                      projectData={effectiveProjectData}
-                      values={values}
-                      handleChange={handleChange}
-                      disabled={isLoading}
-                    />
-                  </div>
-                )}
-
-                <div className="rounded-2xl border border-gray-100 bg-[#F7F9FC] p-4">
-                  <div className="mb-3 flex items-center justify-between gap-3">
-                    <div>
-                      <h5 className="text-sm font-semibold text-gray-800">
-                        Additional fields
-                      </h5>
-                      <p className="text-xs text-gray-500">Optional extras such as a shooting URL.</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFieldValue("customFields", [
-                          ...(values.customFields || []),
-                          { label: "", value: "", type: "text" },
-                        ]);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-100"
-                    >
-                      <FiPlus className="h-3 w-3" /> Add field
-                    </button>
-                  </div>
-
-                  {values.customFields && values.customFields.length > 0 ? (
-                    <div className="space-y-2">
-                      {values.customFields.map((field, index) => (
-                        <div
-                          key={index}
-                          className="flex items-end gap-2 rounded-xl border border-gray-100 bg-white p-3"
-                        >
-                          <div className="flex-1">
-                            <label className="mb-1 ml-1 block text-[10px] font-bold uppercase text-gray-400">
-                              Label
-                            </label>
-                            <input
-                              type="text"
-                              placeholder="e.g. Shooting URL"
-                              value={field.label}
-                              onChange={(e) => {
-                                const newFields = [...values.customFields];
-                                newFields[index].label = e.target.value;
-                                setFieldValue("customFields", newFields);
-                              }}
-                              className={`w-full rounded-lg border bg-white px-3 py-2 text-sm focus:border-blue-400 focus:outline-none ${
-                                errors.customFields && errors.customFields[index]?.label
-                                  ? "border-red-400"
-                                  : "border-gray-200"
-                              }`}
-                            />
-                          </div>
-                          <div className="flex-[2]">
-                            <label className="mb-1 ml-1 block text-[10px] font-bold uppercase text-gray-400">
-                              Value
-                            </label>
-                            <input
-                              type={field.type || "text"}
-                              placeholder="Enter value..."
-                              value={field.value}
-                              onChange={(e) => {
-                                const newFields = [...values.customFields];
-                                newFields[index].value = e.target.value;
-                                setFieldValue("customFields", newFields);
-                              }}
-                              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-blue-400 focus:outline-none"
-                            />
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setFieldValue(
-                                "customFields",
-                                values.customFields.filter((_, i) => i !== index)
-                              );
-                            }}
-                            className="rounded-lg p-2 text-red-400 hover:bg-red-50 hover:text-red-600"
-                            title="Remove field"
-                          >
-                            <FiTrash2 className="h-4 w-4" />
-                          </button>
+                      <label className="mb-[7px] block pl-[6px] text-sm font-bold text-[#7D8592]">
+                        Category
+                      </label>
+                      <CategoryPicker
+                        categories={taskCategories}
+                        value={values.taskCategory || ""}
+                        onChange={(categoryId) =>
+                          setFieldValue("taskCategory", categoryId || "")
+                        }
+                        disabled={isLoading || isLoadingTaskCategories}
+                        placeholder={
+                          isLoadingTaskCategories
+                            ? "Loading..."
+                            : "Select category..."
+                        }
+                        emptyLabel="No category — will not earn category points"
+                      />
+                      {hasNoCategory ? (
+                        <div className="mt-2 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
+                          <FiAlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-500" />
+                          <p className="text-xs text-amber-800">
+                            This subtask has no category, so it will not earn category points.
+                            {parentCategory?.name
+                              ? ` The parent task category (${parentCategory.name}, ${parentCategory.points || 0} pts) can be used as a fallback.`
+                              : ""}
+                          </p>
                         </div>
-                      ))}
+                      ) : (
+                        <p className="mt-1.5 px-0.5 text-[11px] text-gray-500">
+                          Completing this step awards {selectedCategory?.points || 0} category points
+                          {getCategoryDepartmentName(selectedCategory)
+                            ? ` · ${getCategoryDepartmentName(selectedCategory)}`
+                            : ""}
+                          .
+                        </p>
+                      )}
                     </div>
                   ) : (
-                    <p className="text-xs italic text-gray-400">None added.</p>
+                    <div className="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                        Category
+                      </p>
+                      <p className="mt-0.5 text-sm font-medium text-gray-800">
+                        {selectedCategory
+                          ? `${selectedCategory.name} (${selectedCategory.points} pts)`
+                          : initialValues?.taskCategory?.name
+                            ? `${initialValues.taskCategory.name} (${initialValues.taskCategory.points || 0} pts)`
+                            : "No category — will not earn category points"}
+                      </p>
+                      {(getCategoryDepartmentName(selectedCategory) ||
+                        getCategoryDepartmentName(initialValues?.taskCategory)) && (
+                        <p className="mt-0.5 text-xs text-gray-500">
+                          {getCategoryDepartmentName(selectedCategory) ||
+                            getCategoryDepartmentName(initialValues?.taskCategory)}
+                        </p>
+                      )}
+                    </div>
                   )}
+
+                  {!isAssignee && (
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <MultiSelect
+                        title="Assignees"
+                        errors={errors}
+                        onChange={handleChange}
+                        touched={touched}
+                        name="assignedTo"
+                        value={values?.assignedTo || []}
+                        options={
+                          teams?.map((member) => ({
+                            label: `${member?.firstName || member?.name} (${member.position})`,
+                            value: member._id,
+                          })) || []
+                        }
+                        placeholder="Select assignees"
+                        disabled={isLoading}
+                      />
+                      <Select
+                        errors={errors}
+                        name="priority"
+                        touched={touched}
+                        value={values.priority || "Low"}
+                        onChange={handleChange}
+                        title="Priority"
+                        options={["Low", "Medium", "High"]}
+                        disabled={isLoading}
+                      />
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <DatePicker
+                      errors={errors}
+                      value={values.startDate}
+                      onChange={handleChange}
+                      name="startDate"
+                      title="Start Date"
+                      touched={touched}
+                      disabled={isLoading}
+                      max={parentDueDate}
+                    />
+                    <AssigneeDatePicker
+                      title="Due Date"
+                      errors={errors}
+                      value={values.dueDate}
+                      onChange={handleDueDateChange}
+                      touched={touched}
+                      name="dueDate"
+                      disabled={isLoading}
+                      assignedTo={values.assignedTo}
+                      maxDate={parentDueDate}
+                    />
+                  </div>
+
+                  {!isAssignee && (
+                    <div>
+                      <p className="mb-2 pl-[6px] text-sm font-bold text-[#7D8592]">
+                        Requirements
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-700">
+                          <input
+                            type="checkbox"
+                            name="requiresClientApproval"
+                            checked={values.requiresClientApproval}
+                            onChange={handleChange}
+                            className="h-3.5 w-3.5 rounded text-blue-600"
+                            disabled={isLoading}
+                          />
+                          Client approval
+                        </label>
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-700">
+                          <input
+                            type="checkbox"
+                            name="requiresWorkLink"
+                            checked={values.requiresWorkLink}
+                            onChange={handleChange}
+                            className="h-3.5 w-3.5 rounded text-purple-600"
+                            disabled={isLoading}
+                          />
+                          Work link
+                        </label>
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-700">
+                          <input
+                            type="checkbox"
+                            name="requiresCampaignReport"
+                            checked={values.requiresCampaignReport}
+                            onChange={handleChange}
+                            className="h-3.5 w-3.5 rounded text-indigo-600"
+                            disabled={isLoading}
+                          />
+                          Campaign report
+                        </label>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-4 px-5 py-4 md:px-6 lg:min-h-0 lg:overflow-y-auto">
+                  {isContentSubtask && (
+                    <div className="space-y-3 rounded-2xl border border-gray-100 bg-[#F7F9FC] p-4">
+                      <p className="text-sm font-semibold text-gray-800">Content details</p>
+                      <Description
+                        errors={errors}
+                        onChange={handleChange}
+                        touched={touched}
+                        name="copyOfDescription"
+                        value={values}
+                        title="Content for Description"
+                        placeholder="Add content description"
+                        disabled={isLoading}
+                      />
+                      <Description
+                        errors={errors}
+                        onChange={handleChange}
+                        touched={touched}
+                        name="description"
+                        value={values}
+                        title="Description for publishing"
+                        placeholder="Add publish description"
+                        disabled={isLoading}
+                      />
+                      <Description
+                        errors={errors}
+                        onChange={handleChange}
+                        touched={touched}
+                        name="ideas"
+                        value={values}
+                        title="Ideas"
+                        placeholder="Record your ideas here..."
+                        disabled={isLoading}
+                      />
+                    </div>
+                  )}
+
+                  {isPublishSubtask && (
+                    <div className="space-y-3 rounded-2xl border border-gray-100 bg-[#F7F9FC] p-4">
+                      <div>
+                        <p className="text-sm font-semibold text-gray-800">Publish URLs</p>
+                        <p className="mt-0.5 text-xs text-gray-500">
+                          Only platforms enabled in project settings are shown here.
+                        </p>
+                      </div>
+                      <PublishUrlFields
+                        projectData={effectiveProjectData}
+                        values={values}
+                        handleChange={handleChange}
+                        disabled={isLoading}
+                      />
+                    </div>
+                  )}
+
+                  <div className="rounded-2xl border border-gray-100 bg-[#F7F9FC] p-4">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <div>
+                        <h5 className="text-sm font-semibold text-gray-800">
+                          Additional fields
+                        </h5>
+                        <p className="text-xs text-gray-500">Optional extras such as a shooting URL.</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFieldValue("customFields", [
+                            ...(values.customFields || []),
+                            { label: "", value: "", type: "text" },
+                          ]);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-100"
+                      >
+                        <FiPlus className="h-3 w-3" /> Add field
+                      </button>
+                    </div>
+
+                    {values.customFields && values.customFields.length > 0 ? (
+                      <div className="space-y-2">
+                        {values.customFields.map((field, index) => (
+                          <div
+                            key={index}
+                            className="flex items-end gap-2 rounded-xl border border-gray-100 bg-white p-3"
+                          >
+                            <div className="flex-1">
+                              <label className="mb-1 ml-1 block text-[10px] font-bold uppercase text-gray-400">
+                                Label
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="e.g. Shooting URL"
+                                value={field.label}
+                                onChange={(e) => {
+                                  const newFields = [...values.customFields];
+                                  newFields[index].label = e.target.value;
+                                  setFieldValue("customFields", newFields);
+                                }}
+                                className={`w-full rounded-lg border bg-white px-3 py-2 text-sm focus:border-blue-400 focus:outline-none ${
+                                  errors.customFields && errors.customFields[index]?.label
+                                    ? "border-red-400"
+                                    : "border-gray-200"
+                                }`}
+                              />
+                            </div>
+                            <div className="flex-[2]">
+                              <label className="mb-1 ml-1 block text-[10px] font-bold uppercase text-gray-400">
+                                Value
+                              </label>
+                              <input
+                                type={field.type || "text"}
+                                placeholder="Enter value..."
+                                value={field.value}
+                                onChange={(e) => {
+                                  const newFields = [...values.customFields];
+                                  newFields[index].value = e.target.value;
+                                  setFieldValue("customFields", newFields);
+                                }}
+                                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-blue-400 focus:outline-none"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFieldValue(
+                                  "customFields",
+                                  values.customFields.filter((_, i) => i !== index)
+                                );
+                              }}
+                              className="rounded-lg p-2 text-red-400 hover:bg-red-50 hover:text-red-600"
+                              title="Remove field"
+                            >
+                              <FiTrash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs italic text-gray-400">None added.</p>
+                    )}
+                  </div>
                 </div>
               </div>
 

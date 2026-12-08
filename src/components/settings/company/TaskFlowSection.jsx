@@ -3,121 +3,19 @@ import {
   FiEdit3,
   FiTrash2,
   FiLayers,
-  FiChevronRight,
-  FiUser,
-  FiUsers,
   FiSearch,
   FiPause,
   FiPlay,
-  FiSend,
-  FiLink,
-  FiFlag,
 } from "react-icons/fi";
 import clsx from "clsx";
-
-const STAGE_COLORS = {
-  content: "bg-purple-100 text-purple-700",
-  design: "bg-pink-100 text-pink-700",
-  publish: "bg-green-100 text-green-700",
-  campaign: "bg-orange-100 text-orange-700",
-  motion: "bg-blue-100 text-blue-700",
-  "video editing": "bg-indigo-100 text-indigo-700",
-  "video shooting": "bg-teal-100 text-teal-700",
-};
-const stageColor = (taskName) =>
-  STAGE_COLORS[String(taskName || "").toLowerCase()] || "bg-gray-100 text-gray-600";
-
-const personName = (user) =>
-  user ? `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.name || "" : "";
+import FlowChain from "./taskFlow/FlowChain";
+import { useGetAllEmployees } from "../../../api/hooks";
 
 const FILTERS = [
   { key: "all", label: "All" },
   { key: "active", label: "Active" },
   { key: "paused", label: "Paused" },
 ];
-
-// One stage of a flow: what it is, who does it, how much of the timeline it takes.
-const StageCard = ({ stage, index, totalWeight }) => {
-  const pinnedName = personName(stage.assignee);
-  const share = totalWeight > 0 ? Math.round(((stage.weightage ?? 1) / totalWeight) * 100) : null;
-  const flags = [
-    stage.requiresClientApproval && { Icon: FiSend, label: "Client review before done", tone: "text-blue-500" },
-    stage.requiresWorkLink && { Icon: FiLink, label: "Work link required", tone: "text-purple-500" },
-    stage.requiresCampaignReport && { Icon: FiFlag, label: "Campaign report required", tone: "text-indigo-500" },
-  ].filter(Boolean);
-
-  return (
-    <div className="w-[176px] shrink-0 rounded-xl border border-gray-100 bg-gray-50/60 p-3 flex flex-col gap-2">
-      <div className="flex items-start gap-2">
-        <span
-          className={clsx(
-            "w-5 h-5 shrink-0 rounded-md text-[10px] font-bold flex items-center justify-center",
-            stageColor(stage.taskName)
-          )}
-        >
-          {index + 1}
-        </span>
-        <span className="text-[13px] font-bold text-gray-800 leading-tight break-words">
-          {stage.taskName}
-        </span>
-      </div>
-
-      <div className="flex flex-col gap-1">
-        {stage.role ? (
-          <span
-            className="inline-flex w-fit max-w-full items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700"
-            title="Picked from the project's team by role"
-          >
-            <FiUsers className="w-3 h-3 shrink-0" />
-            <span className="truncate">{stage.role}</span>
-          </span>
-        ) : (
-          <span
-            className="inline-flex w-fit items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700"
-            title="No role set. On a project without this person the stage falls back to their role. Edit the flow to choose a role."
-          >
-            Specific person
-          </span>
-        )}
-        {pinnedName && (
-          <span
-            className="flex items-center gap-1 text-[11px] text-gray-500"
-            title={
-              stage.role
-                ? "Preferred person. Used when they are on the project's team."
-                : "Always this person"
-            }
-          >
-            <FiUser className="w-3 h-3 shrink-0 text-gray-400" />
-            <span className="truncate">{stage.role ? `Prefers ${pinnedName}` : pinnedName}</span>
-          </span>
-        )}
-      </div>
-
-      <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-        {share !== null ? (
-          <div className="flex-1" title={`${share}% of the task's time`}>
-            <div className="h-1 rounded-full bg-gray-200 overflow-hidden">
-              <div className="h-full rounded-full bg-blue-400" style={{ width: `${share}%` }} />
-            </div>
-            <span className="text-[10px] font-medium text-gray-400">{share}% of time</span>
-          </div>
-        ) : (
-          <span />
-        )}
-        {flags.length > 0 && (
-          <div className="flex items-center gap-1">
-            {flags.map(({ Icon, label, tone }) => (
-              <span key={label} title={label}>
-                <Icon className={clsx("w-3 h-3", tone)} />
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
 
 const TaskFlowSection = ({
   taskFlows,
@@ -132,6 +30,13 @@ const TaskFlowSection = ({
   const [filter, setFilter] = useState("all");
 
   const flowsList = useMemo(() => taskFlows || [], [taskFlows]);
+
+  // The flows carry only names, so profile pictures come from the employee list
+  const { data: employeesData } = useGetAllEmployees();
+  const photos = useMemo(
+    () => new Map((employeesData?.employees || []).map((employee) => [employee._id, employee.profile])),
+    [employeesData]
+  );
   const activeCount = flowsList.filter((flow) => flow.isActive).length;
   const counts = { all: flowsList.length, active: activeCount, paused: flowsList.length - activeCount };
 
@@ -226,7 +131,6 @@ const TaskFlowSection = ({
 
       {visibleFlows.map((flow) => {
         const stages = flow.flows || [];
-        const totalWeight = stages.reduce((sum, stage) => sum + (stage.weightage ?? 1), 0);
 
         return (
           <div
@@ -301,16 +205,7 @@ const TaskFlowSection = ({
               </div>
             </div>
 
-            <div className={clsx("flex flex-wrap items-stretch gap-y-2", !flow.isActive && "opacity-70")}>
-              {stages.map((stage, index) => (
-                <React.Fragment key={stage._id || index}>
-                  <StageCard stage={stage} index={index} totalWeight={totalWeight} />
-                  {index < stages.length - 1 && (
-                    <FiChevronRight className="self-center mx-1 w-4 h-4 text-gray-300 shrink-0" />
-                  )}
-                </React.Fragment>
-              ))}
-            </div>
+            <FlowChain stages={stages} active={flow.isActive} photos={photos} />
           </div>
         );
       })}
