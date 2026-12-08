@@ -24,12 +24,15 @@ import DashboardRanking from "../../components/dashboard/DashboardRanking";
 import EmployeeTodayTasks from "../../components/dashboard/EmployeeTodayTasks";
 import TodayReworkTasks from "../../components/dashboard/TodayReworkTasks";
 import ActionRequiredBanner from "../../components/dashboard/ActionRequiredBanner";
+import AttentionPanel from "../../components/dashboard/attention/AttentionPanel";
+import { useCanSeeAttention } from "../../components/dashboard/attention/api";
 import AIAssistant from "../../components/dashboard/AIAssistant";
 import VirtualOfficeButton from "../../components/dashboard/virtualOffice/VirtualOfficeButton";
 
 const CompanyDashboard = () => {
   const { companyId, user } = useAuth();
   const { hasPermission } = usePermissions();
+  const canSeeAttention = useCanSeeAttention();
   const navigate = useNavigate();
 
   // Check if user has permission to view daily checklist
@@ -196,7 +199,8 @@ const CompanyDashboard = () => {
           headerSlot
         )}
 
-      <ActionRequiredBanner />
+      {/* Planners, HR and leave approvers get the full list; department heads keep the conflict banner */}
+      {canSeeAttention ? <AttentionPanel /> : <ActionRequiredBanner />}
 
       {/* Company Progress Stats Section */}
       <div className="w-full">

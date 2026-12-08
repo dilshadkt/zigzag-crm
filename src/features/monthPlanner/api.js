@@ -38,6 +38,7 @@ const refreshAfterCreate = (queryClient) => {
     "tasks",
     "projectTasks",
     "employees",
+    "attention",
   ].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
 };
 

@@ -39,6 +39,7 @@ const refreshAfterRebalance = (queryClient) => {
     "todayTasks",
     "employees",
     "employeesTodayStatus",
+    "attention",
   ].forEach(
     (key) => queryClient.invalidateQueries({ queryKey: [key] })
   );

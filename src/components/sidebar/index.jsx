@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useAttention, useCanSeeAttention } from "../dashboard/attention/api";
 import { SIDE_MENU, SETTINGS } from "../../constants";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
@@ -48,6 +49,10 @@ const Sidebar = () => {
 
   // Fetch unread messages count
   const { data: unreadMessageCount = 0 } = useGetUnreadMessageCount();
+  // Things on the dashboard that need someone to act (same list as the dashboard panel)
+  const canSeeAttention = useCanSeeAttention();
+  const { data: attentionData } = useAttention(canSeeAttention);
+  const attentionCount = attentionData?.total || 0;
   const { data: ticketCounts } = useTicketCounts(!!user);
   const issueCount = ticketCounts?.active || 0;
 
@@ -327,6 +332,9 @@ const Sidebar = () => {
                 }
                 if (menuItem.routeKey === "tickets" && issueCount > 0) {
                   return issueCount;
+                }
+                if (["dashboard", "company-dashboard", "hr-dashboard"].includes(menuItem.routeKey) && attentionCount > 0) {
+                  return attentionCount;
                 }
                 if (menuItem.routeKey === "department-dashboard" && totalActionRequiredCount > 0) {
                   return totalActionRequiredCount;

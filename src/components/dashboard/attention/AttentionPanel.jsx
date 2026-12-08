@@ -1,0 +1,208 @@
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { FiAlertTriangle, FiCalendar, FiChevronDown, FiChevronUp, FiRotateCcw, FiShuffle, FiUserX, FiX } from "react-icons/fi";
+import { useAttention, useCanSeeAttention } from "./api";
+import { formatHoursShort } from "../../../utils/workHours";
+import RebalancePanel from "../../../features/calender/components/rebalance/RebalancePanel";
+import LeaveCoverPanel from "../../../features/vacations/components/LeaveCoverPanel";
+import MonthPlannerPanel from "../../../features/monthPlanner/MonthPlannerPanel";
+
+// "Needs your attention" on the dashboard: each row says what is wrong and
+// opens the tool that fixes it, here on the dashboard.
+
+const SHOWN = 4; // rows before "Show all"
+
+const dayLabel = (key) =>
+  key ? new Date(`${key}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "";
+const rangeLabel = (from, to) => (from === to ? dayLabel(from) : `${dayLabel(from)} to ${dayLabel(to)}`);
+const monthLabel = (month) => new Date(`${month}-01T00:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const firstName = (name) => String(name || "").split(" ")[0];
+
+const TONE = {
+  red: { dot: "bg-red-500", icon: "bg-red-50 text-red-600", button: "bg-red-600 hover:bg-red-700 text-white" },
+  amber: { dot: "bg-amber-500", icon: "bg-amber-50 text-amber-600", button: "bg-amber-600 hover:bg-amber-700 text-white" },
+  indigo: { dot: "bg-indigo-500", icon: "bg-indigo-50 text-indigo-600", button: "bg-indigo-600 hover:bg-indigo-700 text-white" },
+};
+
+const describe = (item) => {
+  if (item.kind === "leave_clash") {
+    const pending = item.leaveStatus === "pending";
+    return {
+      tone: "red",
+      Icon: FiUserX,
+      title: `${item.name} ${pending ? "asked for" : "is on"} ${item.leaveType === "sick_leave" ? "sick leave" : "leave"} ${rangeLabel(item.startKey, item.endKey)}${item.isHalfDay ? " (half day)" : ""}`,
+      detail: `${plural(item.tasks, "task")} due then still ${item.tasks === 1 ? "needs" : "need"} cover${
+        item.noOption ? ` · ${item.noOption} with no free person or day` : ""
+      }${pending ? " · leave not approved yet" : ""}`,
+      action: "Plan cover",
+      ActionIcon: FiUserX,
+    };
+  }
+  if (item.kind === "overload") {
+    const w = item.worst;
+    return {
+      tone: "red",
+      Icon: FiAlertTriangle,
+      title: `${item.name} is over their working hours on ${plural(item.days.length, "day")}`,
+      detail: `${item.days
+        .slice(0, 3)
+        .map((d) => `${dayLabel(d.date)}: ${formatHoursShort(d.load)} of ${formatHoursShort(d.capacity)}`)
+        .join(" · ")}${item.days.length > 3 ? ` · +${item.days.length - 3} more` : ""}${
+        item.days.length > 1 ? ` (worst ${dayLabel(w.date)})` : ""
+      }`,
+      action: "Rebalance",
+      ActionIcon: FiShuffle,
+    };
+  }
+  if (item.kind === "cover_undo") {
+    return {
+      tone: "amber",
+      Icon: FiRotateCcw,
+      title: `${item.name}'s leave ${rangeLabel(item.startKey, item.endKey)} was ${item.leaveStatus}`,
+      detail: `Cover still has ${plural(item.tasks, "task")} moved or handed over for it. Put ${item.tasks === 1 ? "it" : "them"} back?`,
+      action: "Review & undo",
+      ActionIcon: FiRotateCcw,
+    };
+  }
+  return {
+    tone: "indigo",
+    Icon: FiCalendar,
+    title: `${monthLabel(item.month)}: ${plural(item.pieces, "piece")} of client work not created yet`,
+    detail: `${plural(item.clients, "client")} · the planner spreads them over people with room${item.current ? "" : " · next month"}`,
+    action: "Plan the month",
+    ActionIcon: FiCalendar,
+  };
+};
+
+const AttentionRow = ({ item, onOpen }) => {
+  const text = describe(item);
+  const tone = TONE[text.tone];
+  return (
+    <li
+      className="flex flex-col gap-2 rounded-xl border border-gray-100 bg-white px-3 py-2.5 sm:flex-row sm:items-center"
+      data-testid="attention-item"
+      data-kind={item.kind}
+    >
+      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+        <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${tone.icon}`}>
+          <text.Icon className="h-4 w-4" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[13px] font-semibold leading-snug text-gray-800">{text.title}</p>
+          <p className="text-[11px] leading-snug text-gray-500">{text.detail}</p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => onOpen(item)}
+        className={`flex shrink-0 items-center justify-center gap-1.5 self-stretch rounded-lg px-3 py-1.5 text-xs font-bold sm:self-auto ${tone.button}`}
+        data-testid="attention-action"
+      >
+        <text.ActionIcon className="h-3.5 w-3.5" /> {text.action}
+      </button>
+    </li>
+  );
+};
+
+// Leave cover in a window of its own (the same panel as on the leave page)
+const CoverWindow = ({ item, onClose }) => (
+  <div className="fixed inset-0 z-[81] flex items-center justify-center bg-slate-900/40 p-3 backdrop-blur-sm" onClick={onClose}>
+    <div
+      className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-[24px] bg-white p-5 shadow-2xl"
+      onClick={(e) => e.stopPropagation()}
+      data-testid="attention-cover"
+    >
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-base font-bold text-slate-800">
+          {item.kind === "cover_undo" ? "Undo leave cover" : "Plan cover"} · {firstName(item.name)}
+        </h2>
+        <button type="button" onClick={onClose} className="rounded-xl bg-slate-50 p-2 text-slate-400 hover:text-slate-600" aria-label="Close">
+          <FiX />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+        <LeaveCoverPanel vacationId={item.vacationId} />
+      </div>
+    </div>
+  </div>
+);
+
+const AttentionPanel = () => {
+  const canSee = useCanSeeAttention();
+  const { data, isLoading } = useAttention(canSee);
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(null);
+  const [showAll, setShowAll] = useState(false);
+
+  if (!canSee || isLoading || !data?.items?.length) {
+    // Keep a window that is open (the item may have just been fixed)
+    return open ? <Opened open={open} onClose={() => close(queryClient, setOpen)} /> : null;
+  }
+
+  const items = data.items;
+  const visible = showAll ? items : items.slice(0, SHOWN);
+  const urgent = items.filter((i) => i.kind === "leave_clash" || i.kind === "overload").length;
+
+  return (
+    <section
+      className={`mt-3 mb-2 w-full rounded-2xl border bg-white p-3 shadow-sm sm:p-4 ${urgent ? "border-red-200" : "border-amber-200"}`}
+      data-testid="attention-panel"
+    >
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className={`relative flex h-2.5 w-2.5`}>
+            <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${urgent ? "bg-red-400" : "bg-amber-400"}`} />
+            <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${urgent ? "bg-red-500" : "bg-amber-500"}`} />
+          </span>
+          <h2 className="text-sm font-bold text-gray-800">Needs your attention</h2>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[11px] font-bold text-white ${urgent ? "bg-red-500" : "bg-amber-500"}`}
+            data-testid="attention-count"
+          >
+            {items.length}
+          </span>
+        </div>
+        <p className="hidden text-[11px] text-gray-400 sm:block">Nothing changes until you approve it</p>
+      </div>
+      <ul className="flex flex-col gap-1.5">
+        {visible.map((item) => (
+          <AttentionRow key={item.key} item={item} onOpen={setOpen} />
+        ))}
+      </ul>
+      {items.length > SHOWN && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-gray-500 hover:text-gray-700"
+          data-testid="attention-more"
+        >
+          {showAll ? (
+            <>
+              <FiChevronUp /> Show fewer
+            </>
+          ) : (
+            <>
+              <FiChevronDown /> Show all {items.length}
+            </>
+          )}
+        </button>
+      )}
+      {open && <Opened open={open} onClose={() => close(queryClient, setOpen)} />}
+    </section>
+  );
+};
+
+// After any fix, the list is read again
+const close = (queryClient, setOpen) => {
+  setOpen(null);
+  queryClient.invalidateQueries({ queryKey: ["attention"] });
+};
+
+const Opened = ({ open, onClose }) => {
+  if (open.kind === "overload") return <RebalancePanel key={open.userId} userId={open.userId} name={open.name} onClose={onClose} />;
+  if (open.kind === "month_plan") return <MonthPlannerPanel month={open.month} onClose={onClose} />;
+  return <CoverWindow item={open} onClose={onClose} />;
+};
+
+export default AttentionPanel;

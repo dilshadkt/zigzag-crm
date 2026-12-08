@@ -1,0 +1,31 @@
+import { useQuery } from "@tanstack/react-query";
+import apiClient from "../../../api/client";
+import { useAuth } from "../../../hooks/useAuth";
+import { usePermissions } from "../../../hooks/usePermissions";
+
+// What needs someone to act (crm-api attentionController): people over their
+// hours, leaves with work due, cancelled leaves with cover to undo, and client
+// work not created yet. The server limits each part to who may fix it.
+
+/** Whether this user can fix any of it: planners, HR / leave approvers, department heads. */
+export const useCanSeeAttention = () => {
+  const { user } = useAuth();
+  const { hasPermission } = usePermissions();
+  if (!user || user.role === "client") return false;
+  if (user.role === "company-admin") return true;
+  return (
+    (hasPermission("tasks", "create") && hasPermission("tasks", "edit")) ||
+    hasPermission("vacations", "approve") ||
+    hasPermission("departmentDashboard", "closeConflicts")
+  );
+};
+
+export const useAttention = (enabled = true) =>
+  useQuery({
+    queryKey: ["attention"],
+    queryFn: () => apiClient.get("/calendar/attention").then((res) => res.data),
+    enabled,
+    staleTime: 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
+    retry: false,
+  });

@@ -71,6 +71,7 @@ function refreshVacationQueries(queryClient) {
     "overlappingTasks",
     "leaveCover",
     "departmentConflicts",
+    "attention",
   ].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
 }
 
@@ -140,6 +141,7 @@ export const useApplyLeaveCover = () => {
       queryClient.invalidateQueries({ queryKey: ["overlappingTasks", vacationId] });
       queryClient.invalidateQueries({ queryKey: ["departmentConflicts"] });
       queryClient.invalidateQueries({ queryKey: ["calendarData"] });
+      queryClient.invalidateQueries({ queryKey: ["attention"] });
     },
     // Something changed meanwhile: the server sends fresh suggestions
     onError: (err, { vacationId }) => {
@@ -160,6 +162,7 @@ export const useUndoLeaveCover = () => {
       queryClient.invalidateQueries({ queryKey: ["overlappingTasks", vacationId] });
       queryClient.invalidateQueries({ queryKey: ["departmentConflicts"] });
       queryClient.invalidateQueries({ queryKey: ["calendarData"] });
+      queryClient.invalidateQueries({ queryKey: ["attention"] });
       queryClient.invalidateQueries({ queryKey: ["dailyLoad"] });
     },
     onError: (_err, { vacationId }) => {
