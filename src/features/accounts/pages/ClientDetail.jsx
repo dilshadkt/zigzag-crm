@@ -164,7 +164,7 @@ const ClientDetail = () => {
   if (isLoading) return <Spinner />;
   if (isError) return <ErrorState error={error} onRetry={refetch} />;
   const { client, billing, summary, invoices, proposals, expenses } = data;
-  const canCosting = permissions.viewReports || permissions.managePayroll;
+  const canCosting = permissions.reportsView || permissions.payrollView;
 
   const tabs = [
     { value: "overview", label: "Overview" },
@@ -180,8 +180,8 @@ const ClientDetail = () => {
         onBack={() => navigate("/accounts/parties?type=client")}
         actions={
           <>
-            {permissions.manageProposals && <button className={btnGhost} onClick={() => navigate(`/accounts/proposals/new`)}><FiPlus /> Proposal</button>}
-            {permissions.manageInvoices && <button className={btnPrimary} onClick={() => navigate(`/accounts/invoices/new?client=${projectId}`)}><FiPlus /> New invoice</button>}
+            {permissions.proposalsCreate && <button className={btnGhost} onClick={() => navigate(`/accounts/proposals/new`)}><FiPlus /> Proposal</button>}
+            {permissions.invoicesCreate && <button className={btnPrimary} onClick={() => navigate(`/accounts/invoices/new?client=${projectId}`)}><FiPlus /> New invoice</button>}
           </>
         }
       />
@@ -195,7 +195,7 @@ const ClientDetail = () => {
             <StatCard label="Outstanding" value={fmtMoney(summary.outstanding, symbol)} />
             <StatCard label="Overdue" value={fmtMoney(summary.overdue, symbol)} tone={summary.overdue > 0 ? "bad" : "default"} />
           </div>
-          {!billing && permissions.manageInvoices && (
+          {!billing && permissions.clientsEdit && (
             <div className="p-4 rounded-2xl bg-amber-50 border border-amber-100 text-sm text-amber-800 flex items-center justify-between gap-3">
               <span>Add this client's GSTIN, address and payment terms once and every invoice will use them.</span>
               <button className={btnGhost} onClick={() => setTab("billing")}>Add details</button>
@@ -204,7 +204,7 @@ const ClientDetail = () => {
           <Card title="Invoices" padded={false}>
             <Table
               rows={invoices}
-              onRowClick={(r) => navigate(`/accounts/invoices/${r._id}`)}
+              onRowClick={permissions.invoicesView ? (r) => navigate(`/accounts/invoices/${r._id}`) : undefined}
               empty={<p className="text-xs text-slate-400 p-5">No invoices yet.</p>}
               columns={[
                 { key: "number", title: "Invoice", render: (r) => <span className="font-semibold">{r.number}</span> },
@@ -219,7 +219,7 @@ const ClientDetail = () => {
             <Card title="Proposals" padded={false}>
               <Table
                 rows={proposals}
-                onRowClick={(r) => navigate(`/accounts/proposals/${r._id}`)}
+                onRowClick={permissions.proposalsView ? (r) => navigate(`/accounts/proposals/${r._id}`) : undefined}
                 empty={<p className="text-xs text-slate-400 p-5">No proposals.</p>}
                 columns={[
                   { key: "title", title: "Proposal", render: (r) => <div><p className="font-semibold">{r.title}</p><p className="text-xs text-slate-400">{r.number}</p></div> },
@@ -245,7 +245,7 @@ const ClientDetail = () => {
 
       {tab === "billing" && (
         <Card>
-          <BillingForm billing={billing} projectId={projectId} canEdit={permissions.manageInvoices || permissions.manageProposals} />
+          <BillingForm billing={billing} projectId={projectId} canEdit={permissions.clientsEdit} />
         </Card>
       )}
 

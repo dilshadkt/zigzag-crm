@@ -101,7 +101,7 @@ const Invoices = () => {
         actions={
           <>
             <button className={btnGhost} onClick={exportCsv} disabled={!data?.invoices?.length}><FiDownload /> Export page</button>
-            {permissions.manageInvoices && (
+            {permissions.invoicesCreate && (
               <button className={btnPrimary} onClick={() => navigate("/accounts/invoices/new")}>
                 <FiPlus /> New invoice
               </button>
@@ -185,7 +185,7 @@ const Invoices = () => {
                   icon={FiFileText}
                   title={tab || search || filtered ? "No invoices match" : "No invoices yet"}
                   text={tab || search || filtered ? "Try a different filter." : "Create your first invoice to start tracking payments."}
-                  action={!tab && !search && !filtered && permissions.manageInvoices && <button className={btnPrimary} onClick={() => navigate("/accounts/invoices/new")}><FiPlus /> New invoice</button>}
+                  action={!tab && !search && !filtered && permissions.invoicesCreate && <button className={btnPrimary} onClick={() => navigate("/accounts/invoices/new")}><FiPlus /> New invoice</button>}
                 />
               }
               columns={[
@@ -209,7 +209,7 @@ const Invoices = () => {
                 { key: "balance", title: "Balance", align: "right", render: (r) => (
                   <span className={r.balance > 0 && r.status !== "draft" && r.status !== "void" ? "text-slate-800" : "text-slate-300"}>{fmtMoney(r.status === "draft" ? 0 : r.balance, r.currencySymbol)}</span>
                 ) },
-                ...(permissions.manageInvoices ? [{ key: "act", title: "", align: "right", render: (r) => (
+                ...(permissions.invoicesCreate ? [{ key: "act", title: "", align: "right", render: (r) => (
                   <button
                     className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 inline-flex items-center justify-center disabled:opacity-40"
                     title="Duplicate"

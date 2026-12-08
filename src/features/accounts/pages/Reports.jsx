@@ -290,7 +290,7 @@ const Reports = () => {
   const [tab, setTab] = useState("pnl");
   const [division, setDivision] = useState("");
   const [range, setRange] = useState({ from: presets[3].from, to: presets[3].to });
-  const tabs = REPORTS.filter((r) => (r.value === "payroll" ? permissions.viewReports || permissions.managePayroll : true));
+  const tabs = REPORTS.filter((r) => (r.value === "payroll" ? permissions.reportsView || permissions.payrollView : true));
 
   return (
     <div>

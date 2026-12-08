@@ -20,7 +20,7 @@ const InvestorDetail = ({ investorId }) => {
   const [editing, setEditing] = useState(null);
   const [editingInvestor, setEditingInvestor] = useState(false);
   const [toDelete, setToDelete] = useState(null);
-  const canRecord = permissions.manageInvoices;
+  const { paymentsCreate: canRecord, paymentsEdit, paymentsDelete } = permissions;
 
   if (isLoading) return <Spinner />;
   if (isError) return <ErrorState error={error} onRetry={refetch} />;
@@ -41,7 +41,7 @@ const InvestorDetail = ({ investorId }) => {
         actions={
           <>
             <button className={btnGhost} onClick={exportCsv} disabled={!payments.length}><FiDownload /> Export CSV</button>
-            {permissions.manageExpenses && <button className={btnGhost} onClick={() => setEditingInvestor(true)}><FiEdit2 /> Edit</button>}
+            {permissions.vendorsEdit && <button className={btnGhost} onClick={() => setEditingInvestor(true)}><FiEdit2 /> Edit</button>}
             {canRecord && <button className={btnGhost} onClick={() => setRecording("out")}><FiArrowUpRight /> Record return</button>}
             {canRecord && <button className={btnPrimary} onClick={() => setRecording("in")}><FiArrowDownLeft /> Record investment</button>}
           </>
@@ -77,10 +77,10 @@ const InvestorDetail = ({ investorId }) => {
             { key: "amount", title: "Amount", align: "right", render: (p) => (
               <span className={`font-semibold whitespace-nowrap ${p.direction === "in" ? "text-emerald-600" : "text-amber-600"}`}>{p.direction === "in" ? "+" : "−"}{fmtMoney(p.amount, symbol)}</span>
             ) },
-            ...(canRecord || permissions.delete ? [{ key: "act", title: "", align: "right", render: (p) => (
+            ...(paymentsEdit || paymentsDelete ? [{ key: "act", title: "", align: "right", render: (p) => (
               <div className="flex items-center justify-end gap-1">
-                {canRecord && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" aria-label={`Edit ${kindText(p)} of ${fmtMoney(p.amount, symbol)}`} onClick={() => setEditing({ ...p, source: "ledger" })}><FiEdit2 className="w-3.5 h-3.5" /></button>}
-                {permissions.delete && <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label="Delete" onClick={() => setToDelete(p)}><FiTrash2 className="w-3.5 h-3.5" /></button>}
+                {paymentsEdit && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" aria-label={`Edit ${kindText(p)} of ${fmtMoney(p.amount, symbol)}`} onClick={() => setEditing({ ...p, source: "ledger" })}><FiEdit2 className="w-3.5 h-3.5" /></button>}
+                {paymentsDelete && <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label="Delete" onClick={() => setToDelete(p)}><FiTrash2 className="w-3.5 h-3.5" /></button>}
               </div>
             ) }] : []),
           ]}

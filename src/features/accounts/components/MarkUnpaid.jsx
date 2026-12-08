@@ -12,7 +12,7 @@ import { ConfirmModal } from "./ui";
  */
 export const useMarkUnpaid = () => {
   const navigate = useNavigate();
-  const { symbol } = useAccountsContext();
+  const { symbol, permissions } = useAccountsContext();
   const setStatus = useSetExpenseStatus();
   const [record, setRecord] = useState(null);
   const close = () => setRecord(null);
@@ -32,12 +32,12 @@ export const useMarkUnpaid = () => {
             ? `"${record.description}" was paid through Payments (${fmtMoney(record.linkedPaid, symbol)}). Delete that payment under Payments and it becomes unpaid again.`
             : `"${record.description}" (${fmtMoney(record.total, symbol)}) will show as unpaid and leave the Cash and Bank reports.`
       }
-      confirmLabel={covered ? "Open Payments" : "Mark unpaid"}
+      confirmLabel={covered ? (permissions.paymentsView ? "Open Payments" : "OK") : "Mark unpaid"}
       busy={setStatus.isPending}
       onConfirm={() => {
         if (covered) {
           close();
-          navigate("/accounts/payments");
+          if (permissions.paymentsView) navigate("/accounts/payments");
           return;
         }
         setStatus.mutateAsync({ id: record.id, data: { status: "approved" } }).then(close).catch(close);

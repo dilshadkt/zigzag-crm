@@ -55,7 +55,8 @@ const NewRunModal = ({ isOpen, onClose, existing }) => {
 
 const Payroll = () => {
   const navigate = useNavigate();
-  const { symbol } = useAccountsContext();
+  const { symbol, permissions } = useAccountsContext();
+  const canEdit = permissions.payrollEdit;
   const [tab, setTab] = useState("runs");
   const [showNew, setShowNew] = useState(false);
   const [search, setSearch] = useState("");
@@ -78,7 +79,7 @@ const Payroll = () => {
       <PageHeader
         title="Payroll"
         subtitle="Set up salaries, run payroll each month and give employees their payslips."
-        actions={<button className={btnPrimary} onClick={() => setShowNew(true)}><FiPlus /> Run payroll</button>}
+        actions={canEdit && <button className={btnPrimary} onClick={() => setShowNew(true)}><FiPlus /> Run payroll</button>}
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
@@ -100,7 +101,7 @@ const Payroll = () => {
             <Table
               rows={runsQ.data.runs}
               onRowClick={(r) => navigate(`/accounts/payroll/runs/${r._id}`)}
-              empty={<EmptyState icon={FiCalendar} title="No payroll run yet" text={configured ? "Run payroll for last month to generate payslips." : "Set up employee salaries first, then run payroll."} action={<button className={btnPrimary} onClick={() => (configured ? setShowNew(true) : setTab("salaries"))}>{configured ? "Run payroll" : "Set up salaries"}</button>} />}
+              empty={<EmptyState icon={FiCalendar} title="No payroll run yet" text={configured ? "Run payroll for last month to generate payslips." : "Set up employee salaries first, then run payroll."} action={canEdit && <button className={btnPrimary} onClick={() => (configured ? setShowNew(true) : setTab("salaries"))}>{configured ? "Run payroll" : "Set up salaries"}</button>} />}
               columns={[
                 { key: "month", title: "Month", render: (r) => <span className="font-semibold text-slate-800">{monthLabel(r.month, true)}</span> },
                 { key: "status", title: "Status", render: (r) => <StatusBadge status={r.status} map={RUN_STATUS} /> },
@@ -144,7 +145,7 @@ const Payroll = () => {
                 { key: "ctc", title: "CTC / year", align: "right", render: (e) => (e.salary ? fmtMoney(e.salary.annualCtc, symbol) : <span className="text-slate-300">—</span>) },
                 { key: "bank", title: "Bank", render: (e) => (e.salary ? (e.salary.hasBank ? <span className="text-xs text-emerald-600">Added</span> : <span className="text-xs text-amber-600">Missing</span>) : "") },
                 { key: "status", title: "Payroll", render: (e) => (e.salary ? <span className={`text-xs font-semibold ${e.salary.status === "active" ? "text-emerald-600" : "text-slate-400"}`}>{e.salary.status === "active" ? "Included" : "Excluded"}</span> : <span className="text-xs text-amber-600 font-semibold">Not set up</span>) },
-                { key: "act", title: "", align: "right", render: (e) => <button className={btnSmall} onClick={(ev) => { ev.stopPropagation(); setEditing(e); }}>{e.salary ? "Edit" : "Set up"}</button> },
+                { key: "act", title: "", align: "right", render: (e) => <button className={btnSmall} onClick={(ev) => { ev.stopPropagation(); setEditing(e); }}>{!canEdit ? "View" : e.salary ? "Edit" : "Set up"}</button> },
               ]}
             />
           )}

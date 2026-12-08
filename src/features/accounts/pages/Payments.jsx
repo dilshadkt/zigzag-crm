@@ -5,6 +5,7 @@ import { FiArrowDownLeft, FiArrowUpRight, FiDownload, FiEdit2, FiSearch, FiTrash
 import { useAccountsContext } from "../context";
 import { useCreatePayment, useDeletePayment, useInvoices, useOpenExpenses, usePayments, useUpdateInvoicePayment, useUpdatePayment } from "../hooks/useAccounts";
 import { splitParty, usePartyOptions } from "../hooks/useParties";
+import { canAnyExpense } from "../permissions";
 import SearchableSelect from "../components/SearchableSelect";
 import { DepartmentField, DivisionBadge, DivisionFilter } from "../components/Division";
 import { PAYMENT_METHODS, RETURN_KINDS, downloadCsv, errorMessage, fmtDate, fmtMoney, kindNoun, methodLabel, rangePresets, returnKindLabel, toInputDate, departmentPayload, departmentText, divisionOf, splitOf } from "../utils/format";
@@ -171,7 +172,7 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
 
   // Money paid out can settle one of that party's unpaid expenses
   const payee = form.party && !isInvestor ? party : null;
-  const canApplyExpense = !isIn && !!payee && !!permissions.manageExpenses && !forExpense;
+  const canApplyExpense = !isIn && !!payee && canAnyExpense(permissions, "Edit") && !forExpense;
   const { data: expenseData } = useOpenExpenses(payee, isOpen && canApplyExpense);
   const openExpenses = expenseData?.expenses || [];
   const expenseOptions = openExpenses.map((x) => ({
@@ -383,7 +384,7 @@ const Payments = () => {
   const [drawer, setDrawer] = useState({ open: false, direction: "in" });
   const [toDelete, setToDelete] = useState(null);
   const [editing, setEditing] = useState(null);
-  const canManage = permissions.manageInvoices;
+  const { paymentsCreate: canCreate, paymentsEdit, paymentsDelete, invoicesView } = permissions;
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search), 300);
@@ -410,7 +411,7 @@ const Payments = () => {
         actions={
           <>
             <button className={btnGhost} onClick={exportCsv} disabled={!data?.payments?.length}><FiDownload /> Export page</button>
-            {canManage && (
+            {canCreate && (
               <>
                 <button className={btnGhost} onClick={() => setDrawer({ open: true, direction: "out" })}><FiArrowUpRight /> Pay out</button>
                 <button className={btnPrimary} onClick={() => setDrawer({ open: true, direction: "in" })}><FiArrowDownLeft /> Pay in</button>
@@ -472,7 +473,7 @@ const Payments = () => {
             <Table
               rows={data.payments}
               rowKey={(r) => `${r.source}-${r._id}`}
-              empty={<EmptyState title="No payments in this period" text={canManage ? "Record money received from, or paid to, a client or vendor." : undefined} action={canManage && <button className={btnPrimary} onClick={() => setDrawer({ open: true, direction: "in" })}><FiArrowDownLeft /> Pay in</button>} />}
+              empty={<EmptyState title="No payments in this period" text={canCreate ? "Record money received from, or paid to, a client or vendor." : undefined} action={canCreate && <button className={btnPrimary} onClick={() => setDrawer({ open: true, direction: "in" })}><FiArrowDownLeft /> Pay in</button>} />}
               columns={[
                 { key: "date", title: "Date", render: (r) => <span className="text-slate-500 whitespace-nowrap">{fmtDate(r.date)}</span> },
                 { key: "party", title: "Party", render: (r) => (
@@ -495,7 +496,7 @@ const Payments = () => {
                   <div className="text-xs text-slate-500">
                     <p>{[r.reference, r.receiptNumber].filter(Boolean).join(" · ")}</p>
                     <p className="text-slate-400">
-                      {r.invoice ? <>Invoice <Link className="text-[#3F8CFF] hover:underline" to={`/accounts/invoices/${r.invoice._id}`}>{r.invoice.number}</Link></> : paymentPurpose(r)}
+                      {r.invoice ? <>Invoice {invoicesView ? <Link className="text-[#3F8CFF] hover:underline" to={`/accounts/invoices/${r.invoice._id}`}>{r.invoice.number}</Link> : r.invoice.number}</> : paymentPurpose(r)}
                       {r.direction === "out" && !r.expense && ["vendor", "staff"].includes(partyOf(r).type) ? " · not linked to a bill" : ""}
                       {r.notes ? ` · ${r.notes}` : ""}
                     </p>
@@ -506,10 +507,10 @@ const Payments = () => {
                     {r.direction === "in" ? "+" : "−"}{fmtMoney(r.amount, symbol)}
                   </span>
                 ) },
-                ...(canManage || permissions.delete ? [{ key: "act", title: "", align: "right", render: (r) => (
+                ...(paymentsEdit || paymentsDelete ? [{ key: "act", title: "", align: "right", render: (r) => (
                   <div className="flex items-center justify-end gap-1">
-                    {canManage && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" aria-label={`Edit ${statusLabel(r).toLowerCase()} ${partyOf(r).name}`} onClick={() => setEditing(r)}><FiEdit2 className="w-3.5 h-3.5" /></button>}
-                    {permissions.delete && (r.source === "ledger"
+                    {paymentsEdit && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" aria-label={`Edit ${statusLabel(r).toLowerCase()} ${partyOf(r).name}`} onClick={() => setEditing(r)}><FiEdit2 className="w-3.5 h-3.5" /></button>}
+                    {paymentsDelete && (r.source === "ledger"
                       ? <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label="Delete" onClick={() => setToDelete(r)}><FiTrash2 className="w-3.5 h-3.5" /></button>
                       : <span className="text-[11px] text-slate-300" title="Recorded on the invoice. Remove it from there.">on invoice</span>)}
                   </div>

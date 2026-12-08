@@ -24,7 +24,7 @@ const addDays = (date, days) => {
  * differ; everything else (client, line items, tax, totals) is shared.
  */
 const DocumentForm = ({ type, initial, onSubmit, saving, onCancel, title, defaults = {} }) => {
-  const { settings, symbol } = useAccountsContext();
+  const { settings, symbol, permissions } = useAccountsContext();
   const navigate = useNavigate();
   const isInvoice = type === "invoice";
   const cfg = settings?.defaults || {};
@@ -311,7 +311,7 @@ const DocumentForm = ({ type, initial, onSubmit, saving, onCancel, title, defaul
             </Field>
             <div className="col-span-2 lg:col-span-3">
               <Field label="Party" error={errors.client}>{partySelect}</Field>
-              <button type="button" className="mt-1 text-xs font-semibold text-[#3F8CFF]" onClick={() => setAddingParty(true)}>+ Add new party</button>
+              {permissions.clientsCreate && <button type="button" className="mt-1 text-xs font-semibold text-[#3F8CFF]" onClick={() => setAddingParty(true)}>+ Add new party</button>}
             </div>
             <Field label="Party name on bill" required className="col-span-2 lg:col-span-3">
               <input className={inputCls} value={form.client.name} onChange={(e) => setParty({ name: e.target.value })} />

@@ -177,7 +177,10 @@ const InvoiceDetail = () => {
   if (isError) return <ErrorState error={error} onRetry={refetch} />;
   const invoice = data.invoice;
   const status = invoice.isOverdue ? "overdue" : invoice.status;
-  const editable = permissions.manageInvoices && invoice.status !== "void";
+  const editable = permissions.invoicesEdit && invoice.status !== "void";
+  // Linking and unlinking change the entry under Payments
+  const canLink = editable && permissions.paymentsEdit;
+  const canDeleteDraft = invoice.status === "draft" && permissions.invoicesDelete;
   const canPay = editable && invoice.status !== "paid";
   const sym = invoice.currencySymbol;
   const business = settings?.business || {};
@@ -201,25 +204,25 @@ const InvoiceDetail = () => {
             {editable && (
               <button className={btnGhost} onClick={() => setModal("send")}><FiMail /> {invoice.sentAt ? "Resend" : "Send"}</button>
             )}
-            {permissions.manageInvoices && (
+            {permissions.invoicesCreate && (
               <button className={btnGhost} disabled={duplicate.isPending} onClick={() => duplicate.mutateAsync(id).then((r) => navigate(`/accounts/invoices/${r.invoice._id}`)).catch(() => {})}><FiCopy /> Duplicate</button>
             )}
             {canPay && <button className={btnPrimary} onClick={() => setModal("payment")}><FiDollarSign /> Record payment</button>}
-            {editable && (
+            {(editable || canDeleteDraft) && (
               <div className="relative">
                 <button className={`${btnGhost} !px-3`} onClick={() => setMenuOpen((o) => !o)} aria-label="More actions" aria-expanded={menuOpen}><FiMoreHorizontal /></button>
                 {menuOpen && (
                   <>
                     <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
                     <div className="absolute right-0 mt-1 w-52 bg-white border border-slate-100 rounded-xl shadow-lg z-20 py-1 text-sm">
-                      {invoice.status === "draft" && (
+                      {editable && invoice.status === "draft" && (
                         <MenuItem onClick={() => { setMenuOpen(false); markSent.mutate(id); }}>Mark as sent</MenuItem>
                       )}
-                      <MenuItem onClick={() => { setMenuOpen(false); setModal("recurring"); }}>Recurring…</MenuItem>
-                      {invoice.status !== "void" && !invoice.payments?.length && (
+                      {editable && <MenuItem onClick={() => { setMenuOpen(false); setModal("recurring"); }}>Recurring…</MenuItem>}
+                      {editable && !invoice.payments?.length && (
                         <MenuItem danger onClick={() => { setMenuOpen(false); setModal("void"); }}>Void invoice</MenuItem>
                       )}
-                      {invoice.status === "draft" && permissions.delete && (
+                      {canDeleteDraft && (
                         <MenuItem danger onClick={() => { setMenuOpen(false); setModal("delete"); }}>Delete</MenuItem>
                       )}
                     </div>
@@ -267,7 +270,7 @@ const InvoiceDetail = () => {
 
           <Card
             title="Payments received"
-            actions={editable && invoice.balance > 0.009 && (invoice.project || invoice.accountClient) ? (
+            actions={canLink && invoice.balance > 0.009 && (invoice.project || invoice.accountClient) ? (
               <button className={btnSmall} onClick={() => setModal("link")}><FiLink2 className="w-3.5 h-3.5" /> Link a payment in</button>
             ) : undefined}
           >
@@ -286,7 +289,7 @@ const InvoiceDetail = () => {
                         <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" onClick={() => setPaymentToEdit(p)} aria-label={`Edit payment of ${fmtMoney(p.amount, sym)}`}>
                           <FiEdit2 className="w-3.5 h-3.5" />
                         </button>
-                        {p.ledgerId ? (
+                        {p.ledgerId ? canLink && (
                           <button className={btnSmall} disabled={unlinkPayment.isPending} onClick={() => unlinkPayment.mutate({ id: p.ledgerId, data: { invoice: null } })} aria-label={`Unlink payment of ${fmtMoney(p.amount, sym)}`}>Unlink</button>
                         ) : (
                           <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" onClick={() => setPaymentToRemove(p)} aria-label="Delete payment">
@@ -315,7 +318,7 @@ const InvoiceDetail = () => {
                 </li>
               )}
             </ul>
-            {invoice.recurring?.enabled && editable && (
+            {invoice.recurring?.enabled && permissions.invoicesCreate && invoice.status !== "void" && (
               <button className={`${btnSmall} mt-3`} disabled={runRecurring.isPending} onClick={() => runRecurring.mutateAsync(id).then((r) => navigate(`/accounts/invoices/${r.invoice._id}`)).catch(() => {})}>
                 <FiRepeat /> Create next invoice now
               </button>

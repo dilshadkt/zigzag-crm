@@ -11,13 +11,14 @@ import PayslipView from "./PayslipView";
 import { Drawer, Field, Spinner, StatusBadge, btnPrimary, btnSmall, inputCls, selectCls } from "./ui";
 
 const PayslipDrawer = ({ payslipId, isOpen, onClose }) => {
-  const { settings, symbol } = useAccountsContext();
+  const { settings, symbol, permissions } = useAccountsContext();
+  const canEdit = permissions.payrollEdit;
   const { data, isLoading } = usePayslip(isOpen ? payslipId : null);
   const update = useUpdatePayslip();
   const release = useReleasePayslip();
   const viewRef = useRef(null);
   const slip = data?.payslip;
-  const editable = slip && ["draft", "hold"].includes(slip.status);
+  const editable = canEdit && slip && ["draft", "hold"].includes(slip.status);
 
   const [adjustments, setAdjustments] = useState([]);
   const [lop, setLop] = useState("");
@@ -132,7 +133,7 @@ const PayslipDrawer = ({ payslipId, isOpen, onClose }) => {
 
           {(["approved", "paid"].includes(slip.status) || slip.payments?.length > 0) && <PayslipPayments slip={slip} />}
 
-          {slip.status === "hold" && (
+          {canEdit && slip.status === "hold" && (
             <button className={btnSmall} onClick={() => release.mutate(payslipId)}>Release payslip</button>
           )}
 

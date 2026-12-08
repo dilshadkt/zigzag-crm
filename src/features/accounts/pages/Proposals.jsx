@@ -40,7 +40,7 @@ const Proposals = () => {
         title="Proposals"
         subtitle="Quote the work, send it to the client and turn the accepted one into an invoice."
         actions={
-          permissions.manageProposals && (
+          permissions.proposalsCreate && (
             <button className={btnPrimary} onClick={() => navigate("/accounts/proposals/new")}>
               <FiPlus /> New proposal
             </button>
@@ -79,7 +79,7 @@ const Proposals = () => {
                   icon={FiFileText}
                   title={tab || search ? "No proposals match" : "No proposals yet"}
                   text={tab || search ? "Try a different filter." : "Create a proposal to quote a new client or a new piece of work."}
-                  action={!tab && !search && permissions.manageProposals && <button className={btnPrimary} onClick={() => navigate("/accounts/proposals/new")}><FiPlus /> New proposal</button>}
+                  action={!tab && !search && permissions.proposalsCreate && <button className={btnPrimary} onClick={() => navigate("/accounts/proposals/new")}><FiPlus /> New proposal</button>}
                 />
               }
               columns={[

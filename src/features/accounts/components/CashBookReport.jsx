@@ -140,7 +140,7 @@ const CashBookReport = ({ book, range, division = "" }) => {
       {missing.length > 0 && (
         <Notice>
           No opening balance is set for {name.toLowerCase()} ({missing.map(divisionLabel).join(" and ")}), so that balance counts only what is recorded here.
-          {permissions.manageSettings ? " Set one to match what you actually hold." : " Ask someone who manages accounts settings to set it."}
+          {permissions.settingsEdit ? " Set one to match what you actually hold." : " Ask someone who manages accounts settings to set it."}
         </Notice>
       )}
       {d.beforeOpening && <Notice>This period ends before the opening balance date ({fmtDate(d.openingDate)}). Choose a later period.</Notice>}
@@ -158,7 +158,7 @@ const CashBookReport = ({ book, range, division = "" }) => {
         padded={false}
         actions={
           <div className="flex flex-wrap gap-2">
-            {permissions.manageSettings && <button className={btnGhost} onClick={() => setEditing(true)}><FiEdit2 /> Opening balance</button>}
+            {permissions.settingsEdit && <button className={btnGhost} onClick={() => setEditing(true)}><FiEdit2 /> Opening balance</button>}
             <button className={btnGhost} onClick={exportCsv} disabled={!rows.length}><FiDownload /> Export CSV</button>
           </div>
         }

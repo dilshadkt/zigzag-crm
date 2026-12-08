@@ -18,8 +18,8 @@ const formFor = (item) => ({
 });
 
 /** May this person change items of this list? Mirrors the API. */
-const mayManage = (permissions, type) =>
-  type === "sale" ? Boolean(permissions.manageInvoices || permissions.manageProposals) : Boolean(permissions.manageExpenses);
+const mayManage = (permissions, type, action) =>
+  Boolean(permissions[`${type === "sale" ? "saleItems" : "costItems"}${action}`]);
 
 /** Add or edit an item. `initial` pre-fills a new one (for example from a sales bill line). */
 export const ItemDrawer = ({ isOpen, onClose, item, type, initial }) => {
@@ -84,7 +84,7 @@ export const ItemDrawer = ({ isOpen, onClose, item, type, initial }) => {
       <form onSubmit={submit} className="space-y-3">
         <Field label="List" required hint="Where this item can be picked">
           <select className={selectCls} value={form.type} onChange={(e) => set({ type: e.target.value, category: "" })}>
-            {ITEM_TYPES.filter((t) => mayManage(permissions, t.value)).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            {ITEM_TYPES.filter((t) => mayManage(permissions, t.value, item ? "Edit" : "Create")).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </Field>
         <Field label="Item name" required>
@@ -151,7 +151,9 @@ const Items = () => {
   const [toDelete, setToDelete] = useState(null);
   const { data, isLoading, isError, error, refetch } = useItems({ type, search: debounced });
   const remove = useDeleteItem();
-  const canManage = mayManage(permissions, type);
+  const canCreate = mayManage(permissions, type, "Create");
+  const canEdit = mayManage(permissions, type, "Edit");
+  const { itemsDelete } = permissions;
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search), 300);
@@ -177,7 +179,7 @@ const Items = () => {
         actions={
           <>
             <button className={btnGhost} onClick={exportCsv} disabled={!items.length}><FiDownload /> Export CSV</button>
-            {canManage && addButton}
+            {canCreate && addButton}
           </>
         }
       />
@@ -198,8 +200,8 @@ const Items = () => {
         ) : (
           <Table
             rows={items}
-            onRowClick={canManage ? (item) => setDrawer({ open: true, item }) : undefined}
-            empty={<EmptyState icon={FiPackage} title={debounced ? "No items match your search" : `No ${current.label.toLowerCase()} yet`} text={debounced ? undefined : current.hint} action={!debounced && canManage && addButton} />}
+            onRowClick={canEdit ? (item) => setDrawer({ open: true, item }) : undefined}
+            empty={<EmptyState icon={FiPackage} title={debounced ? "No items match your search" : `No ${current.label.toLowerCase()} yet`} text={debounced ? undefined : current.hint} action={!debounced && canCreate && addButton} />}
             columns={[
               { key: "name", title: "Item", render: (i) => (
                 <div>
@@ -210,10 +212,10 @@ const Items = () => {
               { key: "category", title: "Category", render: (i) => i.category || <span className="text-slate-300">—</span> },
               { key: "rate", title: type === "sale" ? "Price" : "Usual cost", align: "right", render: (i) => (i.rate ? <span className="whitespace-nowrap">{fmtMoney(i.rate, symbol)}{i.unit ? <span className="text-slate-400"> / {i.unit}</span> : null}</span> : <span className="text-slate-300">—</span>) },
               { key: "tax", title: "GST", align: "right", render: (i) => `${i.taxRate || 0}%` },
-              ...(canManage || permissions.delete ? [{ key: "act", title: "", align: "right", render: (i) => (
+              ...(canEdit || itemsDelete ? [{ key: "act", title: "", align: "right", render: (i) => (
                 <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                  {canManage && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" aria-label={`Edit ${i.name}`} onClick={() => setDrawer({ open: true, item: i })}><FiEdit2 className="w-3.5 h-3.5" /></button>}
-                  {permissions.delete && <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label={`Delete ${i.name}`} onClick={() => setToDelete(i)}><FiTrash2 className="w-3.5 h-3.5" /></button>}
+                  {canEdit && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" aria-label={`Edit ${i.name}`} onClick={() => setDrawer({ open: true, item: i })}><FiEdit2 className="w-3.5 h-3.5" /></button>}
+                  {itemsDelete && <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label={`Delete ${i.name}`} onClick={() => setToDelete(i)}><FiTrash2 className="w-3.5 h-3.5" /></button>}
                 </div>
               ) }] : []),
             ]}

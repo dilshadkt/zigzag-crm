@@ -21,6 +21,7 @@ import SearchableSelect from "../components/SearchableSelect";
 import { useMarkUnpaid } from "../components/MarkUnpaid";
 import { AdvanceModal } from "../components/AdvancesPanel";
 import { ExpenseDrawer } from "./Expenses";
+import { canExpense } from "../permissions";
 import { PaymentDrawer } from "./Payments";
 
 const TYPES = {
@@ -33,7 +34,7 @@ const TYPES = {
 const dash = <span className="text-slate-300">—</span>;
 
 // Moving needs both rights: it edits spending and removes a vendor record
-const mayMove = (permissions) => Boolean(permissions.manageExpenses && permissions.delete);
+const mayMove = (permissions) => Boolean(permissions.vendorsEdit && permissions.partiesDelete);
 
 const confirmText = (vendor, staff) =>
   `${vendor.name}'s expenses and payments will move to ${staff.name}, and ${vendor.name} will be removed from the vendor list. This can't be undone.`;
@@ -59,7 +60,7 @@ const VendorMatches = () => {
             <span className="text-sm text-slate-700">Vendor <b>{m.vendor.name}</b> → staff <b>{m.staff.name}</b>{m.staff.former ? " (left)" : ""} <span className="text-xs text-slate-400">({m.reason})</span></span>
             {mayMove(permissions)
               ? <button className={btnSmall} onClick={() => setChosen(m)}>Move to staff</button>
-              : <span className="text-xs text-slate-400">Needs expense and delete access</span>}
+              : <span className="text-xs text-slate-400">Needs Parties edit and delete access</span>}
           </li>
         ))}
       </ul>
@@ -165,7 +166,8 @@ const StaffDetail = ({ staffId }) => {
   const removeAdvance = useDeleteAdvance();
   const move = useMoveVendorToStaff();
   const updateStaff = useUpdateStaff();
-  const mayClassify = permissions.manageExpenses || permissions.managePayroll;
+  const mayClassify = permissions.staffEdit;
+  const mayEdit = (t) => t.type === "expense" && canExpense(permissions, t.kind, "Edit");
   const [expenseDrawer, setExpenseDrawer] = useState({ open: false, id: null });
   const editing = useExpense(expenseDrawer.id);
   const [paying, setPaying] = useState(false);
@@ -190,7 +192,7 @@ const StaffDetail = ({ staffId }) => {
       ...transactions.map((t) => [toInputDate(t.date), TYPES[t.type].label, t.description, t.detail, t.direction === "in" ? t.amount : "", t.direction === "out" ? t.amount : "", t.status || "", t.method ? methodLabel(t.method) : ""]),
     ]);
 
-  const canDelete = (t) => (t.type === "payment" && permissions.delete) || (t.type === "advance" && permissions.managePayroll && t.status === "pending");
+  const canDelete = (t) => (t.type === "payment" && permissions.paymentsDelete) || (t.type === "advance" && permissions.payrollEdit && t.status === "pending");
 
   return (
     <div>
@@ -202,10 +204,10 @@ const StaffDetail = ({ staffId }) => {
         actions={
           <>
             <button className={btnGhost} onClick={exportCsv} disabled={!transactions.length}><FiDownload /> Export CSV</button>
-            {permissions.managePayroll && <button className={btnGhost} onClick={() => navigate("/accounts/payroll")}>Salary and payslips</button>}
-            {permissions.managePayroll && <button className={btnGhost} onClick={() => setAdvancing(true)}><FiPlus /> Advance</button>}
-            {permissions.manageInvoices && <button className={btnGhost} onClick={() => setPaying(true)}><FiDollarSign /> Pay in or out</button>}
-            {permissions.manageExpenses && <button className={btnPrimary} onClick={() => setExpenseDrawer({ open: true, id: null })}><FiPlus /> Expense</button>}
+            {permissions.payrollView && <button className={btnGhost} onClick={() => navigate("/accounts/payroll")}>Salary and payslips</button>}
+            {permissions.payrollEdit && <button className={btnGhost} onClick={() => setAdvancing(true)}><FiPlus /> Advance</button>}
+            {permissions.paymentsCreate && <button className={btnGhost} onClick={() => setPaying(true)}><FiDollarSign /> Pay in or out</button>}
+            {permissions.expensesCreate && <button className={btnPrimary} onClick={() => setExpenseDrawer({ open: true, id: null })}><FiPlus /> Expense</button>}
           </>
         }
       />
@@ -260,9 +262,9 @@ const StaffDetail = ({ staffId }) => {
             { key: "amount", title: "Amount", align: "right", render: (t) => <span className={`font-semibold whitespace-nowrap ${t.direction === "in" ? "text-emerald-600" : "text-slate-800"}`}>{t.direction === "in" ? "+" : ""}{fmtMoney(t.amount, symbol)}</span> },
             { key: "act", title: "", align: "right", render: (t) => (
               <div className="flex items-center justify-end gap-1">
-                {t.type === "expense" && permissions.manageExpenses && t.status === "approved" && !t.paid && <button className={btnSmall} onClick={() => setExpenseStatus.mutate({ id: t.id, data: { status: "paid" } })}>Mark paid</button>}
-                {t.type === "expense" && permissions.manageExpenses && t.status === "paid" && <button className={btnSmall} onClick={() => unpaid.ask({ id: t.id, description: t.description, total: t.amount, linkedPaid: t.paid })}>Mark unpaid</button>}
-                {t.type === "expense" && permissions.manageExpenses && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" aria-label={`Edit ${t.description}`} onClick={() => setExpenseDrawer({ open: true, id: t.id })}><FiEdit2 className="w-3.5 h-3.5" /></button>}
+                {mayEdit(t) && t.status === "approved" && !t.paid && <button className={btnSmall} onClick={() => setExpenseStatus.mutate({ id: t.id, data: { status: "paid" } })}>Mark paid</button>}
+                {mayEdit(t) && t.status === "paid" && <button className={btnSmall} onClick={() => unpaid.ask({ id: t.id, description: t.description, total: t.amount, linkedPaid: t.paid })}>Mark unpaid</button>}
+                {mayEdit(t) && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" aria-label={`Edit ${t.description}`} onClick={() => setExpenseDrawer({ open: true, id: t.id })}><FiEdit2 className="w-3.5 h-3.5" /></button>}
                 {canDelete(t) && <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label={`Delete ${t.description}`} onClick={() => setToDelete(t)}><FiTrash2 className="w-3.5 h-3.5" /></button>}
               </div>
             ) },

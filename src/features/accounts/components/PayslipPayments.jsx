@@ -10,7 +10,8 @@ const SALARY_METHODS = PAYMENT_METHODS.filter((m) => ["bank_transfer", "upi", "c
 
 /** What has been paid on an approved or paid payslip, and the form to pay all or part of the rest. */
 const PayslipPayments = ({ slip }) => {
-  const { symbol } = useAccountsContext();
+  const { symbol, permissions } = useAccountsContext();
+  const canEdit = permissions.payrollEdit;
   const pay = usePayPayslip();
   const remove = useRemovePayslipPayment();
   const [form, setForm] = useState({ amount: "", paidOn: toInputDate(new Date()), paymentMode: "bank_transfer", reference: "" });
@@ -65,7 +66,7 @@ const PayslipPayments = ({ slip }) => {
               </span>
               <span className="flex items-center gap-2 shrink-0">
                 <span className="font-semibold text-slate-800 tabular-nums">{fmtMoney(p.amount, symbol)}</span>
-                {partSupported && (
+                {canEdit && partSupported && (
                   <button type="button" className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label="Remove payment" onClick={() => setToRemove(p)}>
                     <FiTrash2 className="w-3.5 h-3.5" />
                   </button>
@@ -76,7 +77,7 @@ const PayslipPayments = ({ slip }) => {
         </ul>
       )}
 
-      {slip.status === "approved" && (
+      {canEdit && slip.status === "approved" && (
         <>
           <div className="grid grid-cols-2 gap-3">
             {partSupported && balance > 0 && (

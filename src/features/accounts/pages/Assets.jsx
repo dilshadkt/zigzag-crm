@@ -71,7 +71,7 @@ const Assets = () => {
   const [drawer, setDrawer] = useState({ open: false, expense: null });
   const [viewing, setViewing] = useState(null);
   const [toDelete, setToDelete] = useState(null);
-  const canManage = permissions.manageExpenses;
+  const { assetsCreate, assetsEdit, assetsDelete } = permissions;
 
   const assets = data?.assets || [];
   const label = monthLabel(month, true);
@@ -91,7 +91,7 @@ const Assets = () => {
         actions={
           <>
             <button className={btnGhost} onClick={exportCsv} disabled={!assets.length}><FiDownload /> Export CSV</button>
-            {canManage && addButton}
+            {assetsCreate && addButton}
           </>
         }
       />
@@ -121,7 +121,7 @@ const Assets = () => {
             <Table
               rows={assets}
               onRowClick={setViewing}
-              empty={<EmptyState title="No assets yet" text={canManage ? "Add what the company owns. Mark it as already owned if there is nothing to pay." : undefined} action={canManage && addButton} />}
+              empty={<EmptyState title="No assets yet" text={assetsCreate ? "Add what the company owns. Mark it as already owned if there is nothing to pay." : undefined} action={assetsCreate && addButton} />}
               columns={[
                 { key: "name", title: "Asset", render: (a) => (
                   <div>
@@ -136,10 +136,10 @@ const Assets = () => {
                 { key: "acc", title: "So far", align: "right", render: (a) => fmtMoney(a.position.accumulated, symbol) },
                 { key: "book", title: "Value", align: "right", render: (a) => <span className="font-semibold">{fmtMoney(a.position.bookValue, symbol)}</span> },
                 { key: "state", title: "State", render: (a) => <StatusBadge status={a.position.state} map={ASSET_STATE} /> },
-                ...(canManage || permissions.delete ? [{ key: "act", title: "", align: "right", render: (a) => (
+                ...(assetsEdit || assetsDelete ? [{ key: "act", title: "", align: "right", render: (a) => (
                   <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                    {canManage && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" aria-label={`Edit ${a.description}`} onClick={() => setDrawer({ open: true, expense: a })}><FiEdit2 className="w-3.5 h-3.5" /></button>}
-                    {permissions.delete && <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label={`Delete ${a.description}`} onClick={() => setToDelete(a)}><FiTrash2 className="w-3.5 h-3.5" /></button>}
+                    {assetsEdit && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" aria-label={`Edit ${a.description}`} onClick={() => setDrawer({ open: true, expense: a })}><FiEdit2 className="w-3.5 h-3.5" /></button>}
+                    {assetsDelete && <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label={`Delete ${a.description}`} onClick={() => setToDelete(a)}><FiTrash2 className="w-3.5 h-3.5" /></button>}
                   </div>
                 ) }] : []),
               ]}

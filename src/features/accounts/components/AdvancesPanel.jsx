@@ -75,7 +75,8 @@ export const AdvanceModal = ({ advance, employees, employee, onClose }) => {
 };
 
 const AdvancesPanel = ({ employees }) => {
-  const { symbol } = useAccountsContext();
+  const { symbol, permissions } = useAccountsContext();
+  const canEdit = permissions.payrollEdit;
   const [status, setStatus] = useState("");
   const [editing, setEditing] = useState(null); // null: closed, {}: new
   const q = useAdvances(status ? { status } : undefined);
@@ -105,7 +106,7 @@ const AdvancesPanel = ({ employees }) => {
           </select>
           {pending > 0 && <span className="text-xs text-slate-500">{fmtMoney(pending, symbol)} waiting to be recovered</span>}
         </div>
-        <button className={btnPrimary} onClick={() => setEditing({})}><FiPlus /> Record advance</button>
+        {canEdit && <button className={btnPrimary} onClick={() => setEditing({})}><FiPlus /> Record advance</button>}
       </div>
       {q.isLoading ? (
         <Spinner />
@@ -125,7 +126,7 @@ const AdvancesPanel = ({ employees }) => {
                 className={`${selectCls} !w-auto !py-1 !text-xs`}
                 value={a.method || ""}
                 onChange={(e) => update.mutate({ id: a._id, data: { method: e.target.value } })}
-                disabled={update.isPending}
+                disabled={!canEdit || update.isPending}
                 aria-label="Paid by"
               >
                 {methodOptions(a.method)}
@@ -134,7 +135,7 @@ const AdvancesPanel = ({ employees }) => {
             { key: "month", title: "Recover in", render: (a) => monthLabel(a.recoverMonth, true) },
             { key: "note", title: "Note", render: (a) => <span className="text-xs text-slate-500">{a.note || "—"}</span> },
             { key: "status", title: "Status", render: (a) => <span className={`text-xs font-semibold ${a.status === "recovered" ? "text-emerald-600" : "text-amber-600"}`}>{a.status === "recovered" ? "Recovered" : "Waiting"}</span> },
-            { key: "act", title: "", align: "right", render: (a) => a.status === "pending" && (
+            { key: "act", title: "", align: "right", render: (a) => canEdit && a.status === "pending" && (
               <div className="flex justify-end gap-1">
                 <button className={btnSmall} onClick={() => setEditing(a)}>Edit</button>
                 <button className="rounded-lg p-2 text-slate-400 hover:text-red-500 hover:bg-red-50" onClick={() => onDelete(a)} aria-label="Delete"><FiTrash2 /></button>

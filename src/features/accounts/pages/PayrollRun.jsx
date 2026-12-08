@@ -65,7 +65,8 @@ const PayrollRun = () => {
   const recorded = payslips.reduce((s, p) => s + payslipPaid(p), 0);
   const month = monthLabel(run.month, true);
   // Removing money records needs the delete permission too
-  const mayDelete = permissions.delete || (draft && !recorded);
+  const canEdit = permissions.payrollEdit;
+  const mayDelete = permissions.payrollDelete || (canEdit && draft && !recorded);
   // Later payrolls were worked out from this month's balances
   const warnLater = (months) => {
     if (months?.length) toast(`Later payroll (${months.map((m) => monthLabel(m, true)).join(", ")}) was worked out from this one. Check it too.`, { duration: 8000 });
@@ -99,18 +100,18 @@ const PayrollRun = () => {
             {!draft && <button className={btnGhost} onClick={exportBank}><FiDownload /> Bank transfer sheet</button>}
             {draft && (
               <>
-                <button className={btnGhost} disabled={regenerate.isPending} onClick={() => regenerate.mutate(id)}><FiRefreshCw className={regenerate.isPending ? "animate-spin" : ""} /> Recalculate</button>
+                {canEdit && <button className={btnGhost} disabled={regenerate.isPending} onClick={() => regenerate.mutate(id)}><FiRefreshCw className={regenerate.isPending ? "animate-spin" : ""} /> Recalculate</button>}
                 {mayDelete && <button className={btnGhost} onClick={() => setModal("delete")}><FiTrash2 /> Delete</button>}
-                <button className={btnPrimary} disabled={approve.isPending || !payslips.some((p) => p.status === "draft")} onClick={() => setModal("approve")}><FiCheckCircle /> Approve payroll</button>
+                {canEdit && <button className={btnPrimary} disabled={approve.isPending || !payslips.some((p) => p.status === "draft")} onClick={() => setModal("approve")}><FiCheckCircle /> Approve payroll</button>}
               </>
             )}
             {!draft && (
               <>
-                <button className={btnGhost} onClick={() => setModal("edit")}><FiEdit2 /> Edit payroll</button>
+                {canEdit && <button className={btnGhost} onClick={() => setModal("edit")}><FiEdit2 /> Edit payroll</button>}
                 {mayDelete && <button className={btnGhost} onClick={() => setModal("delete")}><FiTrash2 /> Delete</button>}
               </>
             )}
-            {run.status === "approved" && approvedCount > 0 && <button className={btnPrimary} onClick={() => setModal("pay")}>Mark all as paid</button>}
+            {canEdit && run.status === "approved" && approvedCount > 0 && <button className={btnPrimary} onClick={() => setModal("pay")}>Mark all as paid</button>}
           </>
         }
       />

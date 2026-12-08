@@ -48,20 +48,22 @@ const Accounts = () => {
 
   const p = value.permissions;
   const tabs = [
-    { to: "/accounts", label: "Overview", end: true, show: p.view },
-    { to: "/accounts/invoices", label: "Invoices", show: p.view },
-    { to: "/accounts/proposals", label: "Proposals", show: p.view },
+    { to: "/accounts", label: "Overview", end: true, show: p.overviewView },
+    { to: "/accounts/invoices", label: "Invoices", show: p.invoicesView },
+    { to: "/accounts/proposals", label: "Proposals", show: p.proposalsView },
     // `also`: a client's or staff member's page lives under another path but belongs to this tab
-    { to: "/accounts/parties", label: "Parties", also: ["/accounts/clients/", "/accounts/staff/", "/accounts/investors/"], show: p.view },
-    { to: "/accounts/items", label: "Items", show: p.view },
-    { to: "/accounts/payments", label: "Payments", show: p.view },
-    { to: "/accounts/expenses", label: "Expenses", show: p.view },
-    { to: "/accounts/purchases", label: "Purchases", show: p.view },
-    { to: "/accounts/assets", label: "Assets", show: p.view },
-    { to: "/accounts/payroll", label: "Payroll", show: p.managePayroll },
-    { to: "/accounts/reports", label: "Reports", show: p.viewReports },
-    { to: "/accounts/settings", label: "Settings", show: p.manageSettings },
+    { to: "/accounts/parties", label: "Parties", also: ["/accounts/clients/", "/accounts/staff/", "/accounts/investors/"], show: p.partiesView },
+    { to: "/accounts/items", label: "Items", show: p.itemsView },
+    { to: "/accounts/payments", label: "Payments", show: p.paymentsView },
+    { to: "/accounts/expenses", label: "Expenses", show: p.expensesView },
+    { to: "/accounts/purchases", label: "Purchases", show: p.purchasesView },
+    { to: "/accounts/assets", label: "Assets", show: p.assetsView },
+    { to: "/accounts/payroll", label: "Payroll", show: p.payrollView },
+    { to: "/accounts/reports", label: "Reports", show: p.reportsView },
+    { to: "/accounts/settings", label: "Settings", show: p.settingsEdit },
   ].filter((t) => t.show);
+  // Where someone without the Overview tab lands
+  const home = tabs[0]?.to;
 
   return (
     <AccountsContext.Provider value={value}>
@@ -91,40 +93,48 @@ const Accounts = () => {
 
         <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-[#FAFCFE]">
           <Routes>
-            <Route index element={p.view ? <Overview /> : <Navigate to="/accounts/payroll" replace />} />
-            {p.view && (
+            <Route index element={p.overviewView ? <Overview /> : home ? <Navigate to={home} replace /> : null} />
+            {p.invoicesView && (
               <>
                 <Route path="invoices" element={<Invoices />} />
-                <Route path="invoices/new" element={p.manageInvoices ? <InvoiceForm /> : <Navigate to="/accounts/invoices" replace />} />
+                <Route path="invoices/new" element={p.invoicesCreate ? <InvoiceForm /> : <Navigate to="/accounts/invoices" replace />} />
                 <Route path="invoices/:id" element={<InvoiceDetail />} />
-                <Route path="invoices/:id/edit" element={p.manageInvoices ? <InvoiceForm /> : <Navigate to="/accounts/invoices" replace />} />
+                <Route path="invoices/:id/edit" element={p.invoicesEdit ? <InvoiceForm /> : <Navigate to="/accounts/invoices" replace />} />
+              </>
+            )}
+            {p.proposalsView && (
+              <>
                 <Route path="proposals" element={<Proposals />} />
-                <Route path="proposals/new" element={p.manageProposals ? <ProposalForm /> : <Navigate to="/accounts/proposals" replace />} />
+                <Route path="proposals/new" element={p.proposalsCreate ? <ProposalForm /> : <Navigate to="/accounts/proposals" replace />} />
                 <Route path="proposals/:id" element={<ProposalDetail />} />
-                <Route path="proposals/:id/edit" element={p.manageProposals ? <ProposalForm /> : <Navigate to="/accounts/proposals" replace />} />
+                <Route path="proposals/:id/edit" element={p.proposalsEdit ? <ProposalForm /> : <Navigate to="/accounts/proposals" replace />} />
+              </>
+            )}
+            {p.partiesView && (
+              <>
                 <Route path="parties" element={<Parties />} />
                 {/* Old tab addresses, so saved links still work */}
                 <Route path="clients" element={<Navigate to="/accounts/parties?type=client" replace />} />
                 <Route path="vendors" element={<Navigate to="/accounts/parties?type=vendor" replace />} />
-                <Route path="clients/:projectId" element={<ClientDetail />} />
-                <Route path="payments" element={<Payments />} />
-                <Route path="expenses" element={<Expenses key="expenses" />} />
-                <Route path="purchases" element={<Expenses key="purchases" view="purchases" />} />
-                <Route path="assets" element={<Assets />} />
-                <Route path="items" element={<Items />} />
                 <Route path="staff" element={<Navigate to="/accounts/parties?type=staff" replace />} />
+                <Route path="clients/:projectId" element={<ClientDetail />} />
                 <Route path="staff/:staffId" element={<Staff />} />
                 <Route path="investors/:investorId" element={<Investor />} />
               </>
             )}
-            {p.managePayroll && (
+            {p.itemsView && <Route path="items" element={<Items />} />}
+            {p.paymentsView && <Route path="payments" element={<Payments />} />}
+            {p.expensesView && <Route path="expenses" element={<Expenses key="expenses" />} />}
+            {p.purchasesView && <Route path="purchases" element={<Expenses key="purchases" view="purchases" />} />}
+            {p.assetsView && <Route path="assets" element={<Assets />} />}
+            {p.payrollView && (
               <>
                 <Route path="payroll" element={<Payroll />} />
                 <Route path="payroll/runs/:id" element={<PayrollRun />} />
               </>
             )}
-            {p.viewReports && <Route path="reports" element={<Reports />} />}
-            {p.manageSettings && <Route path="settings" element={<Settings />} />}
+            {p.reportsView && <Route path="reports" element={<Reports />} />}
+            {p.settingsEdit && <Route path="settings" element={<Settings />} />}
             <Route path="*" element={<Navigate to="/accounts" replace />} />
           </Routes>
         </div>

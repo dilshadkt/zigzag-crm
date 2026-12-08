@@ -47,7 +47,8 @@ const ComponentList = ({ title, items, onChange, addLabel, placeholder }) => (
 );
 
 const SalaryDrawer = ({ employee, isOpen, onClose }) => {
-  const { settings, symbol } = useAccountsContext();
+  const { settings, symbol, permissions } = useAccountsContext();
+  const canEdit = permissions.payrollEdit;
   const { data, isLoading } = useSalary(isOpen ? employee?._id : null);
   const save = useSaveSalary();
   const [form, setForm] = useState(blank());
@@ -134,15 +135,16 @@ const SalaryDrawer = ({ employee, isOpen, onClose }) => {
       subtitle={employee?.position}
       footer={
         <>
-          <button className={btnGhost} onClick={onClose}>Cancel</button>
-          <button className={btnPrimary} onClick={submit} disabled={save.isPending || isLoading}>{save.isPending ? "Saving…" : "Save salary"}</button>
+          <button className={btnGhost} onClick={onClose}>{canEdit ? "Cancel" : "Close"}</button>
+          {canEdit && <button className={btnPrimary} onClick={submit} disabled={save.isPending || isLoading}>{save.isPending ? "Saving…" : "Save salary"}</button>}
         </>
       }
     >
       {isLoading ? (
         <Spinner />
       ) : (
-        <form onSubmit={submit} className="space-y-5">
+        <form onSubmit={submit}>
+        <fieldset disabled={!canEdit} className="space-y-5 min-w-0">
           <section className="space-y-3">
             <h4 className="text-sm font-bold text-slate-800">{hourly ? "Hourly pay" : "Monthly earnings"}</h4>
             <div className="grid grid-cols-3 gap-2 p-1 rounded-xl bg-slate-100">
@@ -258,6 +260,7 @@ const SalaryDrawer = ({ employee, isOpen, onClose }) => {
               </ul>
             </section>
           )}
+        </fieldset>
         </form>
       )}
     </Drawer>

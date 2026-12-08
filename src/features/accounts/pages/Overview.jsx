@@ -81,9 +81,9 @@ const Overview = () => {
         subtitle="How the business is doing."
         actions={
           <>
-            {permissions.manageExpenses && <button className={btnGhost} onClick={() => navigate("/accounts/expenses")}><FiPlus /> Expense</button>}
-            {permissions.manageProposals && <button className={btnGhost} onClick={() => navigate("/accounts/proposals/new")}><FiPlus /> Proposal</button>}
-            {permissions.manageInvoices && <button className={btnPrimary} onClick={() => navigate("/accounts/invoices/new")}><FiPlus /> Invoice</button>}
+            {permissions.expensesCreate && <button className={btnGhost} onClick={() => navigate("/accounts/expenses")}><FiPlus /> Expense</button>}
+            {permissions.proposalsCreate && <button className={btnGhost} onClick={() => navigate("/accounts/proposals/new")}><FiPlus /> Proposal</button>}
+            {permissions.invoicesCreate && <button className={btnPrimary} onClick={() => navigate("/accounts/invoices/new")}><FiPlus /> Invoice</button>}
           </>
         }
       />
@@ -136,7 +136,7 @@ const Overview = () => {
         </Card>
         <Card title="Top clients" subtitle="By revenue in this period">
           {topClients.length ? (
-            <BarList rows={topClients} labelKey="name" valueKey="revenue" symbol={symbol} onClick={(r) => r.project && navigate(`/accounts/clients/${r.project}`)} />
+            <BarList rows={topClients} labelKey="name" valueKey="revenue" symbol={symbol} onClick={permissions.partiesView ? (r) => r.project && navigate(`/accounts/clients/${r.project}`) : undefined} />
           ) : (
             <p className="text-sm text-slate-400 py-6 text-center">No invoices in this period.</p>
           )}
@@ -155,7 +155,7 @@ const Overview = () => {
           {dueSoon.length ? (
             <ul className="divide-y divide-slate-50">
               {dueSoon.map((i) => (
-                <li key={i._id} onClick={() => navigate(`/accounts/invoices/${i._id}`)} className="px-5 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/70">
+                <li key={i._id} onClick={permissions.invoicesView ? () => navigate(`/accounts/invoices/${i._id}`) : undefined} className={`px-5 py-3 flex items-center justify-between gap-3 ${permissions.invoicesView ? "cursor-pointer hover:bg-slate-50/70" : ""}`}>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-800 truncate">{i.client?.name}</p>
                     <p className="text-xs text-slate-400">{i.number} · due {fmtDate(i.dueDate)}</p>

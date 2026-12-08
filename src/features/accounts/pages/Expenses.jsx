@@ -27,6 +27,7 @@ import ClientDrawer from "../components/ClientDrawer";
 import { useMarkUnpaid } from "../components/MarkUnpaid";
 import LinkPaymentModal, { PaymentLinkChip, paymentLinkState } from "../components/LinkPayment";
 import { PaymentDrawer } from "./Payments";
+import { canAnyExpense, canExpense } from "../permissions";
 import { DepartmentField, DivisionBadge, DivisionFilter } from "../components/Division";
 import SearchableSelect from "../components/SearchableSelect";
 import SuggestInput from "../components/SuggestInput";
@@ -168,7 +169,7 @@ const paymentsFor = (expense) =>
  * ways to tie one to it. Shown when an existing expense or purchase is opened.
  */
 const ExpensePaymentPanel = ({ expense, onLink, onRecord }) => {
-  const { symbol } = useAccountsContext();
+  const { symbol, permissions } = useAccountsContext();
   const { data, isLoading } = useExpense(expense._id);
   const unlink = useUpdatePayment("Payment unlinked from the bill");
   const detail = data?.expense || expense;
@@ -206,16 +207,16 @@ const ExpensePaymentPanel = ({ expense, onLink, onRecord }) => {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="text-sm font-semibold text-slate-800">{fmtMoney(p.amount, symbol)}</span>
-                <button type="button" className={btnSmall} disabled={unlink.isPending} onClick={() => unlink.mutate({ id: p._id, data: { expense: null } })} aria-label={`Unlink ${fmtMoney(p.amount, symbol)} payment`}>Unlink</button>
+                {permissions.paymentsEdit && <button type="button" className={btnSmall} disabled={unlink.isPending} onClick={() => unlink.mutate({ id: p._id, data: { expense: null } })} aria-label={`Unlink ${fmtMoney(p.amount, symbol)} payment`}>Unlink</button>}
               </div>
             </li>
           ))}
         </ul>
       )}
-      {canPay && !isLoading && due > 0.009 && (
+      {canPay && !isLoading && due > 0.009 && (permissions.paymentsEdit || permissions.paymentsCreate) && (
         <div className="mt-2 flex flex-wrap gap-2">
-          <button type="button" className={btnSmall} onClick={onLink}>Link existing payment</button>
-          <button type="button" className={btnSmall} onClick={() => onRecord({ ...detail, balanceDue: due, linkedPaid: merged.linkedPaid })}>Record payment out</button>
+          {permissions.paymentsEdit && <button type="button" className={btnSmall} onClick={onLink}>Link existing payment</button>}
+          {permissions.paymentsCreate && <button type="button" className={btnSmall} onClick={() => onRecord({ ...detail, balanceDue: due, linkedPaid: merged.linkedPaid })}>Record payment out</button>}
         </div>
       )}
     </section>
@@ -304,8 +305,8 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
   if (/^(client|account):/.test(form.vendorRef) && !partyOptions.some((o) => o.value === form.vendorRef)) {
     partyOptions.push({ value: form.vendorRef, label: source?.vendor || "Client", hint: "Client", removable: false });
   }
-  const mayAddVendor = Boolean(permissions.manageExpenses);
-  const mayAddClient = Boolean(permissions.manageExpenses || permissions.manageInvoices || permissions.manageProposals);
+  const mayAddVendor = Boolean(permissions.vendorsCreate);
+  const mayAddClient = Boolean(permissions.clientsCreate);
   const addVendor = (name) => { setNewVendorName(name); setAddingVendor(true); };
   const addClient = (name) => { setNewClientName(name); setAddingClient(true); };
 
@@ -319,7 +320,7 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
       .map((d) => ({ ...d, label: d.description, hint: d.category })),
   ];
   const typed = form.description.trim();
-  const canSaveItem = Boolean(permissions.manageExpenses) && typed && !!itemData && !items.some((i) => sameName(i.name, typed));
+  const canSaveItem = Boolean(permissions.costItemsCreate) && typed && !!itemData && !items.some((i) => sameName(i.name, typed));
   const saveItem = () =>
     createItem.mutate({ type: "expense", name: typed, category: form.category, rate: Number(form.unitPrice) || 0, taxRate: form.gstRate || 0 });
 
@@ -897,12 +898,13 @@ const Expenses = ({ view = "expenses" }) => {
   const setExpenseStatus = useSetExpenseStatus();
   const unpaid = useMarkUnpaid();
   const remove = useDeleteExpense();
-  const canManage = permissions.manageExpenses;
+  // By record, since the Purchases tab holds purchases and assets
+  const allow = (record, action) => canExpense(permissions, record.kind, action);
   const openNew = (newKind) => setDrawer({ open: true, expense: null, kind: newKind });
   const openCopy = (record) => setDrawer({ open: true, expense: null, copyOf: record, kind: record.kind || "expense" });
   // The main button comes last, so it sits at the end of the row
-  const addButtons = config.add.map((a, i) => (
-    <button key={a.kind} className={i === config.add.length - 1 ? btnPrimary : btnGhost} onClick={() => openNew(a.kind)}><FiPlus /> {a.label}</button>
+  const addButtons = config.add.filter((a) => canExpense(permissions, a.kind, "Create")).map((a, i, all) => (
+    <button key={a.kind} className={i === all.length - 1 ? btnPrimary : btnGhost} onClick={() => openNew(a.kind)}><FiPlus /> {a.label}</button>
   ));
 
   const exportCsv = () => {
@@ -921,7 +923,7 @@ const Expenses = ({ view = "expenses" }) => {
         actions={
           <>
             <button className={btnGhost} onClick={exportCsv} disabled={!data?.expenses?.length}><FiDownload /> Export page</button>
-            {canManage && addButtons}
+            {addButtons}
           </>
         }
       />
@@ -969,7 +971,7 @@ const Expenses = ({ view = "expenses" }) => {
           <>
             <Table
               rows={data.expenses}
-              empty={<EmptyState title={config.emptyTitle} text={canManage ? config.emptyText : undefined} action={canManage && <div className="flex gap-2">{addButtons}</div>} />}
+              empty={<EmptyState title={config.emptyTitle} text={addButtons.length ? config.emptyText : undefined} action={addButtons.length > 0 && <div className="flex gap-2">{addButtons}</div>} />}
               columns={[
                 { key: "date", title: "Date", render: (r) => <span className="text-slate-500 whitespace-nowrap">{fmtDate(r.date)}</span> },
                 { key: "desc", title: config.column, render: (r) => (
@@ -993,19 +995,19 @@ const Expenses = ({ view = "expenses" }) => {
                   </div>
                 ) },
                 { key: "total", title: "Total", align: "right", render: (r) => <div><span className="font-semibold">{fmtMoney(r.total, symbol)}</span>{r.taxAmount > 0 && <p className="text-[11px] text-slate-400">incl. GST {fmtMoney(r.taxAmount, symbol)}</p>}</div> },
-                ...(canManage ? [{ key: "act", title: "", align: "right", render: (r) => (
+                ...(["Create", "Edit", "Delete"].some((action) => canAnyExpense(permissions, action)) ? [{ key: "act", title: "", align: "right", render: (r) => (
                   <div className="flex items-center justify-end gap-1">
-                    {r.status === "pending" && (
+                    {allow(r, "Edit") && r.status === "pending" && (
                       <>
                         <button className="w-7 h-7 rounded-lg text-emerald-600 hover:bg-emerald-50 flex items-center justify-center" title="Approve" aria-label="Approve" onClick={() => setExpenseStatus.mutate({ id: r._id, data: { status: "approved" } })}><FiCheck /></button>
                         <button className="w-7 h-7 rounded-lg text-red-500 hover:bg-red-50 flex items-center justify-center" title="Reject" aria-label="Reject" onClick={() => setToReject(r)}><FiX /></button>
                       </>
                     )}
-                    {r.status === "approved" && !r.asset?.alreadyOwned && <button className={btnSmall} onClick={() => setExpenseStatus.mutate({ id: r._id, data: { status: "paid" } })}>Mark paid</button>}
-                    {r.status === "paid" && !r.asset?.alreadyOwned && <button className={btnSmall} onClick={() => unpaid.ask({ id: r._id, description: r.description, total: r.total, linkedPaid: r.linkedPaid })}>Mark unpaid</button>}
-                    <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" title="Edit" aria-label="Edit" onClick={() => setDrawer({ open: true, expense: r, kind: r.kind || "expense" })}><FiEdit2 className="w-3.5 h-3.5" /></button>
-                    <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" title="Duplicate" aria-label={`Duplicate ${r.description}`} onClick={() => openCopy(r)}><FiCopy className="w-3.5 h-3.5" /></button>
-                    {permissions.delete && !r.invoice && <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label="Delete" onClick={() => setToDelete(r)}><FiTrash2 className="w-3.5 h-3.5" /></button>}
+                    {allow(r, "Edit") && r.status === "approved" && !r.asset?.alreadyOwned && <button className={btnSmall} onClick={() => setExpenseStatus.mutate({ id: r._id, data: { status: "paid" } })}>Mark paid</button>}
+                    {allow(r, "Edit") && r.status === "paid" && !r.asset?.alreadyOwned && <button className={btnSmall} onClick={() => unpaid.ask({ id: r._id, description: r.description, total: r.total, linkedPaid: r.linkedPaid })}>Mark unpaid</button>}
+                    {allow(r, "Edit") && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" title="Edit" aria-label="Edit" onClick={() => setDrawer({ open: true, expense: r, kind: r.kind || "expense" })}><FiEdit2 className="w-3.5 h-3.5" /></button>}
+                    {allow(r, "Create") && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" title="Duplicate" aria-label={`Duplicate ${r.description}`} onClick={() => openCopy(r)}><FiCopy className="w-3.5 h-3.5" /></button>}
+                    {allow(r, "Delete") && !r.invoice && <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label="Delete" onClick={() => setToDelete(r)}><FiTrash2 className="w-3.5 h-3.5" /></button>}
                   </div>
                 ) }] : []),
               ]}

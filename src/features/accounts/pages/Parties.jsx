@@ -23,8 +23,8 @@ const dash = <span className="text-slate-300">—</span>;
 const Parties = () => {
   const navigate = useNavigate();
   const { permissions, symbol } = useAccountsContext();
-  const canManage = permissions.manageExpenses;
-  const canManageClients = permissions.manageInvoices || permissions.manageProposals;
+  // Vendors and investors
+  const { vendorsCreate, vendorsEdit, clientsCreate, clientsEdit, partiesDelete } = permissions;
   const [params, setParams] = useSearchParams();
   const type = TYPES.includes(params.get("type")) ? params.get("type") : "";
   const [search, setSearch] = useState("");
@@ -81,7 +81,8 @@ const Parties = () => {
     else setDrawer({ open: true, vendor: row });
   };
   // Staff are managed on their own page
-  const canEdit = (row) => (row.type === "client" ? Boolean(row.noProject) && canManageClients : (row.type === "vendor" || row.type === "investor") && canManage);
+  const isRecord = (row) => (row.type === "client" ? Boolean(row.noProject) : row.type === "vendor" || row.type === "investor");
+  const canEdit = (row) => isRecord(row) && Boolean(row.type === "client" ? clientsEdit : vendorsEdit);
 
   const openRow = (row) => {
     if (row.type === "staff") navigate(`/accounts/staff/${row._id}`);
@@ -130,11 +131,11 @@ const Parties = () => {
   const collected = clientMoney("collected", "Collected", () => "text-emerald-600");
   const outstandingCol = clientMoney("outstanding", "Outstanding", (r) => (r.overdue > 0 ? "text-red-600 font-semibold" : ""));
 
-  const actions = canManage || canManageClients
-    ? [{ key: "act", title: "", align: "right", render: (r) => canEdit(r) && (
+  const actions = vendorsEdit || clientsEdit || partiesDelete
+    ? [{ key: "act", title: "", align: "right", render: (r) => isRecord(r) && (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" aria-label={`Edit ${r.name}`} onClick={() => openEdit(r)}><FiEdit2 className="w-3.5 h-3.5" /></button>
-          {permissions.delete && (
+          {canEdit(r) && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" aria-label={`Edit ${r.name}`} onClick={() => openEdit(r)}><FiEdit2 className="w-3.5 h-3.5" /></button>}
+          {partiesDelete && (
             <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label={`Delete ${r.name}`} onClick={() => setToDelete(r)}><FiTrash2 className="w-3.5 h-3.5" /></button>
           )}
         </div>
@@ -200,10 +201,10 @@ const Parties = () => {
   const emptyText = debounced
     ? undefined
     : type === "investor"
-      ? canManage ? "Add an investor, then record the money they put in and the returns you pay them." : undefined
+      ? vendorsCreate ? "Add an investor, then record the money they put in and the returns you pay them." : undefined
     : type === "vendor"
-      ? canManage ? "Add the suppliers you pay, then pick them on expenses and payments. Employees are under Staff." : undefined
-      : canManageClients ? "Add a client to quote or bill them without creating a project." : undefined;
+      ? vendorsCreate ? "Add the suppliers you pay, then pick them on expenses and payments. Employees are under Staff." : undefined
+      : clientsCreate ? "Add a client to quote or bill them without creating a project." : undefined;
 
   return (
     <div>
@@ -212,13 +213,13 @@ const Parties = () => {
         subtitle={`${clients.length} client${clients.length === 1 ? "" : "s"} · ${vendors.length} vendor${vendors.length === 1 ? "" : "s"} · ${investors.length} investor${investors.length === 1 ? "" : "s"} · ${staff.length} staff · ${fmtMoney(outstanding, symbol)} outstanding${overdue ? `, ${fmtMoney(overdue, symbol)} overdue` : ""}`}
         actions={
           <>
-            {canManageClients && type !== "vendor" && type !== "staff" && type !== "investor" && (
+            {clientsCreate && type !== "vendor" && type !== "staff" && type !== "investor" && (
               <button className={btnPrimary} onClick={() => setClientDrawer({ open: true, client: null })}><FiPlus /> Add client</button>
             )}
-            {canManage && type !== "client" && type !== "staff" && type !== "investor" && (
+            {vendorsCreate && type !== "client" && type !== "staff" && type !== "investor" && (
               <button className={btnPrimary} onClick={openAdd}><FiPlus /> Add vendor</button>
             )}
-            {canManage && type === "investor" && (
+            {vendorsCreate && type === "investor" && (
               <button className={btnPrimary} onClick={() => setInvestorDrawer({ open: true, investor: null })}><FiPlus /> Add investor</button>
             )}
           </>
@@ -268,7 +269,7 @@ const Parties = () => {
           <Table
             rows={rows}
             rowKey={(r) => `${r.type}-${r._id}`}
-            onRowClick={type === "vendor" && !canManage ? undefined : openRow}
+            onRowClick={type === "vendor" && !vendorsEdit ? undefined : openRow}
             empty={<EmptyState icon={FiUsers} title={emptyTitle} text={emptyText} />}
             columns={columns}
           />

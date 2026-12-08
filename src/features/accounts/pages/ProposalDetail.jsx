@@ -93,10 +93,11 @@ const ProposalDetail = () => {
   const proposal = data.proposal;
   const status = proposal.isExpired ? "expired" : proposal.status;
   const locked = ["accepted", "converted"].includes(proposal.status);
-  const canEdit = permissions.manageProposals && !locked;
+  const canEdit = permissions.proposalsEdit && !locked;
+  const hasActions = permissions.proposalsEdit || permissions.proposalsCreate || permissions.proposalsDelete;
   const defaultTemplateId = settings?.defaultTemplates?.proposal || "classic";
   const template = resolveTemplate(proposal.templateId || defaultTemplateId, settings?.documentTemplates);
-  const canConvert = permissions.manageProposals && permissions.manageInvoices && ["draft", "sent", "viewed", "accepted", "converted"].includes(proposal.status) && (!proposal.convertedInvoice || proposal.milestones?.length > 0);
+  const canConvert = permissions.proposalsEdit && permissions.invoicesCreate && ["draft", "sent", "viewed", "accepted", "converted"].includes(proposal.status) && (!proposal.convertedInvoice || proposal.milestones?.length > 0);
 
   return (
     <div className="max-w-6xl mx-auto">
@@ -109,7 +110,7 @@ const ProposalDetail = () => {
           <>
             <PdfButtons getElement={() => docRef.current} filename={pdfName("Proposal", proposal.number)} title={`Proposal ${proposal.number}`} />
             {canEdit && <button className={btnGhost} onClick={() => navigate(`/accounts/proposals/${id}/edit`)}><FiEdit2 /> Edit</button>}
-            {permissions.manageProposals && <button className={btnGhost} onClick={() => setModal("send")}><FiMail /> {proposal.sentAt ? "Resend" : "Send"}</button>}
+            {permissions.proposalsEdit && <button className={btnGhost} onClick={() => setModal("send")}><FiMail /> {proposal.sentAt ? "Resend" : "Send"}</button>}
             {canConvert && <button className={btnPrimary} onClick={() => setModal("convert")}><FiFileText /> Create invoice</button>}
           </>
         }
@@ -117,7 +118,7 @@ const ProposalDetail = () => {
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
         <div className="xl:col-span-2 bg-slate-100/70 rounded-2xl p-2 sm:p-4 overflow-x-auto">
-          {permissions.manageProposals && (
+          {permissions.proposalsEdit && (
             <div className="flex justify-end mb-2">
               <TemplatePicker
                 type="proposal"
@@ -148,29 +149,31 @@ const ProposalDetail = () => {
               )}
               <li>Valid until {fmtDate(proposal.validUntil)}</li>
             </ul>
-            {proposal.convertedInvoice && (
+            {proposal.convertedInvoice && permissions.invoicesView && (
               <button className={`${btnSmall} mt-3`} onClick={() => navigate(`/accounts/invoices/${proposal.convertedInvoice._id}`)}>
                 <FiFileText /> Invoice {proposal.convertedInvoice.number}
               </button>
             )}
           </Card>
 
-          {permissions.manageProposals && (
+          {hasActions && (
             <Card title="Actions">
               <div className="flex flex-col gap-2">
-                {["sent", "viewed"].includes(proposal.status) && (
+                {permissions.proposalsEdit && ["sent", "viewed"].includes(proposal.status) && (
                   <>
                     <button className={btnSmall} onClick={() => setStatus.mutate({ id, data: { status: "accepted" } })}><FiCheck /> Client accepted (offline)</button>
                     <button className={btnSmall} onClick={() => setStatus.mutate({ id, data: { status: "declined" } })}><FiX /> Client declined (offline)</button>
                   </>
                 )}
-                {proposal.status === "draft" && (
+                {permissions.proposalsEdit && proposal.status === "draft" && (
                   <button className={btnSmall} onClick={() => setStatus.mutate({ id, data: { status: "sent" } })}>Mark as sent</button>
                 )}
-                <button className={btnSmall} onClick={() => duplicate.mutateAsync(id).then((r) => navigate(`/accounts/proposals/${r.proposal._id}/edit`)).catch(() => {})}>
-                  <FiCopy /> New version
-                </button>
-                {permissions.delete && !proposal.convertedInvoice && (
+                {permissions.proposalsCreate && (
+                  <button className={btnSmall} onClick={() => duplicate.mutateAsync(id).then((r) => navigate(`/accounts/proposals/${r.proposal._id}/edit`)).catch(() => {})}>
+                    <FiCopy /> New version
+                  </button>
+                )}
+                {permissions.proposalsDelete && !proposal.convertedInvoice && (
                   <button className={`${btnSmall} !text-red-600`} onClick={() => setModal("delete")}>Delete proposal</button>
                 )}
               </div>

@@ -21,7 +21,7 @@ const LineItemsEditor = ({ items, onChange, taxRates = [0, 5, 12, 18, 28], showT
   const { permissions } = useAccountsContext();
   const { data: saved } = useItems({ type: "sale" });
   // A line can be saved to the item list once it has a name the list does not have yet
-  const canSave = Boolean(permissions.manageInvoices || permissions.manageProposals);
+  const canSave = Boolean(permissions.saleItemsCreate);
   const known = new Set((saved?.items || []).map((i) => i.name.trim().toLowerCase()));
   const [newItem, setNewItem] = useState(null);
   const saveAsItem = (line) =>
@@ -129,7 +129,7 @@ const LineItemsEditor = ({ items, onChange, taxRates = [0, 5, 12, 18, 28], showT
         <div className="w-full sm:w-72">
           <ItemPicker type="sale" onPick={addSaved} placeholder="Add from the item list" />
         </div>
-        {canSave && (
+        {permissions.itemsView && (
           <Link to="/accounts/items" target="_blank" rel="noreferrer" className="text-xs font-semibold text-[#3F8CFF] hover:underline">Open the item list</Link>
         )}
       </div>

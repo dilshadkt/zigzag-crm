@@ -41,6 +41,13 @@ import { useGetPositions, useUpdatePermissions } from "../../../api/hooks";
 import { verifyCurrentPassword, changePassword } from "../../../api/service";
 import ModalLayout from "../../../components/shared/modal";
 import AddPosition from "../../../components/settings/positions/addPosition";
+import AccountsAccessGrid from "../../../components/settings/positions/accountsAccessGrid";
+import {
+  accountsGrid,
+  countAccounts,
+  presetGrid,
+  storedAccounts,
+} from "../../../features/accounts/permissions";
 
 // Permission definitions organized by category
 const PERMISSION_CATEGORIES = {
@@ -140,20 +147,6 @@ const PERMISSION_CATEGORIES = {
       { key: "changeStatus", label: "Change Status", description: "Can update ticket status" },
     ],
   },
-  accounts: {
-    label: "Accounts & Finance",
-    icon: <FiDollarSign />,
-    permissions: [
-      { key: "view", label: "View Accounts", description: "Can see the accounts overview, invoices, proposals, clients and expenses" },
-      { key: "manageInvoices", label: "Manage Invoices", description: "Can create, edit, send and record payments on invoices" },
-      { key: "manageProposals", label: "Manage Proposals", description: "Can create, edit, send and convert proposals" },
-      { key: "manageExpenses", label: "Manage Expenses", description: "Can add, approve and edit expenses" },
-      { key: "managePayroll", label: "Manage Payroll & Salaries", description: "Can see every employee salary, edit salary structures and run payroll" },
-      { key: "viewReports", label: "View Financial Reports", description: "Can open profit and loss, GST, client profitability and payroll totals" },
-      { key: "manageSettings", label: "Accounts Settings", description: "Can change business details, bank accounts, numbering and payroll rules" },
-      { key: "delete", label: "Delete Records", description: "Can delete draft invoices, proposals and expenses" },
-    ],
-  },
   academy: {
     label: "Academy",
     icon: <FiBookOpen />,
@@ -208,21 +201,13 @@ const PERMISSION_CATEGORIES = {
   },
 };
 
-// Ready-made Accounts access levels. "view" is implied by every manage permission.
-const ACCOUNTS_PRESETS = [
-  { id: "viewer", label: "Viewer", desc: "Read-only: overview, invoices, proposals, clients, expenses", scopes: ["view"] },
-  { id: "accountant", label: "Accountant", desc: "Invoices, proposals and expenses. No salary access", scopes: ["view", "manageInvoices", "manageProposals", "manageExpenses"] },
-  { id: "payroll", label: "Payroll manager", desc: "Sees all salaries and runs payroll", scopes: ["view", "managePayroll"] },
-  { id: "head", label: "Finance head", desc: "Everything, including reports, settings and salaries", scopes: ["view", "manageInvoices", "manageProposals", "manageExpenses", "managePayroll", "viewReports", "manageSettings", "delete"] },
-];
-
 // Each page is named exactly as it appears in the sidebar / page header, and `path`
 // is its address, so what you tick here matches what the person sees.
 const MODULES = [
   { id: "dashboard", type: "system", label: "Main Dashboard", path: "/", icon: <FiActivity />, desc: "Home dashboard (Dashboard › Main Dashboard). Always visible; the options below control its extra features.", permissionKey: "dashboard" },
   { id: "department-dashboard", type: "route", label: "Department Dashboard", path: "/department-dashboard", icon: <FiUsers />, desc: "Dashboard › Department Dashboard. Department overview and leave conflicts.", permissionKey: "departmentDashboard" },
   { id: "projects", type: "route", label: "Clients", path: "/projects", icon: <FiLayout />, desc: "Clients page: client projects and their tasks.", permissionKey: "projects" },
-  { id: "accounts", type: "route", label: "Accounts", path: "/accounts", icon: <FiDollarSign />, desc: "Invoices, proposals, expenses, payroll and reports", permissionKey: "accounts" },
+  { id: "accounts", type: "route", label: "Accounts", path: "/accounts", icon: <FiDollarSign />, desc: "Choose which Accounts tabs this role can open, and what it can do on each.", permissionKey: "accounts" },
   { id: "academy", type: "route", label: "Academy", path: "/academy", icon: <FiBookOpen />, desc: "Students who joined a course, with batches, fees, tasks, class attendance and certificates. Students use their own portal at /student.", permissionKey: "academy" },
   { id: "website", type: "route", label: "Websites", path: "/website", icon: <FiGlobe />, desc: "Content of the public websites: blogs, pages, gallery, testimonials and more. Websites are connected in Settings > Integration.", permissionKey: "website" },
   { id: "my-payslips", type: "route", label: "My Payslips", path: "/my-payslips", icon: <FiCreditCard />, desc: "Lets people open and download their own payslips. Only approved payslips are shown, and only their own.", permissionKey: null },
@@ -251,6 +236,15 @@ const MODULES = [
   { id: "settings", type: "system", label: "Settings", path: "/settings", icon: <FiSettings />, desc: "Settings page. Always visible; the options below control which settings sections the person can open.", permissionKey: "settings" },
 ];
 
+
+const VIEWER_KEYS = ["overview", "invoices", "proposals", "parties", "items", "payments", "expenses", "purchases", "assets"].map((tab) => `${tab}View`);
+
+const countScopes = (permissions) =>
+  Object.entries(permissions || {}).reduce((total, [key, value]) => {
+    if (key === "accessAdminDashboard") return total + (value ? 1 : 0);
+    if (key === "accounts") return total + countAccounts(value);
+    return total + Object.values(value || {}).filter(Boolean).length;
+  }, 0);
 
 // Role Permission Editor Component
 const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
@@ -310,6 +304,9 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
     }));
   };
 
+  const setAccounts = (grid) =>
+    setPermissions((prev) => ({ ...prev, accounts: storedAccounts(grid) }));
+
   const handleRouteToggle = (routeValue) => {
     const enabling = !allowedRoutes.includes(routeValue);
     setAllowedRoutes((prev) =>
@@ -325,25 +322,18 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
         return anyScope ? prev : { ...prev, [routeValue]: { ...(prev[routeValue] || {}), view: true } };
       });
     }
+    // Start from read access when nothing was ever chosen for Accounts
     if (routeValue === "accounts" && enabling) {
       setPermissions((prev) => {
-        const anyScope = Object.values(prev.accounts || {}).some(Boolean);
-        return anyScope ? prev : { ...prev, accounts: { ...(prev.accounts || {}), view: true } };
+        const untouched = !prev.accounts?.granular && countAccounts(prev.accounts) === 0;
+        return untouched ? { ...prev, accounts: storedAccounts(presetGrid({ keys: VIEWER_KEYS })) } : prev;
       });
     }
   };
 
   const applyAccountsPreset = (preset) => {
-    const accounts = Object.fromEntries(
-      PERMISSION_CATEGORIES.accounts.permissions.map((p) => [p.key, preset.scopes.includes(p.key)])
-    );
-    setPermissions((prev) => ({ ...prev, accounts }));
+    setAccounts(presetGrid(preset));
     setAllowedRoutes((prev) => (prev.includes("accounts") ? prev : [...prev, "accounts"]));
-  };
-
-  const accountsPresetActive = (preset) => {
-    const current = permissions.accounts || {};
-    return PERMISSION_CATEGORIES.accounts.permissions.every((p) => Boolean(current[p.key]) === preset.scopes.includes(p.key));
   };
 
   const handleAdminDashboardToggle = () => {
@@ -398,6 +388,7 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
 
   const countActivePermissions = (category) => {
     if (!category) return 0;
+    if (category === "accounts") return countAccounts(permissions.accounts);
     const categoryPerms = permissions[category] || {};
     return Object.values(categoryPerms).filter(Boolean).length;
   };
@@ -483,52 +474,13 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
           </div>
         )}
 
-        {/* Accounts: presets and guidance */}
         {activeModule.id === "accounts" && (
-          <div className="flex flex-col gap-3">
-            <div className="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm shadow-gray-200/40">
-              <h4 className="text-[13px] font-bold text-gray-700 tracking-tight mb-1">Quick access levels</h4>
-              <p className="text-[11px] text-gray-500 mb-3">Pick a starting point, then fine-tune the scopes below. Choosing one also turns Accounts access on.</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {ACCOUNTS_PRESETS.map((preset) => {
-                  const active = accountsPresetActive(preset) && allowedRoutes.includes("accounts");
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => applyAccountsPreset(preset)}
-                      className={`text-left p-3 rounded-xl border transition-all ${active ? "border-blue-300 bg-blue-50/50" : "border-gray-100 hover:border-gray-200 hover:bg-gray-50/50"}`}
-                    >
-                      <span className="flex items-center justify-between">
-                        <span className="text-[12px] font-bold text-gray-800">{preset.label}</span>
-                        {active && <FiCheck className="w-3.5 h-3.5 text-blue-500" />}
-                      </span>
-                      <span className="block text-[11px] text-gray-500 mt-0.5 leading-snug">{preset.desc}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {!hasAccess && countActivePermissions("accounts") > 0 && (
-              <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-100 text-[11px] text-amber-800">
-                <FiAlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                Scopes are selected but Accounts access is switched off, so this role will not see the Accounts page. Turn on Enable Access above.
-              </div>
-            )}
-            {hasAccess && countActivePermissions("accounts") === 0 && (
-              <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-100 text-[11px] text-amber-800">
-                <FiAlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                Accounts access is on but no scopes are selected, so people in this role would only see an error. Pick an access level or tick at least View Accounts.
-              </div>
-            )}
-            {permissions.accounts?.managePayroll && (
-              <div className="flex items-start gap-2 p-3 rounded-xl bg-red-50 border border-red-100 text-[11px] text-red-700">
-                <FiShield className="w-4 h-4 shrink-0 mt-0.5" />
-                <span><b>Manage Payroll &amp; Salaries</b> lets this role see every employee&apos;s salary and bank details. Give it only to people who should see all pay.</span>
-              </div>
-            )}
-          </div>
+          <AccountsAccessGrid
+            grid={accountsGrid(permissions.accounts)}
+            hasAccess={hasAccess}
+            onChange={setAccounts}
+            onPreset={applyAccountsPreset}
+          />
         )}
 
         {/* Specific Scopes */}
@@ -591,7 +543,7 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
               })}
             </div>
           </div>
-        ) : (
+        ) : activeModule.id === "accounts" ? null : (
           <div className="flex flex-col items-center justify-center py-12 px-4 border border-dashed border-gray-200 rounded-2xl bg-gray-50/30">
             <FiShield className="text-gray-300 text-3xl mb-3" />
             <p className="text-[12px] text-gray-500 font-medium text-center max-w-sm">
@@ -676,10 +628,7 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
               Active Configuration Capacity
             </span>
             <span className="text-[12px] font-extrabold text-blue-600">
-              {allowedRoutes.length} Routes • {Object.entries(permissions).reduce((acc, [key, value]) => {
-                if (key === "accessAdminDashboard") return acc + (value ? 1 : 0);
-                return acc + Object.values(value).filter(Boolean).length;
-              }, 0)} Scopes Enabled
+              {allowedRoutes.length} Routes • {countScopes(permissions)} Scopes Enabled
             </span>
           </div>
           <div className="flex gap-2">
@@ -765,14 +714,6 @@ const SecuritySettings = () => {
   };
 
   const handleUpdateRole = () => toast.success("Module access policy synchronized");
-
-  const getPermissionCount = (role) => {
-    if (!role.permissions) return 0;
-    return Object.entries(role.permissions).reduce((acc, [key, value]) => {
-      if (key === "accessAdminDashboard") return acc + (value ? 1 : 0);
-      return acc + Object.values(value).filter(Boolean).length;
-    }, 0);
-  };
 
   return (
     <div className="h-full overflow-y-auto pr-1">
@@ -872,7 +813,7 @@ const SecuritySettings = () => {
                           </h4>
                           <div className="flex items-center gap-2">
                             <span className="text-[10px] font-bold text-gray-400 py-0.5 rounded uppercase">
-                              {isAdminRole ? "System Root" : `${role.allowedRoutes?.length || 0} Routes • ${getPermissionCount(role)} Scopes`}
+                              {isAdminRole ? "System Root" : `${role.allowedRoutes?.length || 0} Routes • ${countScopes(role.permissions)} Scopes`}
                             </span>
                             <span className={`w-1 h-1 rounded-full ${role.isActive ? "bg-green-500" : "bg-red-400"}`} />
                           </div>
