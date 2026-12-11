@@ -26,6 +26,7 @@ import {
   DEFAULT_PROBATION_MONTHS,
   getProbationTrack,
 } from "../../../utils/leaveEntitlement";
+import HandoverPanel from "../../../features/handover/HandoverPanel";
 
 const getDepartmentId = (department) => {
   if (!department) return "";
@@ -36,6 +37,8 @@ const getDepartmentId = (department) => {
 const UserProfile = ({ user, disableEdit, canDelete, employeeId }) => {
   const [isEditMode, setIsEditMode] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  // Removing a current employee first asks who takes their work
+  const [showHandover, setShowHandover] = useState(false);
   const [showExtendProbation, setShowExtendProbation] = useState(false);
   const [showEndProbation, setShowEndProbation] = useState(false);
   const [selectedImageFile, setSelectedImageFile] = useState(null);
@@ -371,6 +374,7 @@ const UserProfile = ({ user, disableEdit, canDelete, employeeId }) => {
       console.error("Delete employee error:", error);
     }
     setShowDeleteConfirm(false);
+    setShowHandover(false);
   };
 
   return (
@@ -431,10 +435,11 @@ rounded-3xl flex flex-col"
             )}
             {showDeleteButton && (
               <button
-                onClick={() =>
-                  !deleteEmployeeMutation.isLoading &&
-                  setShowDeleteConfirm(true)
-                }
+                onClick={() => {
+                  if (deleteEmployeeMutation.isLoading) return;
+                  if (isArchived) setShowDeleteConfirm(true);
+                  else setShowHandover(true);
+                }}
                 className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-200 ${deleteEmployeeMutation.isLoading
                     ? "bg-red-300 cursor-not-allowed"
                     : "bg-red-500 hover:bg-red-600 hover:scale-105 active:scale-95"
@@ -781,6 +786,16 @@ rounded-3xl flex flex-col"
             </div>
           </div>
         </div>
+      )}
+      {showHandover && !isArchived && (
+        <HandoverPanel
+          employeeId={String(employeeId || user?._id)}
+          name={`${user?.firstName || ""} ${user?.lastName || ""}`.trim()}
+          mode="remove"
+          onClose={() => setShowHandover(false)}
+          onRemove={handleDeleteEmployee}
+          removing={deleteEmployeeMutation.isLoading}
+        />
       )}
       {showExtendProbation && (
         <ExtendProbationModal

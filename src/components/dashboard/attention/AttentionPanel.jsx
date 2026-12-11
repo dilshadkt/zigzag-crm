@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { FiAlertTriangle, FiCalendar, FiChevronDown, FiChevronUp, FiRotateCcw, FiShuffle, FiUserX, FiX } from "react-icons/fi";
+import { FiAlertTriangle, FiCalendar, FiChevronDown, FiChevronUp, FiRotateCcw, FiShuffle, FiUserMinus, FiUserX, FiUsers, FiX } from "react-icons/fi";
 import { useAttention, useCanSeeAttention } from "./api";
 import { formatHoursShort } from "../../../utils/workHours";
 import RebalancePanel from "../../../features/calender/components/rebalance/RebalancePanel";
 import LeaveCoverPanel from "../../../features/vacations/components/LeaveCoverPanel";
 import MonthPlannerPanel from "../../../features/monthPlanner/MonthPlannerPanel";
+import HandoverPanel from "../../../features/handover/HandoverPanel";
 
 // "Needs your attention" on the dashboard: each row says what is wrong and
 // opens the tool that fixes it, here on the dashboard.
@@ -26,6 +27,24 @@ const TONE = {
 };
 
 const describe = (item) => {
+  if (item.kind === "former_employee") {
+    const parts = [];
+    if (item.rules) parts.push(`${plural(item.rules, "recurring task")} still created for them`);
+    if (item.subTasks) parts.push(`${plural(item.subTasks, "open task")}${item.firstDue ? ` (first due ${dayLabel(item.firstDue)})` : ""}`);
+    if (item.tasks) parts.push(`listed on ${plural(item.tasks, "main task")}`);
+    if (item.flowStages) parts.push(`named in ${plural(item.flowStages, "flow stage")}`);
+    if (item.checklists) parts.push(plural(item.checklists, "checklist item"));
+    return {
+      tone: "red",
+      Icon: FiUserMinus,
+      title: item.deleted
+        ? "A deleted employee still has work assigned"
+        : `${item.name} has left the company but still has work assigned`,
+      detail: parts.join(" · "),
+      action: "Hand over",
+      ActionIcon: FiUsers,
+    };
+  }
   if (item.kind === "leave_clash") {
     const pending = item.leaveStatus === "pending";
     return {
@@ -75,12 +94,50 @@ const describe = (item) => {
   };
 };
 
+// Which tasks a former employee still holds (names come with the item, up to 5 per kind)
+const HELD = [
+  ["rules", "Recurring work"],
+  ["subTasks", "Open tasks"],
+  ["tasks", "Main tasks"],
+  ["flowStages", "Flow stages"],
+  ["checklists", "Checklist"],
+];
+
+const HeldTasks = ({ item }) => (
+  <div className="mt-1.5 flex flex-col gap-1.5" data-testid="attention-held">
+    {HELD.map(([key, label]) => {
+      const names = item.titles?.[key] || [];
+      const total = item[key] || 0;
+      if (!total) return null;
+      return (
+        <div key={key}>
+          <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
+            {label} ({total})
+          </p>
+          <ul className="flex flex-wrap gap-1">
+            {names.map((name, i) => (
+              <li key={`${name}-${i}`} className="max-w-full truncate rounded-md bg-red-50 px-1.5 py-0.5 text-[11px] text-red-700" title={name}>
+                {name}
+              </li>
+            ))}
+            {total > names.length && (
+              <li className="px-1 py-0.5 text-[11px] text-gray-400">+{total - names.length} more</li>
+            )}
+          </ul>
+        </div>
+      );
+    })}
+  </div>
+);
+
 const AttentionRow = ({ item, onOpen }) => {
   const text = describe(item);
   const tone = TONE[text.tone];
+  const [expanded, setExpanded] = useState(false);
+  const canExpand = item.kind === "former_employee" && Boolean(item.titles);
   return (
     <li
-      className="flex flex-col gap-2 rounded-xl border border-gray-100 bg-white px-3 py-2.5 sm:flex-row sm:items-center"
+      className="flex flex-col gap-2 rounded-xl border border-gray-100 bg-white px-3 py-2.5 sm:flex-row sm:items-start"
       data-testid="attention-item"
       data-kind={item.kind}
     >
@@ -88,9 +145,31 @@ const AttentionRow = ({ item, onOpen }) => {
         <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${tone.icon}`}>
           <text.Icon className="h-4 w-4" />
         </span>
-        <div className="min-w-0">
-          <p className="text-[13px] font-semibold leading-snug text-gray-800">{text.title}</p>
-          <p className="text-[11px] leading-snug text-gray-500">{text.detail}</p>
+        <div className="min-w-0 flex-1">
+          {canExpand ? (
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className="block w-full text-left"
+              aria-expanded={expanded}
+              data-testid="attention-expand"
+            >
+              <p className="text-[13px] font-semibold leading-snug text-gray-800">{text.title}</p>
+              <p className="text-[11px] leading-snug text-gray-500">
+                {text.detail}{" "}
+                <span className="inline-flex items-center gap-0.5 font-semibold text-[#3F8CFF]">
+                  {expanded ? "Hide tasks" : "Show tasks"}
+                  {expanded ? <FiChevronUp className="h-3 w-3" /> : <FiChevronDown className="h-3 w-3" />}
+                </span>
+              </p>
+            </button>
+          ) : (
+            <>
+              <p className="text-[13px] font-semibold leading-snug text-gray-800">{text.title}</p>
+              <p className="text-[11px] leading-snug text-gray-500">{text.detail}</p>
+            </>
+          )}
+          {canExpand && expanded && <HeldTasks item={item} />}
         </div>
       </div>
       <button
@@ -142,7 +221,7 @@ const AttentionPanel = () => {
 
   const items = data.items;
   const visible = showAll ? items : items.slice(0, SHOWN);
-  const urgent = items.filter((i) => i.kind === "leave_clash" || i.kind === "overload").length;
+  const urgent = items.filter((i) => ["leave_clash", "overload", "former_employee"].includes(i.kind)).length;
 
   return (
     <section
@@ -202,6 +281,7 @@ const close = (queryClient, setOpen) => {
 const Opened = ({ open, onClose }) => {
   if (open.kind === "overload") return <RebalancePanel key={open.userId} userId={open.userId} name={open.name} onClose={onClose} />;
   if (open.kind === "month_plan") return <MonthPlannerPanel month={open.month} onClose={onClose} />;
+  if (open.kind === "former_employee") return <HandoverPanel employeeId={open.userId} name={open.name} onClose={onClose} />;
   return <CoverWindow item={open} onClose={onClose} />;
 };
 

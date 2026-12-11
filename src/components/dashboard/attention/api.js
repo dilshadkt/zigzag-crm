@@ -4,8 +4,8 @@ import { useAuth } from "../../../hooks/useAuth";
 import { usePermissions } from "../../../hooks/usePermissions";
 
 // What needs someone to act (crm-api attentionController): people over their
-// hours, leaves with work due, cancelled leaves with cover to undo, and client
-// work not created yet. The server limits each part to who may fix it.
+// hours, leaves with work due, cancelled leaves with cover to undo, client
+// work not created yet, and work still assigned to people who left. The server limits each part to who may fix it.
 
 /** Whether this user can fix any of it: planners, HR / leave approvers, department heads. */
 export const useCanSeeAttention = () => {
@@ -16,6 +16,7 @@ export const useCanSeeAttention = () => {
   return (
     (hasPermission("tasks", "create") && hasPermission("tasks", "edit")) ||
     hasPermission("vacations", "approve") ||
+    hasPermission("employees", "delete") ||
     hasPermission("departmentDashboard", "closeConflicts")
   );
 };

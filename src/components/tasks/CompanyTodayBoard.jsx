@@ -60,6 +60,15 @@ const Assignees = ({ users }) => {
         {names}
         {users.length > 2 && ` +${users.length - 2}`}
       </span>
+      {users.some((u) => u.isArchived) && (
+        <span
+          className="shrink-0 rounded bg-red-50 px-1 py-0.5 text-[10px] font-bold text-red-600"
+          title="Assigned to someone who has left the company. Hand it over from the dashboard's Needs your attention."
+          data-testid="assignee-left"
+        >
+          Left
+        </span>
+      )}
     </span>
   );
 };
