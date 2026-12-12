@@ -32,6 +32,14 @@ const UserProfile = ({ user }) => {
               On probation
             </span>
           )}
+          {user?.isLeaving && (
+            <span className="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700">
+              Leaving
+              {user.leavingOn
+                ? ` ${new Date(user.leavingOn).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}`
+                : ""}
+            </span>
+          )}
         </div>
         <span className="text-sm text-[#91929E]">{user?.email}</span>
       </div>

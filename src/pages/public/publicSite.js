@@ -15,6 +15,7 @@ export const isPublicAppPath = (pathname = "") => {
     path.startsWith("/share/") ||
     path === "/student" ||
     path.startsWith("/student/") ||
-    path.startsWith("/verify/")
+    path.startsWith("/verify/") ||
+    path.startsWith("/candidate/")
   );
 };

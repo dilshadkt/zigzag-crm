@@ -42,6 +42,7 @@ export const canOpenRoute = (user, route) => {
       tickets: "/tickets",
       accounts: "/accounts",
       academy: "/academy",
+      hr: "/hr",
       website: "/website",
       "my-payslips": "/my-payslips",
       employees: "/employees",

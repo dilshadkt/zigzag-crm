@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { FiAlertTriangle, FiCalendar, FiChevronDown, FiChevronUp, FiFileText, FiRotateCcw, FiShuffle, FiUserMinus, FiUserX, FiUsers, FiX } from "react-icons/fi";
+import { FiAlertTriangle, FiAward, FiCalendar, FiCheckSquare, FiChevronDown, FiChevronUp, FiClipboard, FiFileText, FiLogOut, FiRotateCcw, FiShuffle, FiUserMinus, FiUserX, FiUsers, FiX } from "react-icons/fi";
 import { useAttention, useCanSeeAttention } from "./api";
 import { formatHoursShort } from "../../../utils/workHours";
 import RebalancePanel from "../../../features/calender/components/rebalance/RebalancePanel";
@@ -8,6 +9,7 @@ import LeaveCoverPanel from "../../../features/vacations/components/LeaveCoverPa
 import MonthPlannerPanel from "../../../features/monthPlanner/MonthPlannerPanel";
 import HandoverPanel from "../../../features/handover/HandoverPanel";
 import MedicalReviewWindow from "../../../features/vacations/components/MedicalReviewWindow";
+import ExitDrawer from "../../../features/hr/components/ExitDrawer";
 
 // "Needs your attention" on the dashboard: each row says what is wrong and
 // opens the tool that fixes it, here on the dashboard.
@@ -27,7 +29,60 @@ const TONE = {
   indigo: { dot: "bg-indigo-500", icon: "bg-indigo-50 text-indigo-600", button: "bg-indigo-600 hover:bg-indigo-700 text-white" },
 };
 
+const isoDay = (value) => (value ? new Date(value).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "");
+const inDays = (days) => (days === 0 ? "today" : days > 0 ? `in ${plural(days, "day")}` : `${plural(-days, "day")} ago`);
+
+// HR items open a page; the rest open a window in place
+const LINKS = {
+  scorecard_pending: (i) => `/interviews/${i.interviewId}`,
+  details_submitted: (i) => `/hr/candidates/${i.candidateId}?tab=details`,
+  internship_ending: () => "/hr/interns",
+};
+
 const describe = (item) => {
+  if (item.kind === "exit_due") {
+    return {
+      tone: item.level === "soon" ? "amber" : "red",
+      Icon: FiLogOut,
+      title:
+        item.days < 0
+          ? `${item.name}'s last working day was ${dayLabel(isoDay(item.lastWorkingDay))}`
+          : `${item.name}'s last working day is ${item.days === 0 ? "today" : dayLabel(isoDay(item.lastWorkingDay))}`,
+      detail: "Finish the exit checklist and hand over their work, then remove them from the CRM",
+      action: "Open exit",
+      ActionIcon: FiLogOut,
+    };
+  }
+  if (item.kind === "scorecard_pending") {
+    return {
+      tone: "amber",
+      Icon: FiClipboard,
+      title: `Give your marks for ${item.candidate}${item.roundName ? ` · ${item.roundName}` : ""}`,
+      detail: `Interview on ${dayLabel(isoDay(item.scheduledAt))}${item.job ? ` for ${item.job}` : ""}`,
+      action: "Give marks",
+      ActionIcon: FiClipboard,
+    };
+  }
+  if (item.kind === "details_submitted") {
+    return {
+      tone: "indigo",
+      Icon: FiCheckSquare,
+      title: `${item.name} sent their details and documents`,
+      detail: `${item.job ? `${item.job} · ` : ""}check them or ask for changes`,
+      action: "Check details",
+      ActionIcon: FiCheckSquare,
+    };
+  }
+  if (item.kind === "internship_ending") {
+    return {
+      tone: item.daysLeft < 0 ? "red" : "amber",
+      Icon: FiAward,
+      title: `${item.name}'s internship ${item.daysLeft < 0 ? "ended" : "ends"} ${inDays(item.daysLeft)}`,
+      detail: "Make them permanent, extend the internship, or end it",
+      action: "Decide",
+      ActionIcon: FiAward,
+    };
+  }
   if (item.kind === "medical_document") {
     const leave = `sick leave ${rangeLabel(item.startKey, item.endKey)} (${plural(item.days, "day")})`;
     if (item.docState === "submitted") {
@@ -236,8 +291,10 @@ const AttentionPanel = () => {
   const canSee = useCanSeeAttention();
   const { data, isLoading } = useAttention(canSee);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(null);
   const [showAll, setShowAll] = useState(false);
+  const openItem = (item) => (LINKS[item.kind] ? navigate(LINKS[item.kind](item)) : setOpen(item));
 
   if (!canSee || isLoading || !data?.items?.length) {
     // Keep a window that is open (the item may have just been fixed)
@@ -246,7 +303,9 @@ const AttentionPanel = () => {
 
   const items = data.items;
   const visible = showAll ? items : items.slice(0, SHOWN);
-  const urgent = items.filter((i) => ["leave_clash", "overload", "former_employee"].includes(i.kind)).length;
+  const urgent = items.filter(
+    (i) => ["leave_clash", "overload", "former_employee"].includes(i.kind) || (i.kind === "exit_due" && i.level !== "soon")
+  ).length;
 
   return (
     <section
@@ -271,7 +330,7 @@ const AttentionPanel = () => {
       </div>
       <ul className="flex flex-col gap-1.5">
         {visible.map((item) => (
-          <AttentionRow key={item.key} item={item} onOpen={setOpen} />
+          <AttentionRow key={item.key} item={item} onOpen={openItem} />
         ))}
       </ul>
       {items.length > SHOWN && (
@@ -308,6 +367,7 @@ const Opened = ({ open, onClose }) => {
   if (open.kind === "month_plan") return <MonthPlannerPanel month={open.month} onClose={onClose} />;
   if (open.kind === "former_employee") return <HandoverPanel employeeId={open.userId} name={open.name} onClose={onClose} />;
   if (open.kind === "medical_document") return <MedicalReviewWindow item={open} onClose={onClose} />;
+  if (open.kind === "exit_due") return <ExitDrawer exitId={open.exitId} onClose={onClose} canManage />;
   return <CoverWindow item={open} onClose={onClose} />;
 };
 

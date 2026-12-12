@@ -21,6 +21,10 @@ export const useCanSeeAttention = () => {
       (route) => route === "hr-dashboard" || route === "/hr-dashboard" || route === "*"
     ) ||
     hasPermission("employees", "delete") ||
+    // HR: candidate details to check, internships ending, people leaving
+    hasPermission("hr", "manageCandidates") ||
+    hasPermission("hr", "manageInterns") ||
+    hasPermission("hr", "manageExits") ||
     hasPermission("departmentDashboard", "closeConflicts")
   );
 };

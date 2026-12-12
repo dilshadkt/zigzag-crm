@@ -14,6 +14,8 @@ const ListItem = ({ employee, onClick }) => {
           email: employee?.email,
           profile: employee?.profile,
           isOnProbation: Boolean(employee?.isOnProbation),
+          isLeaving: Boolean(employee?.isLeaving),
+          leavingOn: employee?.leavingOn || null,
         }}
       />
       <div className="grid grid-cols-3">

@@ -81,6 +81,7 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
       case "schedule_changed":
       case "leave_conflict":
       case "medical_document":
+      case "hr":
         return "/icons/calender.svg";
       case "project_update":
         return "/icons/project.svg";
@@ -130,6 +131,8 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
       case "leave_conflict":
       case "medical_document":
         return "bg-rose-100 text-rose-600";
+      case "hr":
+        return "bg-sky-100 text-sky-600";
       default:
         return "bg-gray-100 text-gray-600";
     }
@@ -202,6 +205,10 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
       case "medical_document":
         // HR: the leave page; the employee: their dashboard, to upload it
         navigate(notification.data?.link || "/vacations");
+        break;
+      case "hr":
+        // Hiring: an interview to mark, marks that came in, details to check…
+        navigate(notification.data?.link || "/interviews");
         break;
       default:
         break;

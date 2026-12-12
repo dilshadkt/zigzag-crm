@@ -70,6 +70,7 @@ const NotificationsPage = () => {
       case "schedule_changed":
       case "leave_conflict":
       case "medical_document":
+      case "hr":
         return "/icons/calender.svg";
       default:
         return "/icons/alert.svg";
@@ -149,6 +150,9 @@ const NotificationsPage = () => {
       case "leave_conflict":
       case "medical_document":
         navigate(notification.data?.link || "/vacations");
+        break;
+      case "hr":
+        navigate(notification.data?.link || "/interviews");
         break;
       default:
         break;

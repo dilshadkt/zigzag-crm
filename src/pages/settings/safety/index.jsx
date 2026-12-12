@@ -31,6 +31,7 @@ import {
   FiDollarSign,
   FiCreditCard,
   FiBookOpen,
+  FiUserPlus,
   FiGlobe
 } from "react-icons/fi";
 import { MdSecurity, MdHistory, MdDevices, MdEdit } from "react-icons/md";
@@ -161,6 +162,20 @@ const PERMISSION_CATEGORIES = {
       { key: "delete", label: "Delete Records", description: "Can delete students and enrollments for good" },
     ],
   },
+  hr: {
+    label: "HR",
+    icon: <FiUserPlus />,
+    permissions: [
+      { key: "view", label: "View HR", description: "Can see job openings, candidates, interviews, interns and exits" },
+      { key: "manageJobs", label: "Manage Jobs", description: "Can add, edit and close job openings, with their interview rounds and marking points" },
+      { key: "manageCandidates", label: "Manage Candidates", description: "Can add and edit candidates, upload resumes, move them between hiring stages, reject them and send the details form link" },
+      { key: "scheduleInterviews", label: "Schedule Interviews", description: "Can book, reschedule and cancel interviews and choose the interviewers. Interviewers can always mark their own interviews" },
+      { key: "makeOffer", label: "Make Offers", description: "Can record job offers (salary or stipend, joining date, offer letter) and whether they were accepted" },
+      { key: "convert", label: "Convert to Staff", description: "Can create a staff login from a hired candidate" },
+      { key: "manageInterns", label: "Manage Interns", description: "Can extend internships and make interns permanent staff" },
+      { key: "manageExits", label: "Manage Exits", description: "Can record resignations and terminations, run the exit checklist and finish the exit" },
+    ],
+  },
   website: {
     label: "Websites",
     icon: <FiGlobe />,
@@ -209,6 +224,7 @@ const MODULES = [
   { id: "projects", type: "route", label: "Clients", path: "/projects", icon: <FiLayout />, desc: "Clients page: client projects and their tasks.", permissionKey: "projects" },
   { id: "accounts", type: "route", label: "Accounts", path: "/accounts", icon: <FiDollarSign />, desc: "Choose which Accounts tabs this role can open, and what it can do on each.", permissionKey: "accounts" },
   { id: "academy", type: "route", label: "Academy", path: "/academy", icon: <FiBookOpen />, desc: "Students who joined a course, with batches, fees, tasks, class attendance and certificates. Students use their own portal at /student.", permissionKey: "academy" },
+  { id: "hr", type: "route", label: "HR", path: "/hr", icon: <FiUserPlus />, desc: "Hiring (job openings, candidates, interviews and marks, offers), interns and staff exits.", permissionKey: "hr" },
   { id: "website", type: "route", label: "Websites", path: "/website", icon: <FiGlobe />, desc: "Content of the public websites: blogs, pages, gallery, testimonials and more. Websites are connected in Settings > Integration.", permissionKey: "website" },
   { id: "my-payslips", type: "route", label: "My Payslips", path: "/my-payslips", icon: <FiCreditCard />, desc: "Lets people open and download their own payslips. Only approved payslips are shown, and only their own.", permissionKey: null },
   { id: "tickets", type: "route", label: "Issues", path: "/tickets", icon: <FiAlertCircle />, desc: "Issues page: raise and track issues and complaints.", permissionKey: "tickets" },
@@ -317,7 +333,7 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
     );
     // An Accounts page with no scopes only shows an error, so start with read access
     // Same for the academy: opening it with no scopes would only show an error
-    if ((routeValue === "academy" || routeValue === "website") && enabling) {
+    if ((routeValue === "academy" || routeValue === "website" || routeValue === "hr") && enabling) {
       setPermissions((prev) => {
         const anyScope = Object.values(prev[routeValue] || {}).some(Boolean);
         return anyScope ? prev : { ...prev, [routeValue]: { ...(prev[routeValue] || {}), view: true } };

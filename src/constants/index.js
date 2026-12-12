@@ -29,6 +29,7 @@ import {
   FiCreditCard,
   FiBookOpen,
   FiGlobe,
+  FiUserPlus,
 } from "react-icons/fi";
 import { MdOutlineLeaderboard, MdPayments } from "react-icons/md";
 
@@ -197,6 +198,13 @@ export const SIDE_MENU = [
     icon: FiDollarSign,
     path: "/accounts",
     routeKey: "accounts",
+  },
+  {
+    id: 23,
+    title: "HR",
+    icon: FiUserPlus,
+    path: "/hr",
+    routeKey: "hr",
   },
   {
     id: 21,

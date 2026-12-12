@@ -8,6 +8,7 @@ import { formatBreakMinutes } from "../../features/attendance/utils";
 import { useAuth } from "../../hooks/useAuth";
 import { usePermissions } from "../../hooks/usePermissions";
 import AttentionPanel from "../../components/dashboard/attention/AttentionPanel";
+import HrSummaryStrip from "../../features/hr/components/HrSummaryStrip";
 
 const SkeletonItem = ({ className }) => (
     <div className={`bg-slate-200 animate-shimmer bg-[linear-gradient(110deg,#e2e8f0,45%,#f1f5f9,55%,#e2e8f0)] bg-[length:200%_100%] rounded ${className}`} />
@@ -489,6 +490,9 @@ const HRDashboardPage = () => {
 
             {/* Leaves with work due, covers to undo (shown only to those who can act) */}
             <AttentionPanel />
+
+            {/* Hiring, interns and exits (people with HR access) */}
+            <HrSummaryStrip />
 
             {/* Filter and selector panel - compact, clean borders */}
             <div className="bg-white rounded-xl p-3 md:p-4 border border-slate-200/60 flex flex-wrap md:flex-nowrap gap-3 items-center justify-between">

@@ -27,6 +27,8 @@ import {
   getProbationTrack,
 } from "../../../utils/leaveEntitlement";
 import HandoverPanel from "../../../features/handover/HandoverPanel";
+import ProfileHr, { LeavingBadge } from "../../../features/hr/components/ProfileHr";
+import { usePermissions } from "../../../hooks/usePermissions";
 
 const getDepartmentId = (department) => {
   if (!department) return "";
@@ -65,6 +67,9 @@ const UserProfile = ({ user, disableEdit, canDelete, employeeId }) => {
   const showDeleteButton = isEmployeePage && (isAdmin || canDelete) && !isOwnProfile;
 
   const companyId = currentCompanyId || currentUser?.company;
+  const { hasPermission } = usePermissions();
+  const canViewHr = isEmployeePage && hasPermission("hr", "view");
+  const canManageExits = isEmployeePage && hasPermission("hr", "manageExits");
 
   const { data: positionsData, isLoading: positionsLoading } =
     useGetPositions(companyId);
@@ -482,12 +487,21 @@ rounded-3xl flex flex-col"
               Probation completed
             </span>
           )}
+        <LeavingBadge user={user} />
         {selectedImageFile && isEditMode && (
           <span className="text-[11px] text-[#3F8CFF] mt-1">
             New profile photo selected
           </span>
         )}
       </div>
+      {(canViewHr || canManageExits) && (
+        <ProfileHr
+          user={user}
+          canView={canViewHr}
+          canManageExits={canManageExits}
+          isOwnProfile={isOwnProfile}
+        />
+      )}
       <form
         onSubmit={handleSubmit}
         className="flex h-full flex-col px-5 py-4 md:overflow-y-auto scrollbar-hide"

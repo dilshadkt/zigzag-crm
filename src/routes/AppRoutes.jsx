@@ -26,6 +26,9 @@ const Accounts = lazy(() => import("../features/accounts"));
 const MyPayslips = lazy(() => import("../features/accounts/MyPayslips"));
 const SharedDocument = lazy(() => import("../features/accounts/SharedDocument"));
 const Academy = lazy(() => import("../features/academy"));
+const HR = lazy(() => import("../features/hr"));
+const MyInterviews = lazy(() => import("../features/hr/interviewer/MyInterviews"));
+const CandidateDetailsForm = lazy(() => import("../features/hr/public/CandidateDetailsForm"));
 const Website = lazy(() => import("../features/website"));
 const StudentLogin = lazy(() => import("../features/academy/portal/StudentLogin"));
 const StudentPortal = lazy(() => import("../features/academy/portal/StudentPortal"));
@@ -141,6 +144,8 @@ const AppRoutes = () => {
         <Route path="/student/*" element={<StudentPortal />} />
         <Route path="/verify/certificate" element={<CertificateVerify />} />
         <Route path="/verify/certificate/:number" element={<CertificateVerify />} />
+        {/* HR: the private link a candidate uses to send their details */}
+        <Route path="/candidate/details/:token" element={<CandidateDetailsForm />} />
         <Route
           path="/"
           element={
@@ -352,6 +357,10 @@ const AppRoutes = () => {
           <Route path="tickets" element={<RouteAccess><Tickets /></RouteAccess>} />
           <Route path="accounts/*" element={<RouteAccess><Accounts /></RouteAccess>} />
           <Route path="academy/*" element={<RouteAccess><Academy /></RouteAccess>} />
+          <Route path="hr/*" element={<RouteAccess><HR /></RouteAccess>} />
+          {/* Any staff member: interviews they sit on (opened from notifications) */}
+          <Route path="interviews" element={<MyInterviews />} />
+          <Route path="interviews/:id" element={<MyInterviews />} />
           <Route path="website/*" element={<RouteAccess><Website /></RouteAccess>} />
           <Route path="my-payslips" element={<RouteAccess><MyPayslips /></RouteAccess>} />
           <Route path="employees" element={<RouteAccess><Employees /></RouteAccess>} />

@@ -181,6 +181,8 @@ const RealtimeAlertsProvider = () => {
                     ? scheduleLinkRef.current
                     : notification?.type === "leave_conflict" || notification?.type === "medical_document"
                       ? notification?.data?.link || "/vacations"
+                      : notification?.type === "hr"
+                        ? notification?.data?.link || "/interviews"
                       : "/",
         tag: `notif-${notification?._id || Date.now()}`,
       });
