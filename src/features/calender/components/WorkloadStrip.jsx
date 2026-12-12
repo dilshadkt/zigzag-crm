@@ -1,10 +1,12 @@
 import { FiAlertTriangle, FiCheckCircle, FiShuffle } from "react-icons/fi";
+import { HiSparkles } from "react-icons/hi2";
 import { formatDuration } from "../../../utils/workHours";
 
 // Summary above the calendar when it is filtered to one employee: their working
 // hours and how many days from today on are over them or above the comfortable 80%.
-// Admins get a button that suggests a smoother schedule (onRebalance).
-const WorkloadStrip = ({ person, isLoading, onRebalance }) => {
+// Admins get a button that suggests a smoother schedule (onRebalance) and one
+// that plays those moves on a small calendar (onPreview).
+const WorkloadStrip = ({ person, isLoading, onRebalance, onPreview }) => {
   if (isLoading && !person) {
     return (
       <div className="px-4 py-2 border-b border-[#E6EBF5] text-xs text-gray-400">
@@ -57,6 +59,18 @@ const WorkloadStrip = ({ person, isLoading, onRebalance }) => {
         </span>
         <span className="text-gray-400">From today on</span>
       </span>
+
+      {onPreview && (
+        <button
+          type="button"
+          data-testid="rebalance-visualise"
+          onClick={onPreview}
+          title="Watch how Rebalance would move these tasks; nothing changes"
+          className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 via-fuchsia-600 to-indigo-600 px-2.5 py-1 text-xs font-semibold text-white shadow-md shadow-fuchsia-500/30 transition hover:brightness-110"
+        >
+          <HiSparkles className="animate-pulse" /> Visualise
+        </button>
+      )}
 
       {onRebalance && (
         <button

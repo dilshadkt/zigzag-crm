@@ -12,6 +12,7 @@ import {
 import LoadTimeline from "./LoadTimeline";
 import ChangeList from "./ChangeList";
 import RebalanceHistory from "./RebalanceHistory";
+import RiskCheck from "./RiskCheck";
 import { dayLabel, errorBody, errorMessage, limitsOf, plural } from "./helpers";
 import { formatDuration } from "../../../../utils/workHours";
 
@@ -64,6 +65,7 @@ const RebalancePanel = ({ userId, name, onClose }) => {
   const queryClient = useQueryClient();
   const [allowExtension, setAllowExtension] = useState(true);
   const [confirmDeadlines, setConfirmDeadlines] = useState(false);
+  const [confirmRisks, setConfirmRisks] = useState(false);
   const [applied, setApplied] = useState(null);
   const [undoingId, setUndoingId] = useState(null);
 
@@ -76,9 +78,10 @@ const RebalancePanel = ({ userId, name, onClose }) => {
   const plan = preview?.plan;
   const planKey = preview?.planKey;
 
-  // A new suggestion needs a new approval for its deadlines.
+  // A new suggestion needs a new approval for its deadlines and risks.
   useEffect(() => {
     setConfirmDeadlines(false);
+    setConfirmRisks(false);
   }, [planKey]);
 
   useEffect(() => {
@@ -94,6 +97,12 @@ const RebalancePanel = ({ userId, name, onClose }) => {
   const deadlineChanges = plan?.deadlineChanges || [];
   const unresolved = plan?.unresolved || [];
   const needsDeadlineOk = deadlineChanges.length > 0 && !confirmDeadlines;
+  const needsRiskOk = (plan?.risks || []).some((risk) => risk.needsConfirm) && !confirmRisks;
+  const blockedReason = needsRiskOk
+    ? "Check the risks first"
+    : needsDeadlineOk
+      ? "Approve the deadline changes first"
+      : undefined;
   const summary = plan?.summary;
 
   const handleApply = () => {
@@ -106,6 +115,7 @@ const RebalancePanel = ({ userId, name, onClose }) => {
         allowExtension,
         planKey,
         confirmDeadlineChanges: confirmDeadlines,
+        confirmRisks,
       },
       {
         onSuccess: (data) => {
@@ -121,6 +131,11 @@ const RebalancePanel = ({ userId, name, onClose }) => {
               ...body.preview,
             });
             toast.error(body.message || "The schedule changed. Review the updated suggestion.");
+            return;
+          }
+          if (body?.code === "RISK_CONFIRMATION_REQUIRED") {
+            setConfirmRisks(false);
+            toast.error(body.message || "Check the risks before applying.");
             return;
           }
           toast.error(errorMessage(error, "Could not apply the rebalance. Please try again."));
@@ -192,12 +207,16 @@ const RebalancePanel = ({ userId, name, onClose }) => {
   } else if (plan) {
     body = (
       <div className="space-y-6">
+        <RiskCheck plan={plan} targetName={targetName} confirmed={confirmRisks} onConfirm={setConfirmRisks} />
+
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="rebalance-summary">
           <Stat label="Days over the limit" before={summary.overDaysBefore} after={summary.overDaysAfter} testId="stat-over" />
           <Stat label="Days near the limit" before={summary.busyDaysBefore} after={summary.busyDaysAfter} testId="stat-busy" />
           <Stat
             label="Tasks moved"
-            after={`${summary.moves}${summary.pushes ? ` + ${summary.pushes} next stage${summary.pushes === 1 ? "" : "s"}` : ""}`}
+            after={`${summary.moves}${summary.pushes ? ` + ${summary.pushes} next stage${summary.pushes === 1 ? "" : "s"}` : ""}${
+              summary.broughtForward ? ` (${summary.broughtForward} sooner)` : ""
+            }`}
             testId="stat-moves"
           />
           <Stat
@@ -287,7 +306,10 @@ const RebalancePanel = ({ userId, name, onClose }) => {
         )}
 
         {changes.length > 0 ? (
-          <Section title="Suggested changes" hint="moves go later only, within each task's deadline unless approved above">
+          <Section
+            title="Suggested changes"
+            hint="work with the most spare time before its deadline moves later; tight work keeps its day or is done sooner"
+          >
             <ChangeList
               changes={changes}
               before={plan.before}
@@ -376,14 +398,18 @@ const RebalancePanel = ({ userId, name, onClose }) => {
               type="button"
               data-testid="rebalance-apply"
               onClick={handleApply}
-              disabled={!changes.length || needsDeadlineOk || applyMutation.isPending || previewQuery.isFetching}
-              title={needsDeadlineOk ? "Approve the deadline changes first" : undefined}
+              disabled={
+                !changes.length || needsDeadlineOk || needsRiskOk || applyMutation.isPending || previewQuery.isFetching
+              }
+              title={blockedReason}
               className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {applyMutation.isPending
                 ? "Applying…"
                 : changes.length
-                  ? `Apply ${plural(changes.length, "change")}`
+                  ? plan?.verdict === "partial"
+                    ? `Apply partial fix (${plural(changes.length, "change")})`
+                    : `Apply ${plural(changes.length, "change")}`
                   : "Nothing to apply"}
             </button>
           )}

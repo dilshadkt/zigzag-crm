@@ -21,6 +21,7 @@ import {
 import UnscheduledTasksModal from "./components/UnscheduledTasksModal";
 import WorkloadStrip from "./components/WorkloadStrip";
 import RebalancePanel from "./components/rebalance/RebalancePanel";
+import MovePreview from "./components/rebalance/MovePreview";
 import { useGetDailyLoad } from "./api";
 import AddTask from "../../components/projects/addTask";
 import {
@@ -65,6 +66,7 @@ const Calendar = () => {
   // Rebalancing moves other people's work: same rule as the server
   const canRebalance = user?.role === "company-admin" || isPrivilegedUser;
   const [rebalanceOpen, setRebalanceOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   // Default to current month
   const [currentDate, setCurrentDate] = useState(() => new Date());
@@ -327,6 +329,7 @@ const Calendar = () => {
             person={loadPerson}
             isLoading={isLoadLoading}
             onRebalance={canRebalance ? () => setRebalanceOpen(true) : undefined}
+            onPreview={canRebalance ? () => setPreviewOpen(true) : undefined}
           />
         )}
         {/* Calendar Grid */}
@@ -365,6 +368,19 @@ const Calendar = () => {
         showProjectSelection={true}
         initialValues={taskStartValues}
       />
+
+      {previewOpen && loadEmployeeId && (
+        <MovePreview
+          key={loadEmployeeId}
+          userId={loadEmployeeId}
+          name={loadPerson?.name}
+          onClose={() => setPreviewOpen(false)}
+          onReview={() => {
+            setPreviewOpen(false);
+            setRebalanceOpen(true);
+          }}
+        />
+      )}
 
       {rebalanceOpen && loadEmployeeId && (
         <RebalancePanel

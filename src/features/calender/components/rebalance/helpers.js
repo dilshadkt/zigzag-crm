@@ -33,11 +33,38 @@ export const changeReason = (change, targetName, titleOf) => {
   if (change.kind === "push") {
     return `Moved with "${titleOf(change.causedBy) || "an earlier stage"}" to keep the stage order`;
   }
+  if (change.reasonCode === "urgent_first") {
+    return "Its deadline is close, so it goes ahead of work that has more time";
+  }
+  if (change.reasonCode === "makes_room") {
+    return `Has time to spare: makes room for "${titleOf(change.causedBy) || "urgent work"}"`;
+  }
   const day = dayLabel(change.overloadedDay);
-  return change.reasonCode === "over_limit"
-    ? `${targetName} had more work than their hours on ${day}`
-    : `${targetName} was above a comfortable load on ${day}`;
+  const why =
+    change.reasonCode === "over_limit"
+      ? `${targetName} had more work than their hours on ${day}`
+      : `${targetName} was above a comfortable load on ${day}`;
+  if (change.direction === "earlier") return `${why}. Its deadline is close, so it is done sooner instead of later`;
+  return why;
 };
+
+// "3 spare days before the deadline", "no spare day", "1 day short"
+export const spareText = (spare) => {
+  if (spare === null || spare === undefined) return "no deadline";
+  if (spare > 0) return `${plural(spare, "spare day")} before the deadline`;
+  if (spare === 0) return "no spare day before the deadline";
+  return `${plural(-spare, "working day")} short of the deadline`;
+};
+
+export const STATUS_LABELS = {
+  todo: "to do",
+  "in-progress": "in progress",
+  "re-work": "in rework",
+  "on-hold": "on hold",
+  paused: "paused",
+};
+
+export const names = (people = []) => people.filter(Boolean).join(", ") || "someone";
 
 // The person's working minutes and comfortable load, read from the plan's days.
 export const limitsOf = (person) => {
