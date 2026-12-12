@@ -92,14 +92,19 @@ export const leaveUsedInYear = (vacations, year) => {
 };
 
 // The first year where the request needs more days than are left, or null.
-// A null limit means unlimited.
-export const findExceededBalance = ({ request, limit, others }) => {
+// A null limit means unlimited. `previous` is the request before an edit: an edit
+// that asks for no more days than it already had is allowed.
+export const findExceededBalance = ({ request, limit, others, previous = null }) => {
   if (limit === null || limit === undefined) return null;
   const lastYear = new Date(request.endDate).getUTCFullYear();
   for (let year = new Date(request.startDate).getUTCFullYear(); year <= lastYear; year += 1) {
     const requested = leaveDaysInYear(request, year);
+    const held =
+      previous && previous.type === request.type ? leaveDaysInYear(previous, year) : 0;
+    if (requested <= held) continue;
+
     const used = leaveUsedInYear(others, year)[request.type];
-    if (requested > 0 && used + requested > limit) {
+    if (used + requested > limit) {
       return { year, limit, requested, remaining: Math.max(0, limit - used) };
     }
   }

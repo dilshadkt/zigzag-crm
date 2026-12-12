@@ -9,9 +9,22 @@ import {
 } from "date-fns";
 import { RxCross2 } from "react-icons/rx";
 import { IoIosArrowBack, IoIosArrowForward } from "react-icons/io";
-import { useGetMyVacations } from "../../../api/hooks";
+import { useGetMyVacations, useGetLeavePolicy } from "../../../api/hooks";
+import { useAuth } from "../../../hooks/useAuth";
 import { useGetEmployeeVacations } from "../hooks/useVacations";
 import { findLeaveConflict, describeLeaveConflict } from "../../../utils/leaveConflicts";
+import {
+  getLeaveLimits,
+  leaveUsedInYear,
+  findExceededBalance,
+} from "../../../utils/leaveEntitlement";
+
+const LEAVE_TYPES = [
+  { key: "vacation", label: "casual leave" },
+  { key: "sick_leave", label: "sick leave" },
+  { key: "remote_work", label: "remote work" },
+  { key: "unpaid_leave", label: "unpaid leave" },
+];
 
 // ownerEdit: the requester changing their own pending request (no admin notes)
 // employeeId: whose request this is (used to look up their other requests)
@@ -34,9 +47,10 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
   const { data: employeeVacationsData } = useGetEmployeeVacations(
     ownerEdit ? null : employeeId
   );
-  const existingRequests = ownerEdit
-    ? myVacationsData?.vacations
-    : employeeVacationsData?.vacations;
+  const records = ownerEdit ? myVacationsData : employeeVacationsData;
+  const existingRequests = records?.vacations;
+  const { user } = useAuth();
+  const { data: leavePolicy } = useGetLeavePolicy(user?.company);
   // A half-day request keeps its half only while it stays a single day
   const keepsHalfDay =
     Boolean(request?.isHalfDay) && formData.startDate === formData.endDate;
@@ -50,6 +64,43 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
   const conflictMessage = conflictingRequest
     ? describeLeaveConflict(conflictingRequest, ownerEdit)
     : "";
+
+  // Days available to this request, leaving itself out of what is already used.
+  // Rejected and cancelled requests hold no days, so editing one is not limited.
+  const isActive = ["pending", "approved"].includes(request?.status);
+  const balancesReady = Boolean(leavePolicy && records?.employee);
+  const limits = getLeaveLimits(records?.employee, leavePolicy || []);
+  const requestId = request?.id || request?._id;
+  const others = (existingRequests || []).filter((v) => (v._id || v.id) !== requestId);
+  const used = leaveUsedInYear(others, new Date(formData.startDate).getUTCFullYear());
+  const exceededFor = (type) =>
+    balancesReady && isActive
+      ? findExceededBalance({
+          request: {
+            type,
+            startDate: formData.startDate,
+            endDate: formData.endDate,
+            isHalfDay: keepsHalfDay,
+          },
+          limit: limits[type],
+          others,
+          previous: request,
+        })
+      : null;
+  const availableLabel = (type) => {
+    if (!balancesReady) return "";
+    if (limits[type] == null) return "Unlimited";
+    const left = Math.max(0, limits[type] - used[type]);
+    return `${left} ${left === 1 ? "day" : "days"} left`;
+  };
+
+  const exceeded = exceededFor(selectedType);
+  const balanceMessage = exceeded
+    ? `Not enough ${
+        LEAVE_TYPES.find((t) => t.key === selectedType)?.label
+      } left for ${exceeded.year}. Choose fewer days or another leave type.`
+    : "";
+  const blockedMessage = conflictMessage || balanceMessage;
 
   useEffect(() => {
     setFormData({
@@ -66,8 +117,8 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitError("");
-    if (conflictMessage) {
-      setSubmitError(conflictMessage);
+    if (blockedMessage) {
+      setSubmitError(blockedMessage);
       return;
     }
     setIsSubmitting(true);
@@ -250,20 +301,28 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
               <div>
                 <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 ml-1">Type</label>
                 <div className="grid grid-cols-1 gap-2">
-                  {['vacation', 'sick_leave', 'remote_work', 'unpaid_leave'].map((type) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => setSelectedType(type)}
-                      className={`py-2 px-3 rounded-xl text-[10px] font-bold transition-all capitalize text-left
-                        ${selectedType === type 
-                          ? "bg-indigo-600 text-white shadow-lg shadow-indigo-100" 
-                          : "bg-slate-50 text-slate-400 hover:text-slate-600 border border-slate-100"
-                        }`}
-                    >
-                      {type.replace("_", " ")}
-                    </button>
-                  ))}
+                  {LEAVE_TYPES.map(({ key, label }) => {
+                    // A type without enough days cannot be switched to
+                    const unavailable = selectedType !== key && Boolean(exceededFor(key));
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        disabled={unavailable}
+                        onClick={() => setSelectedType(key)}
+                        className={`py-2 px-3 rounded-xl text-[10px] font-bold transition-all capitalize flex items-center justify-between gap-2
+                          ${selectedType === key
+                            ? "bg-indigo-600 text-white shadow-lg shadow-indigo-100"
+                            : "bg-slate-50 text-slate-400 hover:text-slate-600 border border-slate-100"
+                          } disabled:opacity-40 disabled:cursor-not-allowed`}
+                      >
+                        <span>{label}</span>
+                        <span className="text-[9px] font-medium normal-case opacity-70">
+                          {availableLabel(key)}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -277,16 +336,16 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
                 />
               </div>}
 
-              {(conflictMessage || submitError) && (
+              {(blockedMessage || submitError) && (
                 <div className="p-3 bg-rose-50 border border-rose-100 rounded-xl text-rose-500 text-[10px] font-bold text-center">
-                  {conflictMessage || submitError}
+                  {blockedMessage || submitError}
                 </div>
               )}
             </div>
 
             <button
               type="submit"
-              disabled={isSubmitting || Boolean(conflictMessage)}
+              disabled={isSubmitting || Boolean(blockedMessage)}
               className="w-full mt-6 py-4 text-xs font-bold text-white bg-indigo-600 rounded-2xl hover:bg-indigo-700 disabled:opacity-50 transition-all active:scale-[0.98] shadow-lg shadow-indigo-100"
             >
               {isSubmitting ? "Updating..." : "Update Request"}
