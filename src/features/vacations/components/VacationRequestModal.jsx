@@ -13,7 +13,12 @@ import { IoIosArrowBack, IoIosArrowForward } from "react-icons/io";
 import { useAuth } from "../../../hooks/useAuth";
 import { useGetMyVacations, useGetLeavePolicy, useGetAllEmployees } from "../../../api/hooks";
 import { usePermissions } from "../../../hooks/usePermissions";
-import { getLeaveLimits, UNPAID_LEAVE_TYPE } from "../../../utils/leaveEntitlement";
+import {
+  getLeaveLimits,
+  leaveUsedInYear,
+  findExceededBalance,
+  UNPAID_LEAVE_TYPE,
+} from "../../../utils/leaveEntitlement";
 import { findLeaveConflict, describeLeaveConflict } from "../../../utils/leaveConflicts";
 
 const VacationRequestModal = ({ onClose }) => {
@@ -44,22 +49,23 @@ const VacationRequestModal = ({ onClose }) => {
   // Only fetch employees if user is an admin or HR
   const { data: employeesData } = useGetAllEmployees(canApproveVacations);
   const employeesList = canApproveVacations ? (employeesData?.employees || []) : [];
+  const { data: employeeVacationsData } = useGetEmployeeVacations(formData.employeeId);
+
+  // Quotas and probation come with the person's leave records, which are fresher
+  // than the signed-in user and the employee list
   const selectedEmployee = formData.employeeId
     ? employeesList.find((emp) => emp._id === formData.employeeId)
     : null;
-  const targetEmployee = selectedEmployee || {
-    ...user,
-    isOnProbation:
-      user?.isOnProbation || myVacationsData?.employee?.isOnProbation,
-    leaveQuotas: user?.leaveQuotas || myVacationsData?.employee?.leaveQuotas,
+  const targetRecord = formData.employeeId
+    ? employeeVacationsData?.employee
+    : myVacationsData?.employee;
+  const targetEmployee = {
+    ...(formData.employeeId ? selectedEmployee : user),
+    ...targetRecord,
   };
   const targetOnProbation = Boolean(targetEmployee?.isOnProbation);
 
   const limits = getLeaveLimits(targetEmployee, leavePolicy || []);
-  const vacationLimit = limits.vacation;
-  const sickLeaveLimit = limits.sick_leave;
-  const remoteWorkLimit = limits.remote_work;
-  const unpaidLimit = limits.unpaid_leave;
 
   useEffect(() => {
     if (targetOnProbation) {
@@ -70,18 +76,6 @@ const VacationRequestModal = ({ onClose }) => {
       );
     }
   }, [targetOnProbation]);
-
-  const { data: employeeVacationsData } = useGetEmployeeVacations(formData.employeeId);
-  // Balance counts pending requests too, so a request reserves its days.
-  const employeeVacationsSummary =
-    employeeVacationsData?.used || employeeVacationsData?.summary;
-  const myVacationsSummary = myVacationsData?.used || myVacationsData?.summary;
-
-  const usedVacation = formData.employeeId ? (employeeVacationsSummary?.vacation || 0) : (myVacationsSummary?.vacation || 0);
-  const usedSick = formData.employeeId ? (employeeVacationsSummary?.sick_leave || 0) : (myVacationsSummary?.sick_leave || 0);
-  const usedRemote = formData.employeeId ? (employeeVacationsSummary?.remote_work || 0) : (myVacationsSummary?.remote_work || 0);
-
-  const usedUnpaid = formData.employeeId ? (employeeVacationsSummary?.unpaid_leave || 0) : (myVacationsSummary?.unpaid_leave || 0);
 
   // The person's existing requests: a second request for the same day is not allowed
   const existingRequests = formData.employeeId
@@ -97,11 +91,27 @@ const VacationRequestModal = ({ onClose }) => {
     ? describeLeaveConflict(conflictingRequest, !formData.employeeId)
     : "";
 
-  const vacationBalance = vacationLimit - usedVacation;
-  const sickBalance = sickLeaveLimit - usedSick;
-  const remoteBalance = remoteWorkLimit - usedRemote;
-  const unpaidBalance =
-    unpaidLimit == null ? "∞" : unpaidLimit - usedUnpaid;
+  // Quotas are yearly: the balances shown are for the year being requested.
+  // Nothing is judged until the records and the policy have loaded.
+  const balancesReady = Boolean(leavePolicy && targetRecord);
+  const used = leaveUsedInYear(existingRequests, new Date(formData.startDate).getUTCFullYear());
+  const balanceOf = (type) =>
+    limits[type] == null ? "∞" : Math.max(0, limits[type] - used[type]);
+
+  const exceeded = balancesReady
+    ? findExceededBalance({
+        request: formData,
+        limit: limits[formData.type],
+        others: existingRequests,
+      })
+    : null;
+  const typeName = formData.type === "vacation" ? "casual leave" : formData.type.replace("_", " ");
+  const balanceMessage = exceeded
+    ? `${exceeded.remaining > 0 ? `Only ${exceeded.remaining}` : "No"} ${typeName} ${
+        exceeded.remaining === 0 || exceeded.remaining > 1 ? "days" : "day"
+      } left for ${exceeded.year}. Choose fewer days or another leave type.`
+    : "";
+  const blockedMessage = conflictMessage || balanceMessage;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -145,8 +155,8 @@ const VacationRequestModal = ({ onClose }) => {
       return;
     }
 
-    if (conflictMessage) {
-      setSubmitError(conflictMessage);
+    if (blockedMessage) {
+      setSubmitError(blockedMessage);
       setIsSubmitting(false);
       return;
     }
@@ -392,13 +402,13 @@ const VacationRequestModal = ({ onClose }) => {
                   targetOnProbation ? "grid-cols-1" : "grid-cols-2"
                 }`}>
                   {(targetOnProbation
-                    ? [{ key: UNPAID_LEAVE_TYPE, label: "unpaid leave", balance: unpaidBalance }]
+                    ? [{ key: UNPAID_LEAVE_TYPE, label: "unpaid leave" }]
                     : [
-                    { key: "vacation", label: "casual leave", balance: vacationBalance },
-                    { key: "sick_leave", label: "sick leave", balance: sickBalance },
-                    { key: "remote_work", label: "remote work", balance: remoteBalance },
-                    { key: UNPAID_LEAVE_TYPE, label: "unpaid leave", balance: unpaidBalance },
-                  ]).map(({ key, label, balance }) => (
+                    { key: "vacation", label: "casual leave" },
+                    { key: "sick_leave", label: "sick leave" },
+                    { key: "remote_work", label: "remote work" },
+                    { key: UNPAID_LEAVE_TYPE, label: "unpaid leave" },
+                  ]).map(({ key, label }) => (
                     <button
                       key={key}
                       type="button"
@@ -411,7 +421,7 @@ const VacationRequestModal = ({ onClose }) => {
                     >
                       <span>{label.replace("_", " ")}</span>
                       <span className="text-[9px] sm:text-[8px] font-medium text-slate-400 mt-0.5">
-                        ({balance} days)
+                        ({balanceOf(key)} days)
                       </span>
                     </button>
                   ))}
@@ -505,9 +515,9 @@ const VacationRequestModal = ({ onClose }) => {
                 </div>
               )}
 
-              {(conflictMessage || submitError) && (
+              {(blockedMessage || submitError) && (
                 <div className="p-3 bg-rose-50 border border-rose-100 rounded-xl text-rose-500 text-[10px] font-bold text-center">
-                  {conflictMessage || submitError}
+                  {blockedMessage || submitError}
                 </div>
               )}
             </div>
@@ -515,7 +525,7 @@ const VacationRequestModal = ({ onClose }) => {
             <div className="mt-6 sm:mt-8 hidden md:block">
               <button
                 type="submit"
-                disabled={isSubmitting || Boolean(conflictMessage)}
+                disabled={isSubmitting || Boolean(blockedMessage)}
                 className="w-full py-3.5 text-xs font-bold text-white bg-indigo-600 
                 rounded-2xl hover:bg-indigo-700 disabled:opacity-50 transition-all active:scale-[0.98] shadow-lg shadow-indigo-100"
               >
@@ -528,7 +538,7 @@ const VacationRequestModal = ({ onClose }) => {
           <div className="md:hidden shrink-0 border-t border-slate-100 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <button
               type="submit"
-              disabled={isSubmitting || Boolean(conflictMessage)}
+              disabled={isSubmitting || Boolean(blockedMessage)}
               className="w-full py-3.5 text-xs font-bold text-white bg-indigo-600
               rounded-2xl hover:bg-indigo-700 disabled:opacity-50 transition-all active:scale-[0.98] shadow-lg shadow-indigo-100"
             >

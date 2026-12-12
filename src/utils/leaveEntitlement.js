@@ -69,6 +69,43 @@ export const getLeaveLimits = (employee, leavePolicy = []) => {
   };
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const utcDay = (value) => Math.floor(new Date(value).getTime() / DAY_MS);
+
+// Days of one request inside a calendar year. Same rule as the API, which has
+// the final say (crm-api/utils/leaveEntitlement.js).
+export const leaveDaysInYear = (leave, year) => {
+  const from = Math.max(utcDay(leave.startDate), Date.UTC(year, 0, 1) / DAY_MS);
+  const to = Math.min(utcDay(leave.endDate), Date.UTC(year, 11, 31) / DAY_MS);
+  if (to < from) return 0;
+  return leave.isHalfDay ? 0.5 : to - from + 1;
+};
+
+// Days per type taken in a year; pending requests reserve their days too
+export const leaveUsedInYear = (vacations, year) => {
+  const used = { vacation: 0, sick_leave: 0, remote_work: 0, unpaid_leave: 0 };
+  (vacations || []).forEach((leave) => {
+    if (!["pending", "approved"].includes(leave.status)) return;
+    used[leave.type] += leaveDaysInYear(leave, year);
+  });
+  return used;
+};
+
+// The first year where the request needs more days than are left, or null.
+// A null limit means unlimited.
+export const findExceededBalance = ({ request, limit, others }) => {
+  if (limit === null || limit === undefined) return null;
+  const lastYear = new Date(request.endDate).getUTCFullYear();
+  for (let year = new Date(request.startDate).getUTCFullYear(); year <= lastYear; year += 1) {
+    const requested = leaveDaysInYear(request, year);
+    const used = leaveUsedInYear(others, year)[request.type];
+    if (requested > 0 && used + requested > limit) {
+      return { year, limit, requested, remaining: Math.max(0, limit - used) };
+    }
+  }
+  return null;
+};
+
 export const isPaidLeaveType = (type) => PAID_LEAVE_TYPES.includes(type);
 
 export const formatJoiningDate = (value) => {
