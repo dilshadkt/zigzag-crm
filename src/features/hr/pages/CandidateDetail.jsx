@@ -105,7 +105,7 @@ const Notes = ({ candidate }) => {
           <li key={m._id} className="group">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-semibold text-slate-700">
-                {m.by?.name || "Someone"} <span className="font-normal text-slate-400">· {fmtDateTime(m.at)}</span>
+                {m.viaWebsite ? "From the website" : m.by?.name || "Someone"} <span className="font-normal text-slate-400">· {fmtDateTime(m.at)}</span>
               </p>
               <button
                 className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-600"
