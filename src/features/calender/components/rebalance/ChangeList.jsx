@@ -113,7 +113,7 @@ const ChangeList = ({ changes, before, after, targetUserId, targetName }) => {
     report.find((p) => p.userId === targetUserId)?.days.find((d) => d.date === key);
 
   // Reordering by deadline is its own group; the rest are grouped by the day relieved
-  const isUrgency = (change) => change.reasonCode === "urgent_first" || change.reasonCode === "makes_room";
+  const isUrgency = (change) => ["urgent_first", "makes_room", "pulled_forward"].includes(change.reasonCode);
   const urgency = changes.filter(isUrgency);
   const groups = urgency.length ? [{ day: "urgent", urgent: true, items: urgency }] : [];
   changes

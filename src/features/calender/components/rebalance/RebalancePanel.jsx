@@ -58,12 +58,12 @@ const stuckText = ({ notToDo, noFreeDay }) =>
 
 /**
  * Suggests a smoother schedule for one employee from today on and applies it
- * once an admin approves. Nothing changes before "Apply". Moving a main task
- * deadline needs its own tick, or the plan can be made without moving any.
+ * once an admin approves. Nothing changes before "Apply". Main task deadlines
+ * stay where they are unless the admin allows changes, and then needs a tick.
  */
 const RebalancePanel = ({ userId, name, onClose }) => {
   const queryClient = useQueryClient();
-  const [allowExtension, setAllowExtension] = useState(true);
+  const [allowExtension, setAllowExtension] = useState(false);
   const [confirmDeadlines, setConfirmDeadlines] = useState(false);
   const [confirmRisks, setConfirmRisks] = useState(false);
   const [applied, setApplied] = useState(null);

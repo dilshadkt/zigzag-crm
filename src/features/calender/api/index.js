@@ -5,8 +5,8 @@ import { format } from "date-fns";
 // --- Workload rebalance (admins) --------------------------------------------------
 
 // A suggested schedule for one employee from today on. Nothing changes until
-// it is applied. allowExtension=false plans without moving any main deadline.
-export const useRebalancePreview = ({ userId, allowExtension = true, enabled = true }) =>
+// it is applied. Main task deadlines move only with allowExtension=true.
+export const useRebalancePreview = ({ userId, allowExtension = false, enabled = true }) =>
   useQuery({
     queryKey: ["rebalancePreview", userId, allowExtension],
     queryFn: () =>

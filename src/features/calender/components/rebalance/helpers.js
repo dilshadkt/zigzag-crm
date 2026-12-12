@@ -30,6 +30,9 @@ export const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 
 
 // "Fayas K was over the daily limit on Tue 8 Dec" and similar, for one change.
 export const changeReason = (change, targetName, titleOf) => {
+  if (change.reasonCode === "pulled_forward") {
+    return `Done sooner so "${titleOf(change.causedBy) || "a later stage"}", which comes after it, can meet the deadline`;
+  }
   if (change.kind === "push") {
     return `Moved with "${titleOf(change.causedBy) || "an earlier stage"}" to keep the stage order`;
   }

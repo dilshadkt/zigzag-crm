@@ -70,6 +70,14 @@ const RiskText = ({ risk, targetName }) => {
           {dayLabel(risk.deadline)}). Any delay now makes the main task late.
         </>
       );
+    case "pulled_earlier":
+      return (
+        <>
+          <Quote>{risk.title}</Quote>
+          {inTask(risk)} ({names(risk.people)}) is brought forward from {dayLabel(risk.fromDate)} to{" "}
+          {dayLabel(risk.toDate)}, so a later stage can meet the deadline. Check it can be done that soon.
+        </>
+      );
     case "waits_for_previous":
       return (
         <>
