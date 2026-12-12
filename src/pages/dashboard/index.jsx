@@ -17,6 +17,7 @@ import CompanyProgressStats from "../../components/dashboard/companyProgressStat
 import DashboardProjects from "../../components/dashboard/dashboardProjects";
 import CompletionTrendChart from "../../components/dashboard/performanceChart";
 import ActionRequiredBanner from "../../components/dashboard/ActionRequiredBanner";
+import MedicalDocumentReminder from "../../components/dashboard/MedicalDocumentReminder";
 import AIAssistant from "../../components/dashboard/AIAssistant";
 import VirtualOfficeButton from "../../components/dashboard/virtualOffice/VirtualOfficeButton";
 
@@ -184,6 +185,9 @@ const Dashboard = () => {
         )}
 
       <ActionRequiredBanner />
+
+      {/* Long sick leave waiting for the employee's medical document */}
+      <MedicalDocumentReminder />
 
       {/* Progress Stats Section - Show different components based on user role and permissions */}
       <div className="w-full ">

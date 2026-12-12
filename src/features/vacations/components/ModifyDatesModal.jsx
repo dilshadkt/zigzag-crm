@@ -17,6 +17,9 @@ import {
   getLeaveLimits,
   leaveUsedInYear,
   findExceededBalance,
+  needsMedicalDocument,
+  medicalDocumentState,
+  SICK_LEAVE_DOCUMENT_AFTER_DAYS,
 } from "../../../utils/leaveEntitlement";
 
 const LEAVE_TYPES = [
@@ -33,6 +36,7 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
     startDate: format(new Date(request?.startDate || new Date()), "yyyy-MM-dd"),
     endDate: format(new Date(request?.endDate || new Date()), "yyyy-MM-dd"),
     notes: request?.notes || "",
+    reason: request?.reason || "",
   });
   const [selectionMode, setSelectionMode] = useState("start");
   const [currentMonth, setCurrentMonth] = useState(
@@ -100,13 +104,41 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
         LEAVE_TYPES.find((t) => t.key === selectedType)?.label
       } left for ${exceeded.year}. Choose fewer days or another leave type.`
     : "";
-  const blockedMessage = conflictMessage || balanceMessage;
+  // Long sick leave needs a medical document. Approved leave cannot be changed
+  // into one that is missing it (the API refuses the same), unless it was
+  // approved before the rule and already needed one.
+  const edited = {
+    type: selectedType,
+    startDate: formData.startDate,
+    endDate: formData.endDate,
+    isHalfDay: keepsHalfDay,
+    medicalDocument: request?.medicalDocument || null,
+  };
+  const docState = medicalDocumentState(edited);
+  const docMissing = docState === "missing" || docState === "rejected";
+  const grandfathered = request?.status === "approved" && needsMedicalDocument(request);
+  const medicalMessage =
+    request?.status === "approved" && docMissing && !grandfathered
+      ? `Sick leave of more than ${SICK_LEAVE_DOCUMENT_AFTER_DAYS} days needs a medical document. Keep it to ${SICK_LEAVE_DOCUMENT_AFTER_DAYS} days or choose another leave type.`
+      : "";
+  const medicalHint =
+    !medicalMessage && docMissing && request?.status === "pending"
+      ? `Sick leave of more than ${SICK_LEAVE_DOCUMENT_AFTER_DAYS} days can be approved only after a medical document is uploaded.`
+      : "";
+
+  const blockedMessage = conflictMessage || balanceMessage || medicalMessage;
+
+  // The requester writes the reason. An admin only fills one in when it is missing.
+  const hadReason = Boolean(request?.reason?.trim());
+  const reasonLocked = !ownerEdit && hadReason;
+  const reasonMissing = !formData.reason.trim();
 
   useEffect(() => {
     setFormData({
       startDate: format(new Date(request?.startDate || new Date()), "yyyy-MM-dd"),
       endDate: format(new Date(request?.endDate || new Date()), "yyyy-MM-dd"),
       notes: request?.notes || "",
+      reason: request?.reason || "",
     });
     setCurrentMonth(new Date(request?.startDate || new Date()));
     setSelectedType(request?.type || "vacation");
@@ -121,6 +153,10 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
       setSubmitError(blockedMessage);
       return;
     }
+    if (reasonMissing) {
+      setSubmitError("Please give a reason for the leave request.");
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -128,6 +164,7 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
         startDate: new Date(formData.startDate).toISOString(),
         endDate: new Date(formData.endDate).toISOString(),
         type: selectedType,
+        ...(reasonLocked ? {} : { reason: formData.reason.trim() }),
         // The list does not carry existing notes, so only send them when edited
         ...(ownerEdit || formData.notes === (request?.notes || "") ? {} : { notes: formData.notes }),
       });
@@ -234,7 +271,7 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
 
   return (
     <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-[60] p-4 transition-all">
-      <div className="bg-white rounded-[32px] p-6 md:p-8 w-full max-w-xl shadow-2xl shadow-slate-200/50 animate-in fade-in zoom-in duration-200 overflow-visible">
+      <div className="bg-white rounded-[32px] p-6 md:p-8 w-full max-w-xl shadow-2xl shadow-slate-200/50 animate-in fade-in zoom-in duration-200 max-h-[95vh] overflow-y-auto">
         <div className="flex justify-between items-center mb-6">
           <div>
             <h2 className="text-xl font-bold text-slate-800 tracking-tight">Modify Request</h2>
@@ -326,15 +363,35 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
                 </div>
               </div>
 
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 ml-1">
+                  Reason {!reasonLocked && <span className="text-rose-500">*</span>}
+                </label>
+                <textarea
+                  value={formData.reason}
+                  onChange={(e) => setFormData(prev => ({ ...prev, reason: e.target.value }))}
+                  readOnly={reasonLocked}
+                  required
+                  placeholder="Why is this leave needed?"
+                  className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-xs focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all outline-none min-h-[70px] resize-none font-medium text-slate-600 read-only:opacity-60"
+                />
+              </div>
+
               {!ownerEdit && <div>
                 <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 ml-1">Admin Notes</label>
                 <textarea
                   value={formData.notes}
                   onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
                   placeholder="Notes for employee..."
-                  className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-xs focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all outline-none min-h-[100px] resize-none font-medium text-slate-600"
+                  className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-xs focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all outline-none min-h-[70px] resize-none font-medium text-slate-600"
                 />
               </div>}
+
+              {medicalHint && (
+                <div className="p-3 bg-amber-50 border border-amber-100 rounded-xl text-amber-700 text-[10px] font-bold text-center">
+                  {medicalHint}
+                </div>
+              )}
 
               {(blockedMessage || submitError) && (
                 <div className="p-3 bg-rose-50 border border-rose-100 rounded-xl text-rose-500 text-[10px] font-bold text-center">
@@ -345,7 +402,7 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
 
             <button
               type="submit"
-              disabled={isSubmitting || Boolean(blockedMessage)}
+              disabled={isSubmitting || Boolean(blockedMessage) || reasonMissing}
               className="w-full mt-6 py-4 text-xs font-bold text-white bg-indigo-600 rounded-2xl hover:bg-indigo-700 disabled:opacity-50 transition-all active:scale-[0.98] shadow-lg shadow-indigo-100"
             >
               {isSubmitting ? "Updating..." : "Update Request"}

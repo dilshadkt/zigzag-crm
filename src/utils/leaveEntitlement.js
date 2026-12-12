@@ -111,6 +111,29 @@ export const findExceededBalance = ({ request, limit, others, previous = null })
   return null;
 };
 
+// Sick leave longer than this needs a medical document before HR can approve it.
+// Same rule as the API (crm-api/utils/leaveEntitlement.js needsMedicalDocument).
+export const SICK_LEAVE_DOCUMENT_AFTER_DAYS = 2;
+
+export const needsMedicalDocument = (leave) => {
+  if (!leave || leave.type !== "sick_leave" || leave.isHalfDay) return false;
+  return utcDay(leave.endDate) - utcDay(leave.startDate) + 1 > SICK_LEAVE_DOCUMENT_AFTER_DAYS;
+};
+
+// null when none is needed, else "missing", "submitted", "rejected" or "accepted"
+export const medicalDocumentState = (leave) => {
+  if (!needsMedicalDocument(leave)) return null;
+  return leave.medicalDocument ? leave.medicalDocument.status || "submitted" : "missing";
+};
+
+// Whether HR who decides on leave: same people as the API's canReviewLeave
+export const canReviewLeave = (user, hasPermission) =>
+  user?.role === "company-admin" ||
+  hasPermission("vacations", "approve") ||
+  (user?.positionDetails?.allowedRoutes || []).some(
+    (route) => route === "hr-dashboard" || route === "/hr-dashboard" || route === "*"
+  );
+
 export const isPaidLeaveType = (type) => PAID_LEAVE_TYPES.includes(type);
 
 export const formatJoiningDate = (value) => {

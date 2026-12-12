@@ -16,6 +16,10 @@ export const useCanSeeAttention = () => {
   return (
     (hasPermission("tasks", "create") && hasPermission("tasks", "edit")) ||
     hasPermission("vacations", "approve") ||
+    // HR checks medical documents for long sick leave
+    (user.positionDetails?.allowedRoutes || []).some(
+      (route) => route === "hr-dashboard" || route === "/hr-dashboard" || route === "*"
+    ) ||
     hasPermission("employees", "delete") ||
     hasPermission("departmentDashboard", "closeConflicts")
   );

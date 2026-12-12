@@ -14,6 +14,8 @@ import {
   getLeaveCoverApi,
   applyLeaveCoverApi,
   undoLeaveCoverApi,
+  uploadMedicalDocumentApi,
+  rejectMedicalDocumentApi,
 } from "../api/vacationApi";
 
 export const useGetEmployeeVacations = (employeeId, month, year, options = {}) => {
@@ -74,6 +76,22 @@ function refreshVacationQueries(queryClient) {
     "attention",
   ].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
 }
+
+export const useUploadMedicalDocument = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: uploadMedicalDocumentApi,
+    onSuccess: () => refreshVacationQueries(queryClient),
+  });
+};
+
+export const useRejectMedicalDocument = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: rejectMedicalDocumentApi,
+    onSuccess: () => refreshVacationQueries(queryClient),
+  });
+};
 
 export const useUpdateMyVacationRequest = () => {
   const queryClient = useQueryClient();

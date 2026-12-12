@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { FiAlertTriangle, FiCalendar, FiChevronDown, FiChevronUp, FiRotateCcw, FiShuffle, FiUserMinus, FiUserX, FiUsers, FiX } from "react-icons/fi";
+import { FiAlertTriangle, FiCalendar, FiChevronDown, FiChevronUp, FiFileText, FiRotateCcw, FiShuffle, FiUserMinus, FiUserX, FiUsers, FiX } from "react-icons/fi";
 import { useAttention, useCanSeeAttention } from "./api";
 import { formatHoursShort } from "../../../utils/workHours";
 import RebalancePanel from "../../../features/calender/components/rebalance/RebalancePanel";
 import LeaveCoverPanel from "../../../features/vacations/components/LeaveCoverPanel";
 import MonthPlannerPanel from "../../../features/monthPlanner/MonthPlannerPanel";
 import HandoverPanel from "../../../features/handover/HandoverPanel";
+import MedicalReviewWindow from "../../../features/vacations/components/MedicalReviewWindow";
 
 // "Needs your attention" on the dashboard: each row says what is wrong and
 // opens the tool that fixes it, here on the dashboard.
@@ -27,6 +28,30 @@ const TONE = {
 };
 
 const describe = (item) => {
+  if (item.kind === "medical_document") {
+    const leave = `sick leave ${rangeLabel(item.startKey, item.endKey)} (${plural(item.days, "day")})`;
+    if (item.docState === "submitted") {
+      return {
+        tone: "amber",
+        Icon: FiFileText,
+        title: `${item.name} sent a medical document for ${leave}`,
+        detail: "Check it, then approve the leave or ask for another document",
+        action: "Check document",
+        ActionIcon: FiFileText,
+      };
+    }
+    return {
+      tone: "indigo",
+      Icon: FiFileText,
+      title: `${item.name}'s ${leave} is waiting for a medical document`,
+      detail:
+        item.docState === "rejected"
+          ? "You asked for another document · it can be approved once a new one is uploaded"
+          : "It can be approved once they upload one, or you upload it for them",
+      action: "Open",
+      ActionIcon: FiFileText,
+    };
+  }
   if (item.kind === "former_employee") {
     const parts = [];
     if (item.rules) parts.push(`${plural(item.rules, "recurring task")} still created for them`);
@@ -282,6 +307,7 @@ const Opened = ({ open, onClose }) => {
   if (open.kind === "overload") return <RebalancePanel key={open.userId} userId={open.userId} name={open.name} onClose={onClose} />;
   if (open.kind === "month_plan") return <MonthPlannerPanel month={open.month} onClose={onClose} />;
   if (open.kind === "former_employee") return <HandoverPanel employeeId={open.userId} name={open.name} onClose={onClose} />;
+  if (open.kind === "medical_document") return <MedicalReviewWindow item={open} onClose={onClose} />;
   return <CoverWindow item={open} onClose={onClose} />;
 };
 

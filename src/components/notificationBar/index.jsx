@@ -80,6 +80,7 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
         return "/icons/clock.svg";
       case "schedule_changed":
       case "leave_conflict":
+      case "medical_document":
         return "/icons/calender.svg";
       case "project_update":
         return "/icons/project.svg";
@@ -127,6 +128,7 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
       case "schedule_changed":
         return "bg-indigo-100 text-indigo-600";
       case "leave_conflict":
+      case "medical_document":
         return "bg-rose-100 text-rose-600";
       default:
         return "bg-gray-100 text-gray-600";
@@ -195,6 +197,10 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
         break;
       case "leave_conflict":
         // Admins and HR: the leave page; a department head: their dashboard
+        navigate(notification.data?.link || "/vacations");
+        break;
+      case "medical_document":
+        // HR: the leave page; the employee: their dashboard, to upload it
         navigate(notification.data?.link || "/vacations");
         break;
       default:

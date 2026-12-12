@@ -69,6 +69,7 @@ const NotificationsPage = () => {
         return "/icons/alert.svg";
       case "schedule_changed":
       case "leave_conflict":
+      case "medical_document":
         return "/icons/calender.svg";
       default:
         return "/icons/alert.svg";
@@ -96,6 +97,7 @@ const NotificationsPage = () => {
       case "schedule_changed":
         return "bg-indigo-100 text-indigo-600";
       case "leave_conflict":
+      case "medical_document":
         return "bg-rose-100 text-rose-600";
       default:
         return "bg-gray-100 text-gray-600";
@@ -145,6 +147,7 @@ const NotificationsPage = () => {
         navigate(scheduleLink);
         break;
       case "leave_conflict":
+      case "medical_document":
         navigate(notification.data?.link || "/vacations");
         break;
       default:

@@ -4,6 +4,8 @@ import { FaCheck, FaTimes, FaEdit } from "react-icons/fa";
 import { format, differenceInCalendarDays } from "date-fns";
 import ApprovalMenu from "./ApprovalMenu";
 import ModifyDatesModal from "./ModifyDatesModal";
+import MedicalDocumentBox from "./MedicalDocumentBox";
+import { medicalDocumentState } from "../../../utils/leaveEntitlement";
 import OverlappingTasks from "./OverlappingTasks";
 import { useGetEmployeeVacations } from "../hooks/useVacations";
 
@@ -60,6 +62,7 @@ const mapEmployeeVacations =(vacations = []) =>
     isHalfDay: vacation.isHalfDay || false,
     halfDayType: vacation.halfDayType || null,
     reason: vacation.reason,
+    medicalDocument: vacation.medicalDocument || null,
     createdAt: vacation.createdAt || null,
     decidedAt: vacation.decidedAt || null,
     approvedByName:
@@ -110,10 +113,36 @@ const VacationCard = ({
     : [...pendingRequests, ...otherRequests.slice(0, 2)];
   const hasMoreRequests = item.hasMoreRequests || otherRequests.length > 2;
 
+  const hasReason = (request) => Boolean(request?.reason?.trim());
+  // Long sick leave waits for a medical document (missing, or HR asked for another)
+  const waitsForDocument = (request) =>
+    ["missing", "rejected"].includes(medicalDocumentState(request));
+  const approveBlock = (request) =>
+    !hasReason(request)
+      ? "No reason given"
+      : waitsForDocument(request)
+        ? "Waiting for the medical document"
+        : "";
+
+  // The API's reason for refusing (no reason given, not enough days, ...)
+  const showError = (error, fallback) =>
+    window.alert(error?.response?.data?.message || fallback);
+
   const handleApprove = async (requestId) => {
+    const request = vacationRequests.find((req) => req.id === requestId);
+    if (!hasReason(request)) {
+      window.alert("This leave request has no reason, so it cannot be approved. Add a reason to it first, or reject it.");
+      return;
+    }
+    if (waitsForDocument(request)) {
+      window.alert("Sick leave of more than 2 days needs a medical document before it can be approved. Upload it for the employee, or change the leave type.");
+      return;
+    }
     setProcessingId(requestId);
     try {
       await updateStatus({ vacationId: requestId, status: "approved" });
+    } catch (error) {
+      showError(error, "Could not approve this leave request. Please try again.");
     } finally {
       setProcessingId(null);
     }
@@ -123,6 +152,8 @@ const VacationCard = ({
     setProcessingId(requestId);
     try {
       await updateStatus({ vacationId: requestId, status: "rejected" });
+    } catch (error) {
+      showError(error, "Could not reject this leave request. Please try again.");
     } finally {
       setProcessingId(null);
     }
@@ -135,6 +166,8 @@ const VacationCard = ({
     setProcessingId(requestId);
     try {
       await updateStatus({ vacationId: requestId, status: "cancelled" });
+    } catch (error) {
+      showError(error, "Could not cancel this leave request. Please try again.");
     } finally {
       setProcessingId(null);
     }
@@ -149,6 +182,8 @@ const VacationCard = ({
     setProcessingId(requestId);
     try {
       await onCancelMyRequest(requestId);
+    } catch (error) {
+      showError(error, "Could not cancel this leave request. Please try again.");
     } finally {
       setProcessingId(null);
     }
@@ -302,6 +337,17 @@ const VacationCard = ({
                       {request.reason}
                     </p>
                   )}
+                  {request.status === "pending" && !hasReason(request) && (
+                    <p className="text-[10px] font-semibold text-rose-500 leading-snug">
+                      No reason given, so this cannot be approved.
+                    </p>
+                  )}
+
+                  <MedicalDocumentBox
+                    request={request}
+                    canUpload={isOwnCard || canApproveVacations}
+                    canReview={canApproveVacations}
+                  />
 
                   {/* Overlapping Tasks integration */}
                   <OverlappingTasks vacationId={request.id} canPlanCover={canApproveVacations} />
@@ -312,9 +358,9 @@ const VacationCard = ({
                     <div className="flex items-center gap-1">
                       <button
                         onClick={() => handleApprove(request.id)}
-                        disabled={processingId === request.id}
+                        disabled={processingId === request.id || Boolean(approveBlock(request))}
                         className="w-7 h-7 rounded-lg bg-emerald-500 text-white flex items-center justify-center hover:bg-emerald-600 shadow-sm shadow-emerald-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                        title="Approve"
+                        title={approveBlock(request) || "Approve"}
                       >
                         {processingId === request.id ? (
                           <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />

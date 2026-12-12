@@ -9,6 +9,8 @@ import {
   parseISO,
 } from "date-fns";
 import { RxCross2 } from "react-icons/rx";
+import { FiFileText, FiUpload } from "react-icons/fi";
+import { toast } from "react-hot-toast";
 import { IoIosArrowBack, IoIosArrowForward } from "react-icons/io";
 import { useAuth } from "../../../hooks/useAuth";
 import { useGetMyVacations, useGetLeavePolicy, useGetAllEmployees } from "../../../api/hooks";
@@ -17,8 +19,11 @@ import {
   getLeaveLimits,
   leaveUsedInYear,
   findExceededBalance,
+  needsMedicalDocument,
+  SICK_LEAVE_DOCUMENT_AFTER_DAYS,
   UNPAID_LEAVE_TYPE,
 } from "../../../utils/leaveEntitlement";
+import { MEDICAL_ACCEPT, medicalFileProblem } from "./MedicalDocumentBox";
 import { findLeaveConflict, describeLeaveConflict } from "../../../utils/leaveConflicts";
 
 const VacationRequestModal = ({ onClose }) => {
@@ -36,6 +41,7 @@ const VacationRequestModal = ({ onClose }) => {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [medicalFile, setMedicalFile] = useState(null);
 
   const createVacationMutation = useCreateVacationRequest();
 
@@ -113,6 +119,11 @@ const VacationRequestModal = ({ onClose }) => {
     : "";
   const blockedMessage = conflictMessage || balanceMessage;
 
+  // Long sick leave is approved only with a medical document: it can come now
+  // or later from the dashboard
+  const needsDocument = needsMedicalDocument(formData);
+  const canAttachDocument = formData.type === "sick_leave";
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({
@@ -161,9 +172,17 @@ const VacationRequestModal = ({ onClose }) => {
       return;
     }
 
+    const fileProblem = canAttachDocument ? medicalFileProblem(medicalFile) : "";
+    if (fileProblem) {
+      setSubmitError(fileProblem);
+      setIsSubmitting(false);
+      return;
+    }
+
     try {
       await createVacationMutation.mutateAsync({
         ...formData,
+        medicalDocument: canAttachDocument && medicalFile ? medicalFile : undefined,
         startDate: new Date(formData.startDate).toISOString(),
         endDate: new Date(formData.endDate).toISOString(),
         reason: formData.reason.trim(),
@@ -172,6 +191,14 @@ const VacationRequestModal = ({ onClose }) => {
         isHalfDay: formData.isHalfDay,
         halfDayType: formData.isHalfDay ? formData.halfDayType : null,
       });
+      if (needsDocument && !medicalFile) {
+        toast(
+          formData.employeeId
+            ? "Saved as waiting: it can be approved once a medical document is uploaded."
+            : "Leave requested. Upload your medical document from the dashboard so HR can approve it.",
+          { icon: "📄", duration: 6000 }
+        );
+      }
       onClose();
     } catch (error) {
       console.error("Error creating vacation request:", error);
@@ -439,6 +466,51 @@ const VacationRequestModal = ({ onClose }) => {
                   className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-xs focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all outline-none min-h-[80px] sm:min-h-[90px] resize-none font-medium text-slate-600"
                 />
               </div>
+
+              {canAttachDocument && (needsDocument || medicalFile) && (
+                <div
+                  className="p-3 rounded-2xl border border-amber-100 bg-amber-50/60"
+                  data-testid="medical-notice"
+                >
+                  <p className="text-[11px] font-bold text-amber-700 flex items-center gap-1.5">
+                    <FiFileText className="w-3.5 h-3.5 shrink-0" /> Medical document
+                    {needsDocument && <span className="text-rose-500">*</span>}
+                  </p>
+                  {needsDocument && (
+                    <p className="text-[10px] font-medium text-amber-700/80 mt-0.5 leading-snug">
+                      Sick leave of more than {SICK_LEAVE_DOCUMENT_AFTER_DAYS} days is approved only after HR
+                      checks a medical document. Attach it now, or upload it later from the dashboard.
+                    </p>
+                  )}
+                  <label className="mt-2 flex items-center gap-2 cursor-pointer rounded-xl bg-white border border-amber-100 px-3 py-2 text-[11px] font-semibold text-slate-600 hover:border-indigo-200">
+                    <FiUpload className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                    <span className="truncate">{medicalFile ? medicalFile.name : "Choose PDF or photo"}</span>
+                    <input
+                      type="file"
+                      accept={MEDICAL_ACCEPT}
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] || null;
+                        e.target.value = "";
+                        setSubmitError(medicalFileProblem(file));
+                        setMedicalFile(file);
+                      }}
+                    />
+                  </label>
+                  {medicalFile && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMedicalFile(null);
+                        setSubmitError("");
+                      }}
+                      className="mt-1 text-[10px] font-bold text-slate-400 hover:text-rose-500"
+                    >
+                      Remove file
+                    </button>
+                  )}
+                </div>
+              )}
 
               {isSingleDay && (
                 <div>

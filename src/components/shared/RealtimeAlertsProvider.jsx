@@ -179,7 +179,7 @@ const RealtimeAlertsProvider = () => {
                   ? "/attendance"
                   : notification?.type === "schedule_changed"
                     ? scheduleLinkRef.current
-                    : notification?.type === "leave_conflict"
+                    : notification?.type === "leave_conflict" || notification?.type === "medical_document"
                       ? notification?.data?.link || "/vacations"
                       : "/",
         tag: `notif-${notification?._id || Date.now()}`,

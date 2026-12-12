@@ -1,4 +1,16 @@
 import apiClient from "../../../api/client";
+import { openProtectedFile } from "../../academy/api/academyApi";
+
+// The medical document goes as a multipart form; everything else as JSON
+const asForm = (fields, file) => {
+  const form = new FormData();
+  Object.entries(fields).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) form.append(key, value);
+  });
+  form.append("medicalDocument", file);
+  return form;
+};
+const MULTIPART = { headers: { "Content-Type": "multipart/form-data" } };
 
 export const getEmployeeVacations = (employeeId, month, year, options = {}) => {
   const queryParams = new URLSearchParams();
@@ -46,9 +58,23 @@ export const cancelMyVacationRequestApi = (vacationId) => {
   return apiClient.post(`/vacations/${vacationId}/cancel`).then((res) => res.data);
 };
 
-export const createVacationRequestApi = (data) => {
+export const createVacationRequestApi = ({ medicalDocument, ...data }) => {
+  if (medicalDocument) {
+    return apiClient.post("/vacations", asForm(data, medicalDocument), MULTIPART).then((res) => res.data);
+  }
   return apiClient.post("/vacations", data).then((res) => res.data);
 };
+
+export const uploadMedicalDocumentApi = ({ vacationId, file }) =>
+  apiClient
+    .post(`/vacations/${vacationId}/medical-document`, asForm({}, file), MULTIPART)
+    .then((res) => res.data);
+
+export const rejectMedicalDocumentApi = ({ vacationId, note }) =>
+  apiClient.post(`/vacations/${vacationId}/medical-document/reject`, { note }).then((res) => res.data);
+
+export const openMedicalDocument = (vacationId, fileName) =>
+  openProtectedFile(apiClient, `/vacations/${vacationId}/medical-document`, { fileName });
 
 export const checkAvailabilityApi = (checks, excludeTaskId) => {
   return apiClient
