@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetTaskById,
@@ -16,7 +16,7 @@ import { processAttachments, cleanTaskData } from "../../lib/attachmentUtils";
 import TaskOverViewShimmer from "./TaskOverViewShimmer";
 
 const TaskOverView = () => {
-  const { taskId } = useParams();
+  const { taskId, projectId } = useParams();
   const queryClient = useQueryClient();
   const [showModalTask, setShowModalTask] = useState(false);
   const { activeProject: selectProject } = useProject();
@@ -71,6 +71,28 @@ const TaskOverView = () => {
   // loading shimmer
   if (isLoading) {
     return <TaskOverViewShimmer />;
+  }
+
+  // The task was deleted (or never existed, e.g. an old link): say so instead of
+  // letting the page below crash on missing data.
+  if (!taskDetails) {
+    return (
+      <section
+        className="col-span-4 flex flex-col items-center justify-center gap-3 py-24 text-center"
+        data-testid="task-not-found"
+      >
+        <h2 className="text-lg font-semibold text-gray-800">This task no longer exists</h2>
+        <p className="max-w-sm text-sm text-gray-500">
+          It may have been deleted, or the link is old. Nothing here needs your attention.
+        </p>
+        <Link
+          to={projectId ? `/projects/${projectId}` : "/projects"}
+          className="rounded-xl bg-[#3F8CFF] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2f7be8]"
+        >
+          {projectId ? "Back to the project" : "Back to projects"}
+        </Link>
+      </section>
+    );
   }
 
   return (
