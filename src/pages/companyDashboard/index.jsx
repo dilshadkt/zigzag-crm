@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import {
   MdOutlineKeyboardArrowRight,
@@ -108,8 +108,28 @@ const CompanyDashboard = () => {
     }
   }, [companyProjects, projectsError, companyId, taskMonth]);
 
-  // Ensure projects is always an array
-  const projects = Array.isArray(companyProjects) ? companyProjects : [];
+  // Live projects with work for the selected month still unfinished (planned
+  // deliverables left, or open tasks), least complete first.
+  const projects = useMemo(() => {
+    const list = Array.isArray(companyProjects) ? companyProjects : [];
+    const WORK_TYPES = ["reels", "poster", "motionPoster", "shooting", "motionGraphics"];
+    return list
+      .filter((p) => !["completed", "paused", "on-hold"].includes(p?.status))
+      .filter((p) => {
+        if (p?.monthActiveTasks > 0) return true;
+        const month = p?.workDetails?.find((d) => d.month === taskMonth);
+        if (!month) return false;
+        // `count` is what is still left to deliver
+        return [...WORK_TYPES.map((type) => month[type]), ...(month.other || [])].some(
+          (work) => work?.total > 0 && work.count > 0
+        );
+      })
+      .sort(
+        (a, b) =>
+          (a.progress || 0) - (b.progress || 0) ||
+          (b.monthActiveTasks || 0) - (a.monthActiveTasks || 0)
+      );
+  }, [companyProjects, taskMonth]);
 
   // Persist the selected date whenever it changes
   useEffect(() => {
@@ -229,7 +249,7 @@ const CompanyDashboard = () => {
       <div className="w-full grid gap-y-5 grid-cols-1 lg:grid-cols-9">
         <div className="px-1 md:px-4 md:h-[470px] pb-3 pt-3 md:pt-5 flex flex-col rounded-3xl col-span-1 lg:col-span-6 min-w-0">
           <div className="flex items-center justify-between w-full gap-2">
-            <h4 className="font-semibold text-base md:text-lg text-gray-800">Projects</h4>
+            <h4 className="font-semibold text-base md:text-lg text-gray-800">Unfinished this month</h4>
             <Link
               to="/projects-analytics"
               className="text-[#3F8CFF] text-sm cursor-pointer flex items-center gap-x-1 shrink-0"
@@ -259,7 +279,7 @@ const CompanyDashboard = () => {
             ) : (
               <div className="flex items-center justify-center h-full min-h-[100px]">
                 <p className="text-gray-500 text-center">
-                  No projects available
+                  All planned work for this month is done
                 </p>
               </div>
             )}
