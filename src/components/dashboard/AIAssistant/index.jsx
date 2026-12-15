@@ -409,6 +409,10 @@ const AIAssistant = () => {
   const [showCaptions, setShowCaptions] = useState(
     () => readSetting("aiAssistantCaptions", "0") === "1",
   );
+  // Conversation mode: the mic reopens after each spoken answer
+  const [keepListening, setKeepListening] = useState(
+    () => readSetting("aiAssistantKeepListening", "1") === "1",
+  );
   const [openMenu, setOpenMenu] = useState(null); // "options" | "model" | "language" | null
 
   const navigate = useNavigate();
@@ -452,6 +456,7 @@ const AIAssistant = () => {
     model: model || undefined,
     language,
     ttsVoice,
+    keepListening,
     // "Open the leads page": wait until the spoken reply is done, then navigate
     onActions: (actions) => {
       const nav = actions.find((a) => a.type === "navigate");
@@ -528,6 +533,14 @@ const AIAssistant = () => {
     previewVoice(value); // hear it straight away
   };
 
+  const toggleKeepListening = () => {
+    setKeepListening((v) => {
+      writeSetting("aiAssistantKeepListening", v ? "0" : "1");
+      return !v;
+    });
+    setOpenMenu(null);
+  };
+
   const toggleCaptions = () => {
     setShowCaptions((v) => {
       writeSetting("aiAssistantCaptions", v ? "0" : "1");
@@ -586,7 +599,7 @@ const AIAssistant = () => {
       className="bg-white rounded-[24px] p-4 flex flex-col min-h-[500px] h-full relative overflow-hidden"
     >
       {/* Header */}
-      <div className="flex items-center justify-between relative z-10">
+      <div className="flex items-center justify-between relative z-30">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="w-8 h-8 rounded-xl bg-[#F1FAF3] border border-[#CFEFD3] flex items-center justify-center text-[#2FAE5A] shrink-0">
             <HiOutlineSparkles size={16} />
@@ -617,7 +630,7 @@ const AIAssistant = () => {
           </button>
           <AnimatePresence>
             {openMenu === "options" && (
-              <Popover className="right-0 top-9 w-56 max-h-[340px] overflow-y-auto">
+              <Popover className="right-0 top-9 w-56 max-h-[400px] overflow-y-auto">
                 <MenuItem
                   active={voiceReplies}
                   onClick={() => {
@@ -626,6 +639,9 @@ const AIAssistant = () => {
                   }}
                 >
                   Voice replies
+                </MenuItem>
+                <MenuItem active={keepListening} onClick={toggleKeepListening}>
+                  Keep listening after replies
                 </MenuItem>
                 <MenuItem active={showCaptions} onClick={toggleCaptions}>
                   Show reply text
