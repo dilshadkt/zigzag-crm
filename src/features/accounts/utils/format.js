@@ -209,6 +209,8 @@ export const PAYMENT_METHODS = [
   { value: "card", label: "Card" },
   { value: "other", label: "Other" },
 ];
+// The methods that go through a bank account, as the bank report counts them
+export const BANK_METHODS = PAYMENT_METHODS.filter((m) => m.value !== "cash" && m.value !== "other");
 // What a payment to an investor is
 export const RETURN_KINDS = [
   { value: "profit_share", label: "Profit share" },

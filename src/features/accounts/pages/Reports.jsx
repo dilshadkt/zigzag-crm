@@ -6,8 +6,8 @@ import SalaryWarning from "../components/SalaryWarning";
 import { DivisionFilter } from "../components/Division";
 import { useAccountsContext } from "../context";
 import { useExpenseReport, useGst, usePayrollReport, usePnl, useProfitability, useReceivables, useSalesReport } from "../hooks/useAccounts";
-import { downloadCsv, fmtDate, fmtMoney, monthLabel, rangePresets } from "../utils/format";
-import { Card, DateRangeFilter, ErrorState, PageHeader, SegmentedTabs, Spinner, StatCard, Table, btnGhost } from "../components/ui";
+import { BANK_METHODS, downloadCsv, fmtDate, fmtMoney, monthLabel, rangePresets } from "../utils/format";
+import { Card, DateRangeFilter, ErrorState, PageHeader, SegmentedTabs, Spinner, StatCard, Table, btnGhost, inputCls } from "../components/ui";
 
 const Wrap = ({ q, children }) => {
   if (q.isLoading) return <Spinner />;
@@ -364,6 +364,7 @@ const Reports = () => {
   const presets = useMemo(() => rangePresets(settings?.financialYearStartMonth || 4), [settings]);
   const [tab, setTab] = useState("pnl");
   const [division, setDivision] = useState("");
+  const [method, setMethod] = useState("");
   const [range, setRange] = useState({ from: presets[3].from, to: presets[3].to });
   const tabs = REPORTS.filter((r) => (r.value === "payroll" ? permissions.reportsView || permissions.payrollView : true));
 
@@ -374,10 +375,21 @@ const Reports = () => {
         <SegmentedTabs tabs={tabs} value={tab} onChange={setTab} />
         <DivisionFilter value={division} onChange={setDivision} />
       </div>
-      {tab !== "receivables" && <div className="mb-4"><DateRangeFilter value={range} onChange={setRange} fyStartMonth={settings?.financialYearStartMonth} /></div>}
+      {tab !== "receivables" && (
+        <div className="mb-4">
+          <DateRangeFilter value={range} onChange={setRange} fyStartMonth={settings?.financialYearStartMonth}>
+            {tab === "bank" && (
+              <select className={`${inputCls} !w-auto !py-1.5 !text-xs`} value={method} onChange={(e) => setMethod(e.target.value)} aria-label="Method">
+                <option value="">All methods</option>
+                {BANK_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
+            )}
+          </DateRangeFilter>
+        </div>
+      )}
       {tab === "pnl" && <Pnl range={range} division={division} symbol={symbol} />}
       {tab === "sales" && <SalesReport range={range} division={division} symbol={symbol} />}
-      {(tab === "cash" || tab === "bank") && <CashBookReport key={tab} book={tab} range={range} division={division} />}
+      {(tab === "cash" || tab === "bank") && <CashBookReport key={tab} book={tab} range={range} division={division} method={tab === "bank" ? method : ""} />}
       {tab === "profit" && <Profitability range={range} division={division} symbol={symbol} />}
       {tab === "receivables" && <Receivables division={division} symbol={symbol} />}
       {tab === "gst" && <Gst range={range} division={division} symbol={symbol} />}

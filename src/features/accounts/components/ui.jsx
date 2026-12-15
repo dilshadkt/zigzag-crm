@@ -228,7 +228,8 @@ export const ConfirmModal = ({
 };
 
 /** Preset chips plus a custom from/to. Calls onChange({ from, to }). */
-export const DateRangeFilter = ({ value, onChange, fyStartMonth = 4, presets }) => {
+// `children` sit at the end of the same row, for a filter that goes with the dates
+export const DateRangeFilter = ({ value, onChange, fyStartMonth = 4, presets, children }) => {
   const list = presets || rangePresets(fyStartMonth);
   const active = list.find((p) => p.from === value.from && p.to === value.to)?.key;
   return (
@@ -251,6 +252,7 @@ export const DateRangeFilter = ({ value, onChange, fyStartMonth = 4, presets }) 
         <span className="text-xs text-slate-400">to</span>
         <input type="date" value={value.to} min={value.from} onChange={(e) => onChange({ ...value, to: e.target.value })} className={`${inputCls} !w-auto !py-1.5 !text-xs`} aria-label="To date" />
       </div>
+      {children}
     </div>
   );
 };

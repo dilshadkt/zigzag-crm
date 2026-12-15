@@ -166,9 +166,9 @@ const Notice = ({ children }) => (
 );
 
 /** The cash report or the bank report: every movement with a running balance. */
-const CashBookReport = ({ book, range, division = "" }) => {
+const CashBookReport = ({ book, range, division = "", method = "" }) => {
   const { symbol, permissions } = useAccountsContext();
-  const q = useCashBook(book, { ...range, division });
+  const q = useCashBook(book, { ...range, division, method });
   const [editing, setEditing] = useState(false);
   const [editRow, setEditRow] = useState(null);
   const name = book === "cash" ? "Cash" : "Bank";
@@ -212,21 +212,25 @@ const CashBookReport = ({ book, range, division = "" }) => {
   const showMethod = book === "bank";
 
   // The opening and closing balances sit in the table, as in a cash book
+  // Narrowed to one method, the balances (of the whole bank) are left out: just a total
+  const narrowed = Boolean(d.method);
   const rows = d.beforeOpening
     ? []
-    : [
-        { id: "opening", edge: "Opening balance", date: d.from, balance: d.openingBalance },
-        ...d.transactions,
-        { id: "closing", edge: "Closing balance", date: d.to, balance: d.closingBalance, receipts: d.receipts, payments: d.payments },
-      ];
+    : narrowed
+      ? [...d.transactions, { id: "closing", edge: `Total, ${methodLabel(d.method)}`, date: d.to, receipts: d.receipts, payments: d.payments }]
+      : [
+          { id: "opening", edge: "Opening balance", date: d.from, balance: d.openingBalance },
+          ...d.transactions,
+          { id: "closing", edge: "Closing balance", date: d.to, balance: d.closingBalance, receipts: d.receipts, payments: d.payments },
+        ];
 
   const exportCsv = () =>
-    downloadCsv(`${book}-report-${division || "all"}-${toInputDate(d.from)}-to-${toInputDate(d.to)}.csv`, [
+    downloadCsv(`${book}-report-${d.method ? `${d.method}-` : ""}${division || "all"}-${toInputDate(d.from)}-to-${toInputDate(d.to)}.csv`, [
       ["Date", "Particulars", "Details", "Department", "Source", "Method", "Reference", "Receipt", "Payment", "Balance"],
       ...rows.map((r) =>
         r.edge
-          ? [toInputDate(r.date), r.edge, "", "", "", "", "", r.receipts ?? "", r.payments ?? "", r.balance]
-          : [toInputDate(r.date), r.particulars, r.details, divisionLabel(r.division), SOURCES[r.source] || r.source, methodLabel(r.method), r.reference, r.direction === "in" ? r.amount : "", r.direction === "out" ? r.amount : "", r.balance]
+          ? [toInputDate(r.date), r.edge, "", "", "", "", "", r.receipts ?? "", r.payments ?? "", r.balance ?? ""]
+          : [toInputDate(r.date), r.particulars, r.details, divisionLabel(r.division), SOURCES[r.source] || r.source, methodLabel(r.method), r.reference, r.direction === "in" ? r.amount : "", r.direction === "out" ? r.amount : "", r.balance ?? ""]
       ),
     ]);
 
@@ -242,10 +246,10 @@ const CashBookReport = ({ book, range, division = "" }) => {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard label="Opening balance" value={money(d.openingBalance)} sub={d.beforeOpening ? undefined : `start of ${fmtDate(d.from)}`} />
+        <StatCard label="Opening balance" value={money(d.openingBalance)} sub={narrowed ? "whole bank, not by method" : d.beforeOpening ? undefined : `start of ${fmtDate(d.from)}`} />
         <StatCard label="Receipts" value={money(d.receipts)} sub="money in" tone="good" />
         <StatCard label="Payments" value={money(d.payments)} sub="money out" tone="warn" />
-        <StatCard label="Closing balance" value={money(d.closingBalance)} sub={d.beforeOpening ? undefined : `end of ${fmtDate(d.to)}`} tone={d.closingBalance < 0 ? "bad" : "default"} />
+        <StatCard label="Closing balance" value={money(d.closingBalance)} sub={narrowed ? "whole bank, not by method" : d.beforeOpening ? undefined : `end of ${fmtDate(d.to)}`} tone={d.closingBalance < 0 ? "bad" : "default"} />
       </div>
 
       {d.accounts?.length > 0 && (
@@ -253,7 +257,8 @@ const CashBookReport = ({ book, range, division = "" }) => {
           <b>{name} accounts{division ? ` for ${divisionLabel(division)}` : ""}:</b> {d.accounts.map((a) => `${a.name} (${divisionLabel(a.division)})`).join(", ")}
         </p>
       )}
-      {missing.length > 0 && (
+      {narrowed && <Notice>Showing {methodLabel(d.method)} only. Balances belong to the whole bank, so choose All methods to see them.</Notice>}
+      {missing.length > 0 && !narrowed && (
         <Notice>
           No opening balance is set for {name.toLowerCase()} ({missing.map(divisionLabel).join(" and ")}), so that balance counts only what is recorded here.
           {permissions.settingsEdit ? " Set one to match what you actually hold." : " Ask someone who manages accounts settings to set it."}
@@ -299,7 +304,7 @@ const CashBookReport = ({ book, range, division = "" }) => {
             ...(showMethod ? [{ key: "method", title: "Method", render: (r) => !r.edge && <span className="text-xs text-slate-600 whitespace-nowrap">{methodLabel(r.method)}</span> }] : []),
             { key: "in", title: "Receipts", align: "right", render: (r) => amountCell(r, "in") },
             { key: "out", title: "Payments", align: "right", render: (r) => amountCell(r, "out") },
-            { key: "balance", title: "Balance", align: "right", render: (r) => <span className={`font-semibold whitespace-nowrap ${r.balance < 0 ? "text-red-600" : "text-slate-800"}`}>{money(r.balance)}</span> },
+            { key: "balance", title: "Balance", align: "right", render: (r) => (r.balance == null ? "" : <span className={`font-semibold whitespace-nowrap ${r.balance < 0 ? "text-red-600" : "text-slate-800"}`}>{money(r.balance)}</span>) },
             { key: "act", title: "", align: "right", render: rowAction },
           ]}
         />
