@@ -11,6 +11,7 @@ import {
   useInvoice,
   useMarkInvoiceSent,
   useRemovePayment,
+  useRemoveSetOff,
   useRunRecurring,
   useSendInvoice,
   useSetInvoiceTemplate,
@@ -19,13 +20,14 @@ import {
   useUpdatePayment,
   useVoidInvoice,
 } from "../hooks/useAccounts";
-import { INVOICE_STATUS, PAYMENT_METHODS, divisionLabel, divisionOf, fmtDate, fmtMoney, methodLabel, toInputDate } from "../utils/format";
+import { INVOICE_STATUS, PAYMENT_METHODS, divisionLabel, divisionOf, fmtDate, fmtMoney, kindNoun, methodLabel, toInputDate } from "../utils/format";
 import { pdfName } from "../utils/pdf";
 import { resolveTemplate } from "../utils/templates";
 import { PdfButtons, TemplatePicker } from "../components/DocumentActions";
 import DocumentView from "../components/DocumentView";
 import SendDocumentModal from "../components/SendDocumentModal";
 import LinkPaymentModal from "../components/LinkPayment";
+import { SetOffModal } from "../components/SetOff";
 import { Card, ConfirmModal, ErrorState, Field, PageHeader, Spinner, StatusBadge, btnGhost, btnPrimary, btnSmall, inputCls, selectCls } from "../components/ui";
 
 // Records a payment on the invoice, or (with `payment`) changes one already on it
@@ -162,6 +164,8 @@ const InvoiceDetail = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [paymentToRemove, setPaymentToRemove] = useState(null);
   const [paymentToEdit, setPaymentToEdit] = useState(null);
+  const [setOffToRemove, setSetOffToRemove] = useState(null);
+  const removeSetOff = useRemoveSetOff();
   const unlinkPayment = useUpdatePayment("Payment unlinked from the invoice. It stays under Payments as an advance.");
 
   const send = useSendInvoice();
@@ -182,6 +186,8 @@ const InvoiceDetail = () => {
   const canLink = editable && permissions.paymentsEdit;
   const canDeleteDraft = invoice.status === "draft" && permissions.invoicesDelete;
   const canPay = editable && invoice.status !== "paid";
+  // The same person's purchase/expense bills taken off this invoice (sent invoices only)
+  const canSetOff = editable && ["sent", "partially_paid"].includes(invoice.status) && invoice.balance > 0.009 && (invoice.project || invoice.accountClient);
   const sym = invoice.currencySymbol;
   const business = settings?.business || {};
 
@@ -258,6 +264,9 @@ const InvoiceDetail = () => {
             <dl className="text-sm space-y-1.5">
               <div className="flex justify-between"><dt className="text-slate-500">Invoice total</dt><dd className="font-semibold tabular-nums">{fmtMoney(invoice.totals.payable, sym)}</dd></div>
               <div className="flex justify-between"><dt className="text-slate-500">Received</dt><dd className="tabular-nums text-emerald-600">{fmtMoney(invoice.amountPaid, sym)}</dd></div>
+              {invoice.setOffTotal > 0 && (
+                <div className="flex justify-between"><dt className="text-slate-500">Set off against their bills</dt><dd className="tabular-nums text-emerald-600">{fmtMoney(invoice.setOffTotal, sym)}</dd></div>
+              )}
               <div className="flex justify-between border-t border-slate-100 pt-1.5"><dt className="font-semibold text-slate-700">Balance due</dt><dd className={`font-bold tabular-nums ${invoice.balance > 0 && invoice.status !== "void" ? "text-slate-900" : "text-slate-400"}`}>{fmtMoney(invoice.status === "void" ? 0 : invoice.balance, sym)}</dd></div>
             </dl>
             {invoice.isOverdue && (
@@ -306,6 +315,35 @@ const InvoiceDetail = () => {
             )}
           </Card>
 
+          {(invoice.setOffs?.length > 0 || canSetOff) && (
+            <Card
+              title="Set off against their bills"
+              subtitle="Their purchase or expense bills taken off what they owe. No money moves."
+              actions={canSetOff ? <button className={btnSmall} onClick={() => setModal("setoff")}>Set off a bill</button> : undefined}
+            >
+              {invoice.setOffs?.length ? (
+                <ul className="divide-y divide-slate-100">
+                  {invoice.setOffs.map((s) => (
+                    <li key={s._id} className="py-2.5 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-800 tabular-nums">{fmtMoney(s.amount, sym)}</p>
+                        <p className="text-xs text-slate-500 truncate">
+                          {s.bill ? [kindNoun(s.bill), s.bill.description, s.bill.billNumber].filter(Boolean).join(" · ") : "Bill no longer exists"}
+                        </p>
+                        <p className="text-[11px] text-slate-400">{[fmtDate(s.date), s.bill?.vendor, s.notes].filter(Boolean).join(" · ")}</p>
+                      </div>
+                      {editable && (
+                        <button className={btnSmall} onClick={() => setSetOffToRemove(s)} aria-label={`Remove set-off of ${fmtMoney(s.amount, sym)}`}>Remove</button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-slate-400">None yet. If this client is also one of your vendors or staff, their unpaid bills can be taken off this invoice.</p>
+              )}
+            </Card>
+          )}
+
           <Card title="Activity">
             <ul className="text-xs text-slate-600 space-y-1.5">
               <li>Created {fmtDate(invoice.createdAt)}{invoice.createdBy ? ` by ${invoice.createdBy.firstName}` : ""}</li>
@@ -340,6 +378,7 @@ const InvoiceDetail = () => {
       <PaymentModal invoice={invoice} isOpen={modal === "payment"} onClose={() => setModal(null)} />
       <PaymentModal invoice={invoice} isOpen={!!paymentToEdit} payment={paymentToEdit} onClose={() => setPaymentToEdit(null)} />
       <LinkPaymentModal isOpen={modal === "link"} invoice={invoice} onClose={() => setModal(null)} />
+      <SetOffModal isOpen={modal === "setoff"} invoice={invoice} onClose={() => setModal(null)} />
       <RecurringModal invoice={invoice} isOpen={modal === "recurring"} onClose={() => setModal(null)} />
       <SendDocumentModal
         isOpen={modal === "send"}
@@ -380,6 +419,16 @@ const InvoiceDetail = () => {
         danger
         busy={removePayment.isPending}
         onConfirm={() => removePayment.mutateAsync({ id, paymentId: paymentToRemove._id }).then(() => setPaymentToRemove(null)).catch(() => {})}
+      />
+      <ConfirmModal
+        isOpen={!!setOffToRemove}
+        onClose={() => setSetOffToRemove(null)}
+        title="Remove this set-off?"
+        message={setOffToRemove ? `${fmtMoney(setOffToRemove.amount, sym)} goes back onto this invoice's balance, and the bill “${setOffToRemove.bill?.description || ""}” is unpaid again by that much.` : ""}
+        confirmLabel="Remove set-off"
+        danger
+        busy={removeSetOff.isPending}
+        onConfirm={() => removeSetOff.mutateAsync({ id, entryId: setOffToRemove._id }).then(() => setSetOffToRemove(null)).catch(() => {})}
       />
     </div>
   );

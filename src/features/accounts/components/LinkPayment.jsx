@@ -22,7 +22,8 @@ const LinkPaymentModal = ({ isOpen, onClose, expense, invoice }) => {
 
   const pick = async (payment) => {
     try {
-      await link.mutateAsync({ id: payment._id, data: expense ? { expense: expense._id } : { invoice: invoice._id } });
+      // A payment already on other bills adds this one with what it has left
+      await link.mutateAsync({ id: payment._id, data: expense ? { linkExpense: { expense: expense._id, amount: payment.apply } } : { invoice: invoice._id } });
       onClose();
     } catch {
       // the mutation hook already showed the error
@@ -37,6 +38,7 @@ const LinkPaymentModal = ({ isOpen, onClose, expense, invoice }) => {
             ? `Choose a payment already made to ${expense.vendorRef?.name || expense.vendor || "the same party"} to count towards “${expense.description}”.`
             : `Choose a payment the client already made to apply to invoice ${invoice.number}.`}
           {data && <> Up to <strong>{fmtMoney(data.room, currency)}</strong> can be linked.</>}
+          {isOut && " A payment can also be shared between bills: what is left of it counts here."}
         </p>
         {isLoading ? (
           <Spinner />
@@ -45,7 +47,7 @@ const LinkPaymentModal = ({ isOpen, onClose, expense, invoice }) => {
         ) : payments.length === 0 ? (
           <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
             {isOut
-              ? "No unlinked payment out fits this bill. Record one for it, or check the amount: a payment bigger than what is due cannot be linked."
+              ? "No payment out has money left for this bill. Record one for it, or free some of an existing payment by taking it off another bill."
               : "No unlinked payment in fits this invoice. Record one under Payments, or check the amount: a payment bigger than the balance cannot be applied."}
           </p>
         ) : (
@@ -59,8 +61,11 @@ const LinkPaymentModal = ({ isOpen, onClose, expense, invoice }) => {
                   </p>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className={`text-sm font-semibold ${isOut ? "text-amber-600" : "text-emerald-600"}`}>{fmtMoney(p.amount, currency)}</span>
-                  <button type="button" className={btnSmall} disabled={link.isPending} onClick={() => pick(p)} aria-label={`Link ${fmtMoney(p.amount, currency)} payment`}>Link</button>
+                  <span className={`text-right text-sm font-semibold ${isOut ? "text-amber-600" : "text-emerald-600"}`}>
+                    {fmtMoney(isOut ? p.apply : p.amount, currency)}
+                    {isOut && p.amount - p.apply > 0.009 && <span className="block text-[11px] font-normal text-slate-400">of {fmtMoney(p.amount, currency)} payment</span>}
+                  </span>
+                  <button type="button" className={btnSmall} disabled={link.isPending} onClick={() => pick(p)} aria-label={`Link ${fmtMoney(isOut ? p.apply : p.amount, currency)} payment`}>Link</button>
                 </div>
               </li>
             ))}
@@ -90,8 +95,15 @@ const CHIP = {
 };
 
 export const PaymentLinkChip = ({ expense, symbol = "₹", detail = false }) => {
-  const state = paymentLinkState(expense);
-  const label = state === "linked" ? "Payment Out linked" : state === "part" ? `Part linked · ${fmtMoney(expense.linkedPaid, symbol)} of ${fmtMoney(expense.total, symbol)}` : "No Payment Out linked";
+  // Part or all of it set off against a sales invoice to the same person (no money moved)
+  const setOff = (expense.setOffs || []).reduce((sum, s) => sum + (s.amount || 0), 0);
+  const paid = Number(expense.linkedPaid) || 0;
+  const state = setOff > 0 ? (paid + setOff >= expense.total - 0.009 ? "linked" : "part") : paymentLinkState(expense);
+  const label = setOff > 0
+    ? state === "linked"
+      ? paid > 0 ? "Paid and set off" : "Set off against invoice"
+      : `Part settled · ${fmtMoney(paid + setOff, symbol)} of ${fmtMoney(expense.total, symbol)}`
+    : state === "linked" ? "Payment Out linked" : state === "part" ? `Part linked · ${fmtMoney(expense.linkedPaid, symbol)} of ${fmtMoney(expense.total, symbol)}` : "No Payment Out linked";
   return (
     <span className={`inline-flex items-center whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full ${CHIP[state]}`} title={detail ? undefined : label} data-link-state={state}>
       {label}

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, nativeTheme, session } = require("electron");
+const { app, BrowserWindow, shell, nativeTheme, session, desktopCapturer } = require("electron");
 const path = require("node:path");
 
 const isDev = !app.isPackaged;
@@ -48,11 +48,30 @@ app.whenReady().then(() => {
     app.setAppUserModelId("com.dooura.crm");
   }
 
+  // Notifications, and the microphone (Support voice notes and narrated
+  // screen recordings). The camera stays blocked.
   session.defaultSession.setPermissionRequestHandler(
-    (_webContents, permission, callback) => {
-      callback(permission === "notifications");
+    (_webContents, permission, callback, details) => {
+      if (permission === "notifications") return callback(true);
+      if (permission === "media") {
+        const types = details?.mediaTypes || [];
+        return callback(types.length > 0 && types.every((type) => type === "audio"));
+      }
+      callback(false);
     }
   );
+
+  // Support "Record screen" / screenshot: share this app's own window
+  session.defaultSession.setDisplayMediaRequestHandler((_request, callback) => {
+    const win = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
+    desktopCapturer
+      .getSources({ types: ["window"] })
+      .then((sources) => {
+        const own = win && sources.find((source) => source.id === win.getMediaSourceId());
+        callback(own ? { video: own } : {});
+      })
+      .catch(() => callback({}));
+  });
 
   createWindow();
 });

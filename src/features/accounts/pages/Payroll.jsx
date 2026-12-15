@@ -70,6 +70,7 @@ const Payroll = () => {
   }, [salariesQ.data, search]);
 
   const all = salariesQ.data?.employees || [];
+  const internsExcluded = salariesQ.data?.internsExcluded || 0;
   const configured = all.filter((e) => e.salary).length;
   const monthlyGross = all.reduce((s, e) => s + (e.salary?.status === "active" ? e.salary.grossMonthly : 0), 0);
   const latest = runsQ.data?.runs?.[0];
@@ -118,11 +119,15 @@ const Payroll = () => {
 
       {tab === "salaries" && (
         <div className="bg-white border border-slate-100 rounded-2xl">
-          <div className="p-4 border-b border-slate-100">
+          <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div className="relative w-full sm:w-72">
               <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
               <input className={`${inputCls} !pl-9`} placeholder="Search employees" value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
+            <p className="text-xs text-slate-500">
+              Only permanent staff are on payroll.
+              {internsExcluded > 0 && ` ${internsExcluded} intern${internsExcluded === 1 ? " is" : "s are"} left out.`}
+            </p>
           </div>
           {salariesQ.isLoading ? (
             <Spinner />

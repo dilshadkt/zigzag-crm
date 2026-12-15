@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { FiFileText, FiPlus } from "react-icons/fi";
 import { useAccountsContext } from "../context";
 import { useDashboard } from "../hooks/useAccounts";
@@ -9,8 +9,36 @@ import { Card, DateRangeFilter, ErrorState, PageHeader, Spinner, StatCard, btnGh
 import SalaryWarning from "../components/SalaryWarning";
 import { DivisionFilter } from "../components/Division";
 
-// Categorical slots 1-3 of the reference palette (light), validated as adjacent pairs
-const C = { revenue: "#2a78d6", expenses: "#eb6834", profit: "#0b0b0b", axis: "#64748b", grid: "#e2e8f0" };
+// Categorical slots 1-3 of the reference palette (light), validated as adjacent pairs.
+// paid / unpaid: blue and red, as asked; validated as a pair (CVD ΔE 23)
+const C = { revenue: "#2a78d6", expenses: "#eb6834", profit: "#0b0b0b", paid: "#2a78d6", unpaid: "#dc3c3d", axis: "#64748b", grid: "#e2e8f0" };
+
+const SalesTooltip = ({ active, payload, label, symbol }) => {
+  if (!active || !payload?.length) return null;
+  const row = payload[0].payload;
+  const total = row.salesPaid + row.salesUnpaid;
+  const rows = [
+    { name: "Paid", value: row.salesPaid, color: C.paid },
+    { name: "Unpaid", value: row.salesUnpaid, color: C.unpaid },
+  ];
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl shadow-lg px-3 py-2 text-xs">
+      <p className="font-bold text-slate-800 mb-1">{monthLabel(label, true)}</p>
+      {rows.map((r) => (
+        <p key={r.name} className="flex items-center justify-between gap-4 text-slate-600">
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: r.color }} />{r.name}</span>
+          <span className="font-semibold tabular-nums text-slate-800">{fmtMoney(r.value, symbol)}</span>
+        </p>
+      ))}
+      <p className="flex items-center justify-between gap-4 text-slate-600 border-t border-slate-100 mt-1 pt-1">
+        <span>Total sales</span>
+        <span className="font-bold tabular-nums text-slate-800">{fmtMoney(total, symbol)}</span>
+      </p>
+      {row.invoiceCount > 0 && <p className="text-slate-400 mt-0.5">{row.invoiceCount} bill{row.invoiceCount === 1 ? "" : "s"}</p>}
+      {row.fees > 0 && <p className="text-slate-400">Paid includes {fmtMoney(row.fees, symbol)} course fees</p>}
+    </div>
+  );
+};
 
 const TrendTooltip = ({ active, payload, label, symbol }) => {
   if (!active || !payload?.length) return null;
@@ -73,6 +101,10 @@ const Overview = () => {
     kpis.purchases ? `${fmtMoney(kpis.purchases, symbol)} purchases` : null,
     kpis.depreciation ? `${fmtMoney(kpis.depreciation, symbol)} depreciation` : null,
   ].filter(Boolean).join(", ");
+  // Older API builds do not send the paid/unpaid split: hide the chart rather than draw zeros
+  const hasSalesSplit = trend.some((m) => m.salesPaid !== undefined);
+  const salesPaidTotal = trend.reduce((s, m) => s + (m.salesPaid || 0), 0);
+  const salesUnpaidTotal = trend.reduce((s, m) => s + (m.salesUnpaid || 0), 0);
 
   return (
     <div>
@@ -125,6 +157,36 @@ const Overview = () => {
           </ResponsiveContainer>
         </div>
       </Card>
+
+      {hasSalesSplit && (
+        <Card
+          title="Sales: paid and unpaid"
+          subtitle={`Last 12 months, by the month billed (with tax) · ${fmtMoney(salesPaidTotal, symbol)} paid · ${fmtMoney(salesUnpaidTotal, symbol)} unpaid`}
+          className="mb-4"
+        >
+          <div className="h-64 -ml-2" role="img" aria-label="Monthly sales for the last 12 months, split into paid and unpaid">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={trend} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="28%">
+                <CartesianGrid stroke={C.grid} vertical={false} />
+                <XAxis dataKey="month" tickFormatter={(m) => monthLabel(m)} tick={{ fill: C.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis tickFormatter={(v) => fmtCompact(v, symbol)} tick={{ fill: C.axis, fontSize: 11 }} axisLine={false} tickLine={false} width={64} />
+                <Tooltip content={<SalesTooltip symbol={symbol} />} cursor={{ fill: "#f1f5f9" }} />
+                <Legend iconType="square" iconSize={9} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+                <Bar dataKey="salesPaid" name="Paid" stackId="sales" fill={C.paid} maxBarSize={28}>
+                  {/* Round the top only when nothing unpaid sits above it */}
+                  {trend.map((m) => <Cell key={m.month} radius={m.salesUnpaid > 0 ? [0, 0, 0, 0] : [4, 4, 0, 0]} />)}
+                </Bar>
+                <Bar dataKey="salesUnpaid" name="Unpaid" stackId="sales" fill={C.unpaid} radius={[4, 4, 0, 0]} maxBarSize={28} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          {salesUnpaidTotal > 0 && permissions.invoicesView && (
+            <button className="mt-2 text-xs font-semibold text-[#3F8CFF] hover:underline" onClick={() => navigate("/accounts/invoices?status=unpaid")}>
+              See unpaid invoices →
+            </button>
+          )}
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
         <Card title="Money owed to you" subtitle={`${fmtMoney(kpis.outstanding, symbol)} outstanding`}>

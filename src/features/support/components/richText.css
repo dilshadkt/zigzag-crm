@@ -1,0 +1,57 @@
+/* Formatted Support replies, in the editor and once sent. Colours follow the
+   surrounding text so light and dark themes both work. */
+.support-rich {
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.support-rich h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 0.5rem 0 0.25rem;
+}
+.support-rich h4 {
+  font-weight: 700;
+  margin: 0.4rem 0 0.2rem;
+}
+.support-rich p {
+  margin: 0.25rem 0;
+}
+.support-rich ul,
+.support-rich ol {
+  padding-left: 1.4rem;
+  margin: 0.35rem 0;
+}
+.support-rich ul {
+  list-style: disc;
+}
+.support-rich ol {
+  list-style: decimal;
+}
+.support-rich blockquote {
+  border-left: 3px solid #3f8cff;
+  padding-left: 0.75rem;
+  margin: 0.4rem 0;
+  opacity: 0.85;
+}
+.support-rich pre,
+.support-rich code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  background: rgb(120 140 170 / 0.14);
+  border-radius: 6px;
+}
+.support-rich pre {
+  white-space: pre-wrap;
+  padding: 0.5rem 0.65rem;
+  margin: 0.4rem 0;
+}
+.support-rich code {
+  padding: 0.05rem 0.3rem;
+}
+.support-rich a {
+  color: #3f8cff;
+  text-decoration: underline;
+}
+.support-rich > :first-child {
+  margin-top: 0;
+}

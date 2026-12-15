@@ -3,11 +3,14 @@ import { toast } from "react-hot-toast";
 import { useCreateVendor, useUpdateVendor } from "../hooks/useAccounts";
 import { errorMessage } from "../utils/format";
 import { Drawer, Field, btnGhost, btnPrimary, inputCls } from "./ui";
+import { SamePersonField } from "./SetOff";
+import { useAccountsContext } from "../context";
 
 const blank = (name = "") => ({ name, phone: "", email: "", gstin: "", address: "", notes: "" });
 
 /** Add or edit a vendor. `onSaved(vendor)` lets the caller select the new vendor. */
 const VendorDrawer = ({ isOpen, onClose, vendor, initialName = "", onSaved, width = "max-w-md" }) => {
+  const { permissions } = useAccountsContext();
   const create = useCreateVendor();
   const update = useUpdateVendor();
   const [form, setForm] = useState(blank());
@@ -76,6 +79,8 @@ const VendorDrawer = ({ isOpen, onClose, vendor, initialName = "", onSaved, widt
         <Field label="Notes"><textarea className={inputCls} rows={2} value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
         <button type="submit" className="hidden" />
       </form>
+      {/* Saved on its own: only for a vendor that already exists */}
+      {vendor?._id && <SamePersonField who={{ vendor: vendor._id }} canEdit={permissions.vendorsEdit} className="mt-4 pt-4 border-t border-slate-100" />}
     </Drawer>
   );
 };

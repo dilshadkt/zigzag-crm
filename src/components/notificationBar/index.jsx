@@ -83,6 +83,8 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
       case "medical_document":
       case "hr":
         return "/icons/calender.svg";
+      case "support":
+        return "/icons/alert.svg";
       case "project_update":
         return "/icons/project.svg";
       case "comment":
@@ -133,6 +135,8 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
         return "bg-rose-100 text-rose-600";
       case "hr":
         return "bg-sky-100 text-sky-600";
+      case "support":
+        return "bg-blue-100 text-blue-600";
       default:
         return "bg-gray-100 text-gray-600";
     }
@@ -209,6 +213,10 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
       case "hr":
         // Hiring: an interview to mark, marks that came in, details to check…
         navigate(notification.data?.link || "/interviews");
+        break;
+      case "support":
+        // CRM bug report / feature request: opens it on the Support page
+        navigate(notification.data?.link || "/support");
         break;
       default:
         break;

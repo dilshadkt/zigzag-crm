@@ -23,6 +23,7 @@ import { AdvanceModal } from "../components/AdvancesPanel";
 import { ExpenseDrawer } from "./Expenses";
 import { canExpense } from "../permissions";
 import { PaymentDrawer } from "./Payments";
+import { SamePersonField } from "../components/SetOff";
 
 const TYPES = {
   salary: { label: "Salary", cls: "bg-emerald-50 text-emerald-700" },
@@ -205,7 +206,8 @@ const StaffDetail = ({ staffId }) => {
           <>
             <button className={btnGhost} onClick={exportCsv} disabled={!transactions.length}><FiDownload /> Export CSV</button>
             {permissions.payrollView && <button className={btnGhost} onClick={() => navigate("/accounts/payroll")}>Salary and payslips</button>}
-            {permissions.payrollEdit && <button className={btnGhost} onClick={() => setAdvancing(true)}><FiPlus /> Advance</button>}
+            {/* Advances come back off a payslip, and interns are not on payroll */}
+            {permissions.payrollEdit && staff.employmentType !== "intern" && <button className={btnGhost} onClick={() => setAdvancing(true)}><FiPlus /> Advance</button>}
             {permissions.paymentsCreate && <button className={btnGhost} onClick={() => setPaying(true)}><FiDollarSign /> Pay in or out</button>}
             {permissions.expensesCreate && <button className={btnPrimary} onClick={() => setExpenseDrawer({ open: true, id: null })}><FiPlus /> Expense</button>}
           </>
@@ -229,11 +231,12 @@ const StaffDetail = ({ staffId }) => {
           </>
         ) : <DivisionBadge value={staff.division} />}
       </div>
+      <SamePersonField who={{ staff: staff._id }} canEdit={permissions.staffEdit} className="mb-4 max-w-md" />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         {seesSalary && (
           <>
-            <StatCard label="Salary paid" value={fmtMoney(totals.salaryPaid, symbol)} sub={staff.monthlySalary ? `${fmtMoney(staff.monthlySalary, symbol)} a month` : "no salary set up"} />
+            <StatCard label="Salary paid" value={fmtMoney(totals.salaryPaid, symbol)} sub={staff.employmentType === "intern" ? "interns are not on payroll" : staff.monthlySalary ? `${fmtMoney(staff.monthlySalary, symbol)} a month` : "no salary set up"} />
             <StatCard label="Salary due" value={fmtMoney(totals.salaryDue, symbol)} tone={totals.salaryDue ? "warn" : "default"} sub="approved, not yet paid" />
             <StatCard label="Advance pending" value={fmtMoney(totals.advancesPending, symbol)} sub="to be recovered from salary" />
           </>

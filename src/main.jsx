@@ -9,9 +9,13 @@ import { isNetworkError } from "./utils/networkMonitor";
 import { initPwa } from "./pwa/install";
 
 import { initTheme } from "./hooks/useTheme";
+import apiClient from "./api/client";
+import { installDiagnostics } from "./features/support/diagnostics";
 
 initTheme();
 initPwa();
+// Remembers recent errors and failed API calls for Support bug reports
+installDiagnostics(apiClient);
 
 const queryClient = new QueryClient({
   defaultOptions: {

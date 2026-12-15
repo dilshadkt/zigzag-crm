@@ -36,6 +36,14 @@ export const accountsApi = {
   markInvoiceSent: (id) => post(`/invoices/${id}/mark-sent`),
   invoiceLink: (id) => get(`/invoices/${id}/share-link`, { baseUrl: origin() }),
   addPayment: (id, data) => post(`/invoices/${id}/payments`, data),
+  // Setting off the same person's purchase/expense bills against a sales invoice
+  setOffBills: (id) => get(`/invoices/${id}/set-off-bills`),
+  setOffInvoices: (expenseId) => get(`/expenses/${expenseId}/set-off-invoices`),
+  addSetOff: (id, data) => post(`/invoices/${id}/set-offs`, data),
+  removeSetOff: (id, entryId) => del(`/invoices/${id}/set-offs/${entryId}`),
+  // A vendor or staff member who is also a client. who: { vendor } or { staff }
+  partyLink: (who) => get("/party-links", who),
+  setPartyLink: (data) => put("/party-links", data),
   updateInvoicePayment: (id, paymentId, data) => put(`/invoices/${id}/payments/${paymentId}`, data),
   removePayment: (id, paymentId) => del(`/invoices/${id}/payments/${paymentId}`),
   voidInvoice: (id, reason) => post(`/invoices/${id}/void`, { reason }),
@@ -135,6 +143,7 @@ export const accountsApi = {
 
   dashboard: (params) => get("/reports/dashboard", params),
   pnl: (params) => get("/reports/pnl", params),
+  salesReport: (params) => get("/reports/sales", params),
   receivables: (params) => get("/reports/receivables", params),
   gst: (params) => get("/reports/gst", params),
   payrollReport: (params) => get("/reports/payroll", params),

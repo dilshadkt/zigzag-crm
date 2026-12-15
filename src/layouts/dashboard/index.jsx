@@ -8,6 +8,7 @@ import AttendanceModal from "../../components/header/components/AttendanceModal"
 import GlobalNudges from "../../components/shared/GlobalNudges";
 import GlobalCreateFab from "../../components/shared/GlobalCreateFab";
 import PageSuspense from "../../components/shared/PageSuspense";
+import { SupportReporterProvider } from "../../features/support/ReporterContext";
 
 const DashboardLayout = () => {
   const { user } = useAuth();
@@ -19,6 +20,7 @@ const DashboardLayout = () => {
   const showContent = isCompanyAdmin || isClient || attendance.isShiftActive;
 
   return (
+    <SupportReporterProvider>
     <main className="bg-[#F4F9FD] h-screen overflow-hidden flex relative">
       {!isClient && <Sidebar />}
       <section
@@ -72,6 +74,7 @@ const DashboardLayout = () => {
       {/* Global mobile create hub */}
       {!isClient && <GlobalCreateFab />}
     </main>
+    </SupportReporterProvider>
   );
 };
 

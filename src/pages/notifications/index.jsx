@@ -154,6 +154,9 @@ const NotificationsPage = () => {
       case "hr":
         navigate(notification.data?.link || "/interviews");
         break;
+      case "support":
+        navigate(notification.data?.link || "/support");
+        break;
       default:
         break;
     }

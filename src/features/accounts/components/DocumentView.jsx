@@ -239,6 +239,9 @@ const DocumentView = forwardRef(function DocumentView({ type, doc, business = {}
               {type === "invoice" && doc.amountPaid > 0 && (
                 <tr className="credit"><td>Paid</td><td className="r">- {fmtMoney(doc.amountPaid, sym)}</td></tr>
               )}
+              {type === "invoice" && doc.setOffTotal > 0 && (
+                <tr className="credit"><td>Adjusted against your bills</td><td className="r">- {fmtMoney(doc.setOffTotal, sym)}</td></tr>
+              )}
               {type === "invoice" && doc.status !== "void" && (
                 <tr className={doc.balance > 0 ? "due" : "credit"}>
                   <td>Balance due</td>

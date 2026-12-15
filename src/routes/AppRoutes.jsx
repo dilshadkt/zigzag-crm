@@ -22,6 +22,7 @@ const Campaigns = lazy(() => import("../pages/campaigns"));
 const CampaignDetails = lazy(() => import("../pages/campaigns/CampaignDetails"));
 const Vacations = lazy(() => import("../features/vacations"));
 const Tickets = lazy(() => import("../features/tickets"));
+const Support = lazy(() => import("../features/support"));
 const Accounts = lazy(() => import("../features/accounts"));
 const MyPayslips = lazy(() => import("../features/accounts/MyPayslips"));
 const SharedDocument = lazy(() => import("../features/accounts/SharedDocument"));
@@ -355,6 +356,8 @@ const AppRoutes = () => {
           <Route path="calender" element={<RouteAccess><Calendar /></RouteAccess>} />
           <Route path="vacations" element={<RouteAccess><Vacations /></RouteAccess>} />
           <Route path="tickets" element={<RouteAccess><Tickets /></RouteAccess>} />
+          {/* Every staff member: CRM bug reports and feature requests (sidebar Support button) */}
+          <Route path="support" element={<Support />} />
           <Route path="accounts/*" element={<RouteAccess><Accounts /></RouteAccess>} />
           <Route path="academy/*" element={<RouteAccess><Academy /></RouteAccess>} />
           <Route path="hr/*" element={<RouteAccess><HR /></RouteAccess>} />

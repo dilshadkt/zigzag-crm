@@ -5,7 +5,7 @@ import CashBookReport from "../components/CashBookReport";
 import SalaryWarning from "../components/SalaryWarning";
 import { DivisionFilter } from "../components/Division";
 import { useAccountsContext } from "../context";
-import { useExpenseReport, useGst, usePayrollReport, usePnl, useProfitability, useReceivables } from "../hooks/useAccounts";
+import { useExpenseReport, useGst, usePayrollReport, usePnl, useProfitability, useReceivables, useSalesReport } from "../hooks/useAccounts";
 import { downloadCsv, fmtDate, fmtMoney, monthLabel, rangePresets } from "../utils/format";
 import { Card, DateRangeFilter, ErrorState, PageHeader, SegmentedTabs, Spinner, StatCard, Table, btnGhost } from "../components/ui";
 
@@ -18,6 +18,80 @@ const Wrap = ({ q, children }) => {
 const ExportButton = ({ onClick }) => (
   <button className={btnGhost} onClick={onClick}><FiDownload /> Export CSV</button>
 );
+
+// Highest / lowest carry a word and an arrow as well as a colour
+const MonthMark = ({ m }) => (
+  <>
+    {m.isHighest && <span className="ml-2 inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">▲ Highest</span>}
+    {m.isLowest && <span className="ml-2 inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700">▼ Lowest</span>}
+    {m.inProgress && <span className="ml-2 text-[11px] text-slate-400">so far, not ranked</span>}
+  </>
+);
+
+const BillCell = ({ bill, symbol, onOpen }) =>
+  bill ? (
+    <button type="button" disabled={!onOpen} onClick={() => onOpen?.(bill._id)} className={`text-right ${onOpen ? "hover:underline" : "cursor-default"}`}>
+      <span className="block font-semibold text-slate-800">{fmtMoney(bill.amount, symbol)}</span>
+      <span className="block text-[11px] text-slate-400 truncate max-w-[180px]">{[bill.client, bill.number].filter(Boolean).join(" · ")}</span>
+    </button>
+  ) : (
+    <span className="text-slate-300">—</span>
+  );
+
+const monthWithTies = (best, symbol) =>
+  best ? { value: fmtMoney(best.sales, symbol), sub: `${monthLabel(best.month, true)}${best.ties > 1 ? ` and ${best.ties - 1} more` : ""}` } : { value: "—", sub: "needs two finished months" };
+
+const SalesReport = ({ range, division, symbol }) => {
+  const navigate = useNavigate();
+  const { permissions } = useAccountsContext();
+  const q = useSalesReport({ ...range, division });
+  const openBill = permissions.invoicesView ? (id) => navigate(`/accounts/invoices/${id}`) : undefined;
+  return (
+    <Wrap q={q}>
+      {(d) => {
+        const showFees = division !== "agency" && d.months.some((m) => m.fees > 0);
+        const high = monthWithTies(d.highestMonth, symbol);
+        const low = monthWithTies(d.lowestMonth, symbol);
+        return (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <StatCard label="Total sales" value={fmtMoney(d.totals.sales, symbol)} sub={`${d.totals.bills} bill${d.totals.bills === 1 ? "" : "s"}`} />
+              <StatCard label="Highest month" value={high.value} sub={high.sub} tone={d.highestMonth ? "good" : "default"} />
+              <StatCard label="Lowest month" value={low.value} sub={low.sub} tone={d.lowestMonth ? "bad" : "default"} />
+              <StatCard label="Monthly average" value={d.totals.monthlyAverage === null ? "—" : fmtMoney(d.totals.monthlyAverage, symbol)} sub="finished months" />
+            </div>
+            <Card
+              title="Sales by month"
+              subtitle="Before tax. Each month shows its biggest and smallest bill."
+              padded={false}
+              actions={<ExportButton onClick={() => downloadCsv("sales-by-month.csv", [
+                ["Month", "Bills", "Invoiced sales", "Course fees", "Total sales", "Mark", "Highest bill", "Highest bill client", "Highest bill number", "Lowest bill", "Lowest bill client", "Lowest bill number"],
+                ...d.months.map((m) => [m.month, m.bills, m.invoiceSales, m.fees, m.sales, m.isHighest ? "Highest" : m.isLowest ? "Lowest" : m.inProgress ? "In progress" : "",
+                  m.highest?.amount ?? "", m.highest?.client ?? "", m.highest?.number ?? "", m.lowest?.amount ?? "", m.lowest?.client ?? "", m.lowest?.number ?? ""]),
+              ])} />}
+            >
+              <Table
+                rows={d.months}
+                rowKey={(r) => r.month}
+                rowClassName={(r) => (r.isHighest ? "bg-emerald-50" : r.isLowest ? "bg-red-50" : "")}
+                empty={<p className="p-8 text-center text-sm text-slate-400">No months in this period.</p>}
+                columns={[
+                  { key: "m", title: "Month", render: (r) => <span className="whitespace-nowrap"><span className="font-semibold text-slate-800">{monthLabel(r.month, true)}</span><MonthMark m={r} /></span> },
+                  { key: "b", title: "Bills", align: "right", render: (r) => <span className="text-slate-500">{r.bills}</span> },
+                  ...(showFees ? [{ key: "f", title: "Course fees", align: "right", render: (r) => <span className="text-slate-500">{fmtMoney(r.fees, symbol)}</span> }] : []),
+                  { key: "s", title: "Sales", align: "right", render: (r) => <span className="font-bold text-slate-800">{fmtMoney(r.sales, symbol)}</span> },
+                  { key: "h", title: "Highest bill", align: "right", render: (r) => <BillCell bill={r.highest} symbol={symbol} onOpen={openBill} /> },
+                  { key: "l", title: "Lowest bill", align: "right", render: (r) => <BillCell bill={r.lowest} symbol={symbol} onOpen={openBill} /> },
+                ]}
+              />
+            </Card>
+            <p className="text-xs text-slate-500">Sales is what you invoiced before GST in each month (drafts and void invoices are left out), plus academy course fees on the day they are received. The highest and lowest month compare finished months only; the current month is shown but not ranked. Highest and lowest bill are single invoices; a month with one invoice shows it once.</p>
+          </div>
+        );
+      }}
+    </Wrap>
+  );
+};
 
 const Pnl = ({ range, division, symbol }) => {
   const q = usePnl({ ...range, division });
@@ -275,6 +349,7 @@ const Profitability = ({ range, division, symbol }) => {
 
 const REPORTS = [
   { value: "pnl", label: "Profit & loss" },
+  { value: "sales", label: "Sales" },
   { value: "cash", label: "Cash report" },
   { value: "bank", label: "Bank report" },
   { value: "profit", label: "Client profitability" },
@@ -301,6 +376,7 @@ const Reports = () => {
       </div>
       {tab !== "receivables" && <div className="mb-4"><DateRangeFilter value={range} onChange={setRange} fyStartMonth={settings?.financialYearStartMonth} /></div>}
       {tab === "pnl" && <Pnl range={range} division={division} symbol={symbol} />}
+      {tab === "sales" && <SalesReport range={range} division={division} symbol={symbol} />}
       {(tab === "cash" || tab === "bank") && <CashBookReport key={tab} book={tab} range={range} division={division} />}
       {tab === "profit" && <Profitability range={range} division={division} symbol={symbol} />}
       {tab === "receivables" && <Receivables division={division} symbol={symbol} />}

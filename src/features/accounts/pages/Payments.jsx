@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { FiArrowDownLeft, FiArrowUpRight, FiDownload, FiEdit2, FiSearch, FiTrash2 } from "react-icons/fi";
+import { FiArrowDownLeft, FiArrowUpRight, FiDownload, FiEdit2, FiPlus, FiSearch, FiTrash2 } from "react-icons/fi";
 import { useAccountsContext } from "../context";
 import { useCreatePayment, useDeletePayment, useInvoices, useOpenExpenses, usePayments, useUpdateInvoicePayment, useUpdatePayment } from "../hooks/useAccounts";
 import { splitParty, usePartyOptions } from "../hooks/useParties";
@@ -15,7 +15,8 @@ const blank = (direction = "in") => ({
   direction,
   party: "",
   invoice: "",
-  expense: "",
+  expense: "", // the one bill, when opened from a bill
+  bills: [{ expense: "", amount: "" }], // the bills a pay-out is applied to
   division: "agency",
   split: null,
   amount: "",
@@ -51,6 +52,7 @@ const PLAIN_PURPOSE = {
 // The text shown under a payment: what it was for
 export const paymentPurpose = (r) => {
   if (r.invoice) return `Invoice ${r.invoice.number}`;
+  if (r.bills?.length > 1) return `${r.bills.length} bills: ${r.bills.map((b) => b.expense?.description).filter(Boolean).join(", ")}`;
   if (r.expense) return `${kindNoun(r.expense)}: ${r.expense.description}${r.expense.billNumber ? ` (${r.expense.billNumber})` : ""}`;
   if (partyOf(r).type === "investor" && r.direction === "out") return `Return: ${returnKindLabel(r.returnKind)}`;
   return PLAIN_PURPOSE[partyOf(r).type]?.[r.direction];
@@ -93,6 +95,34 @@ const valueOfExpense = (x) => {
   return "";
 };
 
+// The bills a saved payment is applied to, as the form's rows
+const billRowsOf = (payment) => {
+  const rows = payment.bills?.length
+    ? payment.bills
+    : payment.expense ? [{ expense: payment.expense, amount: payment.amount }] : [];
+  return rows.length ? rows.map((b) => ({ expense: b.expense?._id || b.expense, amount: String(b.amount) })) : [{ expense: "", amount: "" }];
+};
+
+const chosenRows = (rows) => rows.filter((r) => r.expense);
+const sumOf = (rows) => Math.round(chosenRows(rows).reduce((sum, r) => sum + (Number(r.amount) || 0), 0) * 100) / 100;
+
+// Where the money for several bills belongs: each department's share of what is applied
+const departmentOfBills = (rows, billOf) => {
+  const bills = chosenRows(rows).map((r) => ({ bill: billOf(r.expense), amount: Number(r.amount) || 0 })).filter((b) => b.bill);
+  if (!bills.length) return null;
+  if (bills.length === 1) return { division: divisionOf(bills[0].bill), split: splitOf(bills[0].bill) };
+  const total = bills.reduce((sum, b) => sum + b.amount, 0);
+  if (!(total > 0)) return { division: divisionOf(bills[0].bill), split: splitOf(bills[0].bill) };
+  const agency = bills.reduce((sum, b) => {
+    const split = splitOf(b.bill);
+    return sum + b.amount * (split ? split.agency / 100 : divisionOf(b.bill) === "agency" ? 1 : 0);
+  }, 0);
+  const a = Math.round((agency / total) * 10000) / 100;
+  if (a <= 0) return { division: "academy", split: null };
+  if (a >= 100) return { division: "agency", split: null };
+  return { division: a >= 50 ? "agency" : "academy", split: { agency: a, academy: Math.round((100 - a) * 100) / 100 } };
+};
+
 /**
  * Record, or edit, money in or out.
  *   staff / investor - fixes the party, when opened from that person's page
@@ -118,7 +148,7 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
         direction: payment.direction,
         party: valueOfRow(payment),
         invoice: payment.invoice?._id || "",
-        expense: payment.expense?._id || "",
+        bills: billRowsOf(payment),
         division: divisionOf(payment),
         split: splitOf(payment),
         amount: String(payment.amount),
@@ -165,8 +195,8 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
   );
   const invoiceOptions = openInvoices.map((i) => ({
     value: i._id,
-    label: i.number,
-    hint: i._id === payment?.invoice?._id ? "Applied now" : `${fmtMoney(i.balance, i.currencySymbol || symbol)} due`,
+    label: fmtDate(i.issueDate),
+    hint: [i._id === payment?.invoice?._id ? "Applied now" : null, `${fmtMoney(i.balance, i.currencySymbol || symbol)} due`].filter(Boolean).join(" · "),
   }));
   const chosenInvoice = openInvoices.find((i) => i._id === form.invoice);
 
@@ -175,21 +205,57 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
   const canApplyExpense = !isIn && !!payee && canAnyExpense(permissions, "Edit") && !forExpense;
   const { data: expenseData } = useOpenExpenses(payee, isOpen && canApplyExpense);
   const openExpenses = expenseData?.expenses || [];
-  const expenseOptions = openExpenses.map((x) => ({
+  const billOptions = (x) => ({
     value: x._id,
     label: x.description,
     hint: [x.paidByHand ? "Marked paid" : null, x.kind && x.kind !== "expense" ? kindNoun(x) : null, `${fmtMoney(x.balance, symbol)} due`, x.billNumber, fmtDate(x.date)].filter(Boolean).join(" · "),
-  }));
-  // The expense this payment is on may be fully covered, so it is not in the open list
-  if (payment?.expense && !expenseOptions.some((o) => o.value === payment.expense._id)) {
-    expenseOptions.unshift({ value: payment.expense._id, label: payment.expense.description, hint: "Applied now" });
-  }
-  const chosenExpense = openExpenses.find((x) => x._id === form.expense);
+  });
+  // Bills this payment is already on may be fully covered, so they are not in the open list
+  const appliedNow = (payment?.bills?.length ? payment.bills : payment?.expense ? [{ expense: payment.expense }] : []).map((b) => b.expense).filter(Boolean);
+  const billOf = (id) => openExpenses.find((x) => x._id === id) || appliedNow.find((x) => x._id === id) || (forExpense && forExpense._id === id ? forExpense : null);
+  const optionsFor = (index) => {
+    // A bill can be on the list once
+    const taken = new Set(form.bills.filter((_, i) => i !== index).map((r) => r.expense).filter(Boolean));
+    const options = openExpenses.filter((x) => !taken.has(x._id)).map(billOptions);
+    for (const x of appliedNow) {
+      if (!taken.has(x._id) && !options.some((o) => o.value === x._id)) options.unshift({ value: x._id, label: x.description, hint: "Applied now" });
+    }
+    return options;
+  };
+  const setBill = (index, patch) => setForm((f) => {
+    const before = sumOf(f.bills);
+    // The amount follows the bills while it was blank or just their total
+    const follows = !f.amount || Number(f.amount) === before;
+    const bills = f.bills.map((r, i) => (i === index ? { ...r, ...patch } : r));
+    // A newly chosen bill takes what it is owed; once the amount was typed, no more than the payment has left
+    if (patch.expense) {
+      const bill = billOf(patch.expense);
+      const left = !follows && Number(f.amount) > 0 ? Math.max(Number(f.amount) - sumOf(f.bills.filter((_, i) => i !== index)), 0) : Infinity;
+      const owed = bill && bill.balance !== undefined ? bill.balance : 0;
+      const share = Math.min(owed, left);
+      bills[index] = { ...bills[index], amount: share > 0 && Number.isFinite(share) ? String(Math.round(share * 100) / 100) : bills[index].amount };
+    }
+    const after = sumOf(bills);
+    return { ...f, bills, amount: follows && after > 0 ? String(after) : f.amount };
+  });
+  const addBill = () => setForm((f) => ({ ...f, bills: [...f.bills, { expense: "", amount: "" }] }));
+  const removeBill = (index) => setForm((f) => {
+    const bills = f.bills.filter((_, i) => i !== index);
+    const before = sumOf(f.bills);
+    const after = sumOf(bills);
+    return { ...f, bills: bills.length ? bills : [{ expense: "", amount: "" }], amount: Number(f.amount) === before && after > 0 ? String(after) : f.amount };
+  });
+  const rows = chosenRows(form.bills);
+  const chosenExpense = rows.length === 1 ? billOf(rows[0].expense) : null;
+  const billsTotal = sumOf(form.bills);
 
   const chosen = chosenInvoice || chosenExpense || (forExpense ? { balance: forExpense.balanceDue, ...forExpense } : null);
   // Money for a bill belongs to the bill's department
-  const billDivision = onInvoiceOnly || form.invoice || form.expense ? (chosen ? divisionOf(chosen) : divisionOf(payment)) : null;
-  const billSplit = billDivision ? splitOf(chosen || payment) : null;
+  const billDept = !onInvoiceOnly && !form.invoice && !forExpense && rows.length > 1 ? departmentOfBills(form.bills, billOf) : null;
+  const billDivision = billDept
+    ? billDept.division
+    : onInvoiceOnly || form.invoice || form.expense || rows.length ? (chosen ? divisionOf(chosen) : divisionOf(payment)) : null;
+  const billSplit = billDept ? billDept.split : billDivision ? splitOf(chosen || payment) : null;
   const chosenSymbol = chosenInvoice?.currencySymbol || symbol;
   const busy = create.isPending || update.isPending || updateOnInvoice.isPending;
 
@@ -199,6 +265,13 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
     if (!form.party) return toast.error("Choose the party");
     if (!(Number(form.amount) > 0)) return toast.error("Enter an amount greater than zero");
     const returnKind = isInvestor && !isIn ? form.returnKind : undefined;
+    // What the bills take must fit in the payment
+    const applied = chosenRows(form.bills).map((r) => ({ expense: r.expense, amount: Number(r.amount) }));
+    if (!isIn && !forExpense && canApplyExpense) {
+      if (applied.some((a) => !(a.amount > 0))) return toast.error("Enter how much of the payment goes to each bill");
+      if (new Set(applied.map((a) => a.expense)).size !== applied.length) return toast.error("A bill can only be listed once");
+      if (billsTotal > Number(form.amount) + 0.009) return toast.error("The bills add up to more than the payment");
+    }
     try {
       if (editing) {
         const fields = { amount: Number(form.amount), date: form.date, method: form.method, reference: form.reference, notes: form.notes };
@@ -209,7 +282,11 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
           if (!billDivision) Object.assign(data, departmentPayload(form.division, form.split));
           // Only what changed: the link is left alone otherwise
           if (isIn && clientId && form.invoice !== (payment.invoice?._id || "")) data.invoice = form.invoice || null;
-          if (canApplyExpense && form.expense !== (payment.expense?._id || "")) data.expense = form.expense || null;
+          if (canApplyExpense) {
+            const before = billRowsOf(payment).filter((r) => r.expense).map((r) => `${r.expense}:${Number(r.amount)}`).join("|");
+            const after = applied.map((a) => `${a.expense}:${a.amount}`).join("|");
+            if (before !== after) data.applied = applied;
+          }
           await update.mutateAsync({ id: payment._id, data });
         }
       } else {
@@ -219,8 +296,10 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
           ...party,
           amount: Number(form.amount),
           ...(billDivision ? { division: billDivision } : departmentPayload(form.division, form.split)),
+          bills: undefined,
           invoice: isIn && clientId ? form.invoice || undefined : undefined,
-          expense: (canApplyExpense || forExpense) && !isIn ? form.expense || undefined : undefined,
+          expense: forExpense && !isIn ? form.expense || undefined : undefined,
+          applied: canApplyExpense && !isIn && applied.length ? applied : undefined,
           returnKind,
         });
       }
@@ -259,7 +338,7 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
               <button
                 key={d.value}
                 type="button"
-                onClick={() => set({ direction: d.value, invoice: "", expense: "" })}
+                onClick={() => set({ direction: d.value, invoice: "", expense: "", bills: [{ expense: "", amount: "" }] })}
                 className={`rounded-lg py-1.5 text-sm font-semibold transition-colors ${form.direction === d.value ? "bg-white text-slate-800 shadow-sm" : "text-slate-500"}`}
               >
                 {d.label}
@@ -283,7 +362,7 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
           <Field label="Party" required hint={forExpense ? "This bill has no vendor recorded, so choose who was paid" : undefined}>
             <SearchableSelect
               value={form.party}
-              onChange={(value) => set({ party: value, invoice: "", expense: forExpense ? forExpense._id : "" })}
+              onChange={(value) => set({ party: value, invoice: "", expense: forExpense ? forExpense._id : "", bills: [{ expense: "", amount: "" }] })}
               options={forExpense ? partyOptions.filter((o) => !o.value.startsWith("investor:")) : partyOptions}
               placeholder="Select party"
               searchPlaceholder="Search clients, vendors and investors…"
@@ -323,19 +402,42 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
         )}
 
         {canApplyExpense && (
-          <Field label={editing ? "Applied to expense or purchase" : "Apply to expense or purchase"} hint={form.expense ? undefined : "Leave empty to record the money only. Costs reach reports through Expenses and Purchases."}>
-            <SearchableSelect
-              value={form.expense}
-              onChange={(expense) => {
-                const x = openExpenses.find((o) => o._id === expense);
-                set({ expense, amount: x && !form.amount ? String(x.balance) : form.amount });
-              }}
-              options={expenseOptions}
-              placeholder="Not for a bill"
-              searchPlaceholder="Search bills…"
-              clearLabel="Not for a bill"
-              emptyText={staff ? "No unpaid expenses for this person" : "No unpaid bills for this party"}
-            />
+          <Field
+            label={editing ? "Applied to bills" : "Apply to bills"}
+            hint={rows.length ? undefined : "Leave empty to record the money only. Costs reach reports through Expenses and Purchases. One payment can pay several bills."}
+          >
+            <div className="space-y-2" role="group" aria-label="Bills this payment is applied to">
+              {form.bills.map((row, index) => (
+                <div key={index} className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    <SearchableSelect
+                      value={row.expense}
+                      onChange={(expense) => setBill(index, { expense })}
+                      options={optionsFor(index)}
+                      placeholder={index === 0 ? "Not for a bill" : "Choose another bill"}
+                      searchPlaceholder="Search bills…"
+                      clearLabel={index === 0 ? "Not for a bill" : "No bill"}
+                      emptyText={staff ? "No unpaid expenses for this person" : "No unpaid bills for this party"}
+                    />
+                  </div>
+                  {row.expense && (
+                    <input type="number" min="0" step="any" className={`${inputCls} !w-28`} value={row.amount} onChange={(e) => setBill(index, { amount: e.target.value })} aria-label={`Amount for ${billOf(row.expense)?.description || "bill"}`} />
+                  )}
+                  {(form.bills.length > 1 || row.expense) && (
+                    <button type="button" className="w-7 h-7 shrink-0 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label="Remove bill" onClick={() => removeBill(index)}><FiTrash2 className="w-3.5 h-3.5" /></button>
+                  )}
+                </div>
+              ))}
+              {rows.length > 0 && form.bills.every((r) => r.expense) && (
+                <button type="button" className="inline-flex items-center gap-1 text-xs font-semibold text-[#3F8CFF] hover:underline" onClick={addBill}><FiPlus /> Add another bill</button>
+              )}
+              {rows.length > 0 && Number(form.amount) > 0 && (
+                <p className={`text-xs ${billsTotal > Number(form.amount) + 0.009 ? "text-red-600" : "text-slate-500"}`}>
+                  {fmtMoney(billsTotal, symbol)} of {fmtMoney(Number(form.amount), symbol)} goes to bills
+                  {billsTotal < Number(form.amount) - 0.009 ? ` · ${fmtMoney(Number(form.amount) - billsTotal, symbol)} stays as a cash record only` : ""}
+                </p>
+              )}
+            </div>
           </Field>
         )}
         {forExpense && (
@@ -399,7 +501,7 @@ const Payments = () => {
   const exportCsv = () => {
     downloadCsv(`payments-${range.from}-to-${range.to}.csv`, [
       ["Date", "Department", "Party", "Party type", "Status", "Amount", "Method", "Reference", "Invoice", "Expense", "Receipt", "Notes"],
-      ...(data?.payments || []).map((p) => [toInputDate(p.date), departmentText(p), partyOf(p).name, partyType(p), statusLabel(p), p.amount, methodLabel(p.method), p.reference, p.invoice?.number || "", p.expense?.description || "", p.receiptNumber, p.notes]),
+      ...(data?.payments || []).map((p) => [toInputDate(p.date), departmentText(p), partyOf(p).name, partyType(p), statusLabel(p), p.amount, methodLabel(p.method), p.reference, p.invoice?.number || "", (p.bills?.length ? p.bills.map((b) => b.expense?.description).filter(Boolean).join("; ") : p.expense?.description) || "", p.receiptNumber, p.notes]),
     ]);
   };
 
@@ -528,7 +630,7 @@ const Payments = () => {
         isOpen={!!toDelete}
         onClose={() => setToDelete(null)}
         title="Delete this payment?"
-        message={toDelete ? `${toDelete.direction === "in" ? "Pay in" : "Pay out"} of ${fmtMoney(toDelete.amount, symbol)} for ${partyOf(toDelete).name}${toDelete.invoice ? ` will be removed, and taken off invoice ${toDelete.invoice.number}` : toDelete.expense ? ` will be removed from the ${kindNoun(toDelete.expense).toLowerCase()} "${toDelete.expense.description}". If this payment had closed it, it becomes unpaid again` : " will be removed"}.` : ""}
+        message={toDelete ? `${toDelete.direction === "in" ? "Pay in" : "Pay out"} of ${fmtMoney(toDelete.amount, symbol)} for ${partyOf(toDelete).name}${toDelete.invoice ? ` will be removed, and taken off invoice ${toDelete.invoice.number}` : toDelete.bills?.length > 1 ? ` will be removed from ${toDelete.bills.length} bills (${toDelete.bills.map((b) => b.expense?.description).filter(Boolean).join(", ")}). Any it had closed become unpaid again` : toDelete.expense ? ` will be removed from the ${kindNoun(toDelete.expense).toLowerCase()} "${toDelete.expense.description}". If this payment had closed it, it becomes unpaid again` : " will be removed"}.` : ""}
         confirmLabel="Delete"
         danger
         busy={remove.isPending}

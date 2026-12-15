@@ -10,6 +10,7 @@ import {
   FiCheck,
   FiX,
   FiAlertCircle,
+  FiLifeBuoy,
   FiCheckSquare,
   FiFolder,
   FiMap,
@@ -176,6 +177,13 @@ const PERMISSION_CATEGORIES = {
       { key: "manageExits", label: "Manage Exits", description: "Can record resignations and terminations, run the exit checklist and finish the exit" },
     ],
   },
+  support: {
+    label: "CRM Support",
+    icon: <FiLifeBuoy />,
+    permissions: [
+      { key: "manage", label: "Support Team", description: "Handles CRM bug reports and feature requests: gets notified of new ones, changes their status, sees private reports and technical details. Everyone can raise, vote and reply without this" },
+    ],
+  },
   website: {
     label: "Websites",
     icon: <FiGlobe />,
@@ -249,6 +257,7 @@ const MODULES = [
   { id: "sticky-notes", type: "route", label: "Sticky Notes", path: "/sticky-notes", icon: <FiFileText />, desc: "Sticky Notes page: personal notes.", permissionKey: null },
   { id: "meetings", type: "system", label: "Meetings", path: "/meetings", icon: <FiVideo />, desc: "Meetings page. Always visible; the option below controls who can schedule meetings.", permissionKey: "meetings" },
   { id: "timer", type: "route", label: "Timer", path: "/timer", icon: <FiClock />, desc: "Timer page: task time logging.", permissionKey: null },
+  { id: "support", type: "system", label: "Support", path: "/support", icon: <FiLifeBuoy />, desc: "Support page (the Support button in the sidebar). Always visible: everyone can report CRM bugs, request features, vote and reply. The option below makes this role part of the support team.", permissionKey: "support" },
   { id: "settings", type: "system", label: "Settings", path: "/settings", icon: <FiSettings />, desc: "Settings page. Always visible; the options below control which settings sections the person can open.", permissionKey: "settings" },
 ];
 
@@ -285,6 +294,7 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
         attendance: {},
         leads: {},
         tickets: {},
+        support: {},
         settings: {},
         dashboard: {},
         departmentDashboard: {},

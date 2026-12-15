@@ -19,6 +19,7 @@ import {
   useSetExpenseStatus,
   useUpdateExpense,
   useUpdatePayment,
+  useRemoveSetOff,
   useVendors,
 } from "../hooks/useAccounts";
 import VendorDrawer from "../components/VendorDrawer";
@@ -26,6 +27,7 @@ import ItemPicker from "../components/ItemPicker";
 import ClientDrawer from "../components/ClientDrawer";
 import { useMarkUnpaid } from "../components/MarkUnpaid";
 import LinkPaymentModal, { PaymentLinkChip, paymentLinkState } from "../components/LinkPayment";
+import { SetOffModal } from "../components/SetOff";
 import { PaymentDrawer } from "./Payments";
 import { canAnyExpense, canExpense } from "../permissions";
 import { DepartmentField, DivisionBadge, DivisionFilter } from "../components/Division";
@@ -178,8 +180,15 @@ const ExpensePaymentPanel = ({ expense, onLink, onRecord }) => {
   const due = data ? data.balanceDue : Math.max(detail.total - (merged.linkedPaid || 0), 0);
   const canPay = ["approved", "paid"].includes(detail.status);
   const state = paymentLinkState(merged);
+  const setOff = data?.setOff || 0;
   const note = isLoading
     ? "Checking…"
+    : setOff > 0
+      ? [
+          `${fmtMoney(setOff, symbol)} set off against a sales invoice to the same person.`,
+          merged.linkedPaid > 0 ? `${fmtMoney(merged.linkedPaid, symbol)} paid through Payments.` : "",
+          due > 0.009 ? `${fmtMoney(due, symbol)} is still to pay.` : "Nothing is left to pay.",
+        ].filter(Boolean).join(" ")
     : state === "linked"
       ? `Paid in full through ${linked.length} payment${linked.length === 1 ? "" : "s"} under Payments.`
       : state === "part"
@@ -203,11 +212,11 @@ const ExpensePaymentPanel = ({ expense, onLink, onRecord }) => {
             <li key={p._id} className="flex items-center justify-between gap-2 px-3 py-2">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-slate-700 truncate">{p.paidTo || "Payment"} · {fmtDate(p.date)}</p>
-                <p className="text-[11px] text-slate-400 truncate">{[methodLabel(p.method), p.reference].filter(Boolean).join(" · ")}</p>
+                <p className="text-[11px] text-slate-400 truncate">{[methodLabel(p.method), p.reference, p.paymentAmount - p.amount > 0.009 ? `part of a ${fmtMoney(p.paymentAmount, symbol)} payment` : ""].filter(Boolean).join(" · ")}</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="text-sm font-semibold text-slate-800">{fmtMoney(p.amount, symbol)}</span>
-                {permissions.paymentsEdit && <button type="button" className={btnSmall} disabled={unlink.isPending} onClick={() => unlink.mutate({ id: p._id, data: { expense: null } })} aria-label={`Unlink ${fmtMoney(p.amount, symbol)} payment`}>Unlink</button>}
+                {permissions.paymentsEdit && <button type="button" className={btnSmall} disabled={unlink.isPending} onClick={() => unlink.mutate({ id: p._id, data: { unlinkExpense: detail._id } })} aria-label={`Unlink ${fmtMoney(p.amount, symbol)} payment`}>Unlink</button>}
               </div>
             </li>
           ))}
@@ -218,6 +227,51 @@ const ExpensePaymentPanel = ({ expense, onLink, onRecord }) => {
           {permissions.paymentsEdit && <button type="button" className={btnSmall} onClick={onLink}>Link existing payment</button>}
           {permissions.paymentsCreate && <button type="button" className={btnSmall} onClick={() => onRecord({ ...detail, balanceDue: due, linkedPaid: merged.linkedPaid })}>Record payment out</button>}
         </div>
+      )}
+    </section>
+  );
+};
+
+// What has been settled by set-off against sales invoices (no money moved)
+const setOffOf = (r) => (r.setOffs || []).reduce((sum, s) => sum + (s.amount || 0), 0);
+
+/**
+ * The sales invoices to the same person this bill was set off against, and the
+ * way to set it off against one. Purchases and expenses only.
+ */
+const ExpenseSetOffPanel = ({ expense, onSetOff }) => {
+  const { symbol, permissions } = useAccountsContext();
+  const { data, isLoading } = useExpense(expense._id);
+  const remove = useRemoveSetOff();
+  const detail = data?.expense || expense;
+  const rows = data?.setOffs || [];
+  const canEdit = permissions.invoicesEdit && canExpense(permissions, detail.kind, "Edit");
+  const canAdd = canEdit && detail.status === "approved" && (data?.balanceDue || 0) > 0.009;
+  if (isLoading || (!rows.length && !canAdd)) return null;
+  return (
+    <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3" aria-label="Set off against sales invoices">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-bold text-slate-800">Set off against sales invoices</h4>
+        {canAdd && <button type="button" className={btnSmall} onClick={() => onSetOff(data.balanceDue)}>Set off</button>}
+      </div>
+      <p className="mt-1 text-xs text-slate-500">
+        {rows.length ? "Taken off what the same person owes on these invoices. No money moved." : "If this vendor or staff member is also a client, this bill can be taken off what they owe on a sales invoice."}
+      </p>
+      {rows.length > 0 && (
+        <ul className="mt-2 divide-y divide-slate-100 rounded-lg bg-white border border-slate-100" aria-label="Set-offs">
+          {rows.map((r) => (
+            <li key={r.entry} className="flex items-center justify-between gap-2 px-3 py-2">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-700 truncate">{[r.number, r.client].filter(Boolean).join(" · ")}</p>
+                <p className="text-[11px] text-slate-400">{fmtDate(r.date)}</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-sm font-semibold text-slate-800">{fmtMoney(r.amount, symbol)}</span>
+                {canEdit && <button type="button" className={btnSmall} disabled={remove.isPending} onClick={() => remove.mutate({ id: r.invoice, entryId: r.entry })} aria-label={`Remove set-off of ${fmtMoney(r.amount, symbol)}`}>Remove</button>}
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );
@@ -240,6 +294,7 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
   const [toRemove, setToRemove] = useState(null);
   const [linking, setLinking] = useState(false);
   const [recording, setRecording] = useState(null);
+  const [settingOff, setSettingOff] = useState(null); // the bill's balance due, while the set-off picker is open
   const deleteVendor = useDeleteVendor();
   const addCategoryMutation = useAddExpenseCategory();
   const removeCategoryMutation = useRemoveExpenseCategory();
@@ -546,6 +601,9 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
         {expense && !expense.asset?.alreadyOwned && (
           <ExpensePaymentPanel expense={expense} onLink={() => setLinking(true)} onRecord={setRecording} />
         )}
+        {expense && (expense.kind || "expense") !== "asset" && (
+          <ExpenseSetOffPanel expense={expense} onSetOff={setSettingOff} />
+        )}
         {isAsset && !expense && (
           <label className="flex items-start gap-2 text-sm text-slate-700 p-3 rounded-xl bg-slate-50">
             <input type="checkbox" className="mt-1" checked={form.asset.alreadyOwned} onChange={(e) => setAsset({ alreadyOwned: e.target.checked })} />
@@ -817,6 +875,7 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
     {expense && (
       <>
         <LinkPaymentModal isOpen={linking} onClose={() => setLinking(false)} expense={expense} />
+        <SetOffModal isOpen={settingOff !== null} onClose={() => setSettingOff(null)} expense={expense} balanceDue={settingOff || 0} />
         <PaymentDrawer isOpen={!!recording} forExpense={recording} onClose={() => setRecording(null)} />
       </>
     )}
@@ -986,9 +1045,12 @@ const Expenses = ({ view = "expenses" }) => {
                 { key: "status", title: "Status", render: (r) => (
                   <div>
                     <StatusBadge status={r.status} map={EXPENSE_STATUS} />
-                    {r.status === "approved" && r.linkedPaid > 0 && (
-                      <p className="mt-0.5 text-[11px] text-slate-400 whitespace-nowrap">{fmtMoney(r.linkedPaid, symbol)} paid · {fmtMoney(r.total - r.linkedPaid, symbol)} due</p>
+                    {r.status === "approved" && (r.linkedPaid > 0 || setOffOf(r) > 0) && (
+                      <p className="mt-0.5 text-[11px] text-slate-400 whitespace-nowrap">
+                        {[r.linkedPaid > 0 && `${fmtMoney(r.linkedPaid, symbol)} paid`, setOffOf(r) > 0 && `${fmtMoney(setOffOf(r), symbol)} set off`, `${fmtMoney(Math.max(r.total - r.linkedPaid - setOffOf(r), 0), symbol)} due`].filter(Boolean).join(" · ")}
+                      </p>
                     )}
+                    {r.status === "paid" && setOffOf(r) > 0 && <p className="mt-0.5 text-[11px] text-slate-400 whitespace-nowrap">{fmtMoney(setOffOf(r), symbol)} set off</p>}
                     {["approved", "paid"].includes(r.status) && !r.asset?.alreadyOwned && (
                       <div className="mt-1"><PaymentLinkChip expense={r} symbol={symbol} /></div>
                     )}
@@ -1004,7 +1066,7 @@ const Expenses = ({ view = "expenses" }) => {
                       </>
                     )}
                     {allow(r, "Edit") && r.status === "approved" && !r.asset?.alreadyOwned && <button className={btnSmall} onClick={() => setExpenseStatus.mutate({ id: r._id, data: { status: "paid" } })}>Mark paid</button>}
-                    {allow(r, "Edit") && r.status === "paid" && !r.asset?.alreadyOwned && <button className={btnSmall} onClick={() => unpaid.ask({ id: r._id, description: r.description, total: r.total, linkedPaid: r.linkedPaid })}>Mark unpaid</button>}
+                    {allow(r, "Edit") && r.status === "paid" && !r.asset?.alreadyOwned && !(setOffOf(r) > 0 && r.paidByPayments) && <button className={btnSmall} onClick={() => unpaid.ask({ id: r._id, description: r.description, total: r.total, linkedPaid: r.linkedPaid })}>Mark unpaid</button>}
                     {allow(r, "Edit") && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" title="Edit" aria-label="Edit" onClick={() => setDrawer({ open: true, expense: r, kind: r.kind || "expense" })}><FiEdit2 className="w-3.5 h-3.5" /></button>}
                     {allow(r, "Create") && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" title="Duplicate" aria-label={`Duplicate ${r.description}`} onClick={() => openCopy(r)}><FiCopy className="w-3.5 h-3.5" /></button>}
                     {allow(r, "Delete") && !r.invoice && <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label="Delete" onClick={() => setToDelete(r)}><FiTrash2 className="w-3.5 h-3.5" /></button>}

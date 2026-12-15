@@ -268,7 +268,7 @@ export const SegmentedTabs = ({ tabs, value, onChange }) => (
 );
 
 /** Plain responsive table wrapper with consistent header styling. */
-export const Table = ({ columns, rows, onRowClick, empty, rowKey = (r) => r._id, dense = false }) => (
+export const Table = ({ columns, rows, onRowClick, empty, rowKey = (r) => r._id, rowClassName, dense = false }) => (
   <div className="overflow-x-auto">
     <table className="w-full text-sm">
       <thead>
@@ -290,7 +290,7 @@ export const Table = ({ columns, rows, onRowClick, empty, rowKey = (r) => r._id,
           <tr
             key={rowKey(row)}
             onClick={onRowClick ? () => onRowClick(row) : undefined}
-            className={`border-b border-slate-50 last:border-0 ${onRowClick ? "cursor-pointer hover:bg-slate-50/70" : ""}`}
+            className={`border-b border-slate-50 last:border-0 ${onRowClick ? "cursor-pointer hover:bg-slate-50/70" : ""} ${rowClassName?.(row) || ""}`}
           >
             {columns.map((c) => (
               <td key={c.key} className={`px-4 ${dense ? "py-2" : "py-3"} ${c.align === "right" ? "text-right tabular-nums" : ""} ${c.className || ""}`}>

@@ -72,6 +72,20 @@ export const useSendInvoice = () =>
 export const useMarkInvoiceSent = () => useWrite(accountsApi.markInvoiceSent, { success: "Marked as sent" });
 export const useAddPayment = () =>
   useWrite(({ id, data }) => accountsApi.addPayment(id, data), { success: "Payment recorded" });
+// Set-offs: the same person's purchase/expense bills taken off what they owe on an invoice
+export const useSetOffBills = (invoiceId, enabled = true) =>
+  useRead("set-off-bills", accountsApi.setOffBills, invoiceId, { enabled: !!invoiceId && enabled, refetchOnMount: "always" });
+export const useSetOffInvoices = (expenseId, enabled = true) =>
+  useRead("set-off-invoices", accountsApi.setOffInvoices, expenseId, { enabled: !!expenseId && enabled, refetchOnMount: "always" });
+export const useAddSetOff = () =>
+  useWrite(({ id, data }) => accountsApi.addSetOff(id, data), { success: "Bill set off against the invoice" });
+export const useRemoveSetOff = () =>
+  useWrite(({ id, entryId }) => accountsApi.removeSetOff(id, entryId), { success: "Set-off removed" });
+// who: { vendor } or { staff }
+export const usePartyLink = (who, enabled = true) =>
+  useRead("party-link", accountsApi.partyLink, who, { enabled: !!who && enabled });
+export const useSetPartyLink = () =>
+  useWrite(accountsApi.setPartyLink, { success: (res) => (res.link ? `Linked to ${res.link.clientName}` : "Link removed") });
 export const useUpdateInvoicePayment = () =>
   useWrite(({ id, paymentId, data }) => accountsApi.updateInvoicePayment(id, paymentId, data), { success: "Payment updated" });
 export const useRemovePayment = () =>
@@ -206,6 +220,7 @@ export const useMyPayslip = (id) => useRead("my-payslip", accountsApi.myPayslip,
 // Reports
 export const useDashboard = (params) => useRead("dashboard", accountsApi.dashboard, params, { placeholderData: (prev) => prev });
 export const usePnl = (params) => useRead("pnl", accountsApi.pnl, params, { placeholderData: (prev) => prev });
+export const useSalesReport = (params) => useRead("salesReport", accountsApi.salesReport, params, { placeholderData: (prev) => prev });
 export const useReceivables = (params) => useRead("receivables", accountsApi.receivables, params, { placeholderData: (prev) => prev });
 export const useGst = (params) => useRead("gst", accountsApi.gst, params, { placeholderData: (prev) => prev });
 export const usePayrollReport = (params) => useRead("payroll-report", accountsApi.payrollReport, params, { placeholderData: (prev) => prev });

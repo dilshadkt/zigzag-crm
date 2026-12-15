@@ -34,6 +34,7 @@
 :where(html[data-theme="dark"]) .bg-slate-900 { background-color: #293854; }
 :where(html[data-theme="dark"]) .bg-slate-900\/40 { background-color: rgb(2 6 14 / 0.56); }
 :where(html[data-theme="dark"]) .bg-slate-900\/60 { background-color: rgb(2 6 14 / 0.84); }
+:where(html[data-theme="dark"]) .bg-slate-900\/90 { background-color: rgb(2 6 14 / 1.00); }
 :where(html[data-theme="dark"]) .bg-white { background-color: #111a2b; }
 :where(html[data-theme="dark"]) .bg-white\/50 { background-color: rgb(17 26 43 / 0.5); }
 :where(html[data-theme="dark"]) .bg-white\/55 { background-color: rgb(17 26 43 / 0.55); }
