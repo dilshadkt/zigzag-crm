@@ -1,11 +1,14 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { FiDownload, FiEdit2 } from "react-icons/fi";
 import Modal from "../../../components/shared/modal";
 import { useAccountsContext } from "../context";
-import { useCashBook, useSaveSettings } from "../hooks/useAccounts";
-import { DIVISIONS, divisionLabel, downloadCsv, fmtDate, fmtMoney, methodLabel, toInputDate } from "../utils/format";
-import { Card, ErrorState, Field, Spinner, StatCard, Table, btnGhost, btnPrimary, inputCls } from "./ui";
+import { useCashBook, useExpense, useSaveSettings, useUpdateAdvance, useUpdateInvoicePayment, useUpdatePayment } from "../hooks/useAccounts";
+import { ExpenseDrawer } from "../pages/Expenses";
+import { canAnyExpense } from "../permissions";
+import { DIVISIONS, PAYMENT_METHODS, divisionLabel, downloadCsv, fmtDate, fmtMoney, methodLabel, toInputDate } from "../utils/format";
+import { Card, ErrorState, Field, Spinner, StatCard, Table, btnGhost, btnPrimary, inputCls, selectCls } from "./ui";
 import { DivisionBadge, DivisionSelect } from "./Division";
 
 const SOURCES = {
@@ -76,6 +79,88 @@ const OpeningModal = ({ book, name, saved, initial, onClose }) => {
   );
 };
 
+/**
+ * Change the date, amount, method or reference of a payment, an invoice payment or a
+ * salary advance. Each is saved where it lives, so every other report follows.
+ */
+const EditTransactionModal = ({ row, onClose }) => {
+  const { symbol } = useAccountsContext();
+  const updatePayment = useUpdatePayment();
+  const updateOnInvoice = useUpdateInvoicePayment();
+  const updateAdvance = useUpdateAdvance();
+  const { ref } = row;
+  // A recovered advance has been taken off a payslip: only how it was paid can change
+  const locked = ref.kind === "advance" && ref.locked;
+  const hasReference = ref.kind !== "advance";
+  const [form, setForm] = useState({
+    date: toInputDate(row.date),
+    amount: String(ref.amount ?? row.amount),
+    method: row.method || "bank_transfer",
+    reference: ref.reference || "",
+  });
+  const set = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const busy = updatePayment.isPending || updateOnInvoice.isPending || updateAdvance.isPending;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    if (!locked && !(Number(form.amount) > 0)) return toast.error("Enter an amount greater than zero");
+    if (!locked && !form.date) return toast.error("Choose the date");
+    const fields = { amount: Number(form.amount), date: form.date, method: form.method, reference: form.reference };
+    try {
+      if (ref.kind === "payment") await updatePayment.mutateAsync({ id: ref.id, data: fields });
+      else if (ref.kind === "invoice") await updateOnInvoice.mutateAsync({ id: ref.parent, paymentId: ref.id, data: fields });
+      else await updateAdvance.mutateAsync({ id: ref.id, data: locked ? { method: form.method } : { amount: fields.amount, date: fields.date, method: fields.method } });
+      onClose();
+    } catch {
+      // the mutation hooks already showed the error
+    }
+  };
+
+  return (
+    <Modal isOpen onClose={onClose} title="Edit transaction">
+      <form onSubmit={submit} className="pt-4 space-y-3">
+        <div className="rounded-xl bg-slate-50 px-3 py-2">
+          <p className="text-sm font-semibold text-slate-800">{row.particulars}</p>
+          <p className="text-xs text-slate-500">{[row.details, row.direction === "in" ? "Money in" : "Money out"].filter(Boolean).join(" · ")}</p>
+        </div>
+        {row.shared && <p className="text-xs text-slate-500">This is shared between both departments, so the amount below is the whole payment ({fmtMoney(ref.amount, symbol)}).</p>}
+        {locked && <p className="text-xs text-amber-700">This advance has been recovered from a payslip, so only how it was paid can change.</p>}
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Amount" required>
+            <input type="number" min="0" step="any" className={inputCls} value={form.amount} onChange={(e) => set({ amount: e.target.value })} disabled={locked} autoFocus={!locked} />
+          </Field>
+          <Field label="Date" required>
+            <input type="date" className={inputCls} value={form.date} onChange={(e) => set({ date: e.target.value })} disabled={locked} />
+          </Field>
+          <Field label="Method">
+            <select className={selectCls} value={form.method} onChange={(e) => set({ method: e.target.value })} autoFocus={locked}>
+              {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </select>
+          </Field>
+          {hasReference && (
+            <Field label="Reference / UTR">
+              <input className={inputCls} value={form.reference} onChange={(e) => set({ reference: e.target.value })} />
+            </Field>
+          )}
+        </div>
+        <p className="text-xs text-slate-500">Changing the method to cash moves it to the Cash report.</p>
+        <div className="flex justify-end gap-2 pt-2">
+          <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
+          <button type="submit" className={btnPrimary} disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+};
+
+// A bill, purchase or asset is edited in the same drawer as on its own page
+const ExpenseEditor = ({ id, onClose }) => {
+  const { data } = useExpense(id);
+  const expense = data?.expense;
+  return <ExpenseDrawer isOpen={Boolean(expense)} expense={expense || null} kind={expense?.kind || "expense"} onClose={onClose} />;
+};
+
 const Notice = ({ children }) => (
   <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{children}</p>
 );
@@ -85,7 +170,38 @@ const CashBookReport = ({ book, range, division = "" }) => {
   const { symbol, permissions } = useAccountsContext();
   const q = useCashBook(book, { ...range, division });
   const [editing, setEditing] = useState(false);
+  const [editRow, setEditRow] = useState(null);
   const name = book === "cash" ? "Cash" : "Bank";
+
+  // What can be done to a transaction depends on where it was recorded
+  const canEditRow = (r) => {
+    const kind = r.ref?.kind;
+    if (kind === "payment" || kind === "invoice") return permissions.paymentsEdit || permissions.invoicesEdit;
+    if (kind === "advance") return permissions.payrollEdit;
+    if (kind === "expense") return canAnyExpense(permissions, "Edit");
+    return false;
+  };
+  const rowAction = (r) => {
+    if (r.edge || !r.ref) return null;
+    if (canEditRow(r)) {
+      return (
+        <button
+          className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center"
+          title="Edit transaction"
+          aria-label={`Edit transaction ${r.particulars}`}
+          onClick={() => setEditRow(r)}
+        >
+          <FiEdit2 className="w-3.5 h-3.5" />
+        </button>
+      );
+    }
+    // Salary and course fees are changed where they are paid
+    if (r.ref.kind === "salary" && permissions.payrollView) {
+      return <Link className="text-[11px] font-semibold text-[#3F8CFF] hover:underline whitespace-nowrap" to={r.ref.parent ? `/accounts/payroll/runs/${r.ref.parent}` : "/accounts/payroll"}>In payroll</Link>;
+    }
+    if (r.ref.kind === "fee") return <span className="text-[11px] text-slate-300 whitespace-nowrap" title="Change it from the student's fees in Academy">In Academy</span>;
+    return null;
+  };
 
   if (q.isLoading) return <Spinner />;
   if (q.isError) return <ErrorState error={q.error} onRetry={q.refetch} />;
@@ -184,6 +300,7 @@ const CashBookReport = ({ book, range, division = "" }) => {
             { key: "in", title: "Receipts", align: "right", render: (r) => amountCell(r, "in") },
             { key: "out", title: "Payments", align: "right", render: (r) => amountCell(r, "out") },
             { key: "balance", title: "Balance", align: "right", render: (r) => <span className={`font-semibold whitespace-nowrap ${r.balance < 0 ? "text-red-600" : "text-slate-800"}`}>{money(r.balance)}</span> },
+            { key: "act", title: "", align: "right", render: rowAction },
           ]}
         />
       </Card>
@@ -193,6 +310,8 @@ const CashBookReport = ({ book, range, division = "" }) => {
         Anything still Unpaid is not counted until marked Paid. Moving money between cash and bank is not recorded yet.
       </p>
 
+      {editRow && editRow.ref.kind === "expense" && <ExpenseEditor id={editRow.ref.id} onClose={() => setEditRow(null)} />}
+      {editRow && editRow.ref.kind !== "expense" && <EditTransactionModal key={editRow.id} row={editRow} onClose={() => setEditRow(null)} />}
       {editing && <OpeningModal book={book} name={name} saved={d.openingSettings} initial={division || "agency"} onClose={() => setEditing(false)} />}
     </div>
   );
