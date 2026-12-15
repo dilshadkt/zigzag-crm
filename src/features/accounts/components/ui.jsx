@@ -15,19 +15,24 @@ export const btnDanger =
 export const btnSmall =
   "inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50 transition-colors whitespace-nowrap";
 
-export const Field = ({ label, hint, error, children, className = "", required }) => (
-  <label className={`block ${className}`}>
-    {label && (
-      <span className="block text-xs font-semibold text-slate-600 mb-1">
-        {label}
-        {required && <span className="text-red-500"> *</span>}
-      </span>
-    )}
-    {children}
-    {hint && !error && <span className="block text-[11px] text-slate-400 mt-1">{hint}</span>}
-    {error && <span className="block text-[11px] text-red-500 mt-1">{error}</span>}
-  </label>
-);
+// `group`: a field made of several controls (rows of selects). A <label> would pass a click on
+// any row to its first control, so a plain block is used there.
+export const Field = ({ label, hint, error, children, className = "", required, group = false }) => {
+  const Tag = group ? "div" : "label";
+  return (
+    <Tag className={`block ${className}`}>
+      {label && (
+        <span className="block text-xs font-semibold text-slate-600 mb-1">
+          {label}
+          {required && <span className="text-red-500"> *</span>}
+        </span>
+      )}
+      {children}
+      {hint && !error && <span className="block text-[11px] text-slate-400 mt-1">{hint}</span>}
+      {error && <span className="block text-[11px] text-red-500 mt-1">{error}</span>}
+    </Tag>
+  );
+};
 
 export const Card = ({ title, subtitle, actions, children, className = "", padded = true }) => (
   <div className={`bg-white border border-slate-100 rounded-2xl ${className}`}>

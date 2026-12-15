@@ -13,6 +13,10 @@ import { inputCls } from "./ui";
  * is typed), `extraActions` ([{ label, onSelect(query) }]) for more such rows, `onRemove(option)` to show a remove button on each row (an option
  * with `removable: false` keeps it hidden), and `clearLabel` to allow picking
  * "nothing".
+ *
+ * `multiple`: `value` is an array of values and `onChange` gets the new array. Picking a row
+ * ticks or unticks it and the list stays open; the clear row empties it. `summary(values)` is
+ * the text on the button once something is ticked.
  */
 const SearchableSelect = ({
   value,
@@ -29,6 +33,8 @@ const SearchableSelect = ({
   removeLabel = "Remove",
   emptyText = "No matches",
   disabled = false,
+  multiple = false,
+  summary = (values) => `${values.length} selected`,
 }) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -39,7 +45,8 @@ const SearchableSelect = ({
   const listRef = useRef(null);
   const listId = useId();
 
-  const selected = options.find((o) => o.value === value);
+  const picked = multiple ? (Array.isArray(value) ? value : []) : [];
+  const selected = multiple ? (picked.length ? { label: summary(picked) } : undefined) : options.find((o) => o.value === value);
 
   // Everything the list can show, in order: clear row, matches, create row
   const rows = useMemo(() => {
@@ -70,7 +77,7 @@ const SearchableSelect = ({
   const openList = (initialQuery = "") => {
     if (disabled) return;
     setQuery(initialQuery);
-    const index = initialQuery ? 0 : Math.max(0, options.findIndex((o) => o.value === value) + (clearLabel ? 1 : 0));
+    const index = initialQuery || multiple ? 0 : Math.max(0, options.findIndex((o) => o.value === value) + (clearLabel ? 1 : 0));
     setActive(index);
     setOpen(true);
   };
@@ -81,6 +88,12 @@ const SearchableSelect = ({
       const q = query.trim();
       close(false);
       row.run(q);
+      return;
+    }
+    if (multiple) {
+      // Ticking keeps the list open so several can be picked in one go
+      if (row.kind === "clear") onChange([]);
+      else onChange(picked.includes(row.value) ? picked.filter((v) => v !== row.value) : [...picked, row.value]);
       return;
     }
     onChange(row.value);
@@ -185,13 +198,15 @@ const SearchableSelect = ({
               className="w-full bg-transparent py-2.5 pl-9 pr-3 text-sm outline-none"
             />
           </div>
-          <ul id={listId} ref={listRef} role="listbox" className="max-h-56 overflow-y-auto py-1">
+          <ul id={listId} ref={listRef} role="listbox" aria-multiselectable={multiple || undefined} className="max-h-56 overflow-y-auto py-1">
             {rows.every((r) => r.kind !== "option") && (
               <li className="px-3 py-2 text-xs text-slate-400" aria-hidden="true">{emptyText}</li>
             )}
             {rows.map((row, i) => {
               const isActive = i === active;
-              const isSelected = row.kind !== "create" && row.value === value && (row.kind === "option" || !value);
+              const isSelected = multiple
+                ? row.kind === "option" ? picked.includes(row.value) : row.kind === "clear" && picked.length === 0
+                : row.kind !== "create" && row.value === value && (row.kind === "option" || !value);
               return (
                 <li
                   key={row.kind === "option" ? row.value : row.key || row.kind}
