@@ -9,7 +9,8 @@ import { Spinner, btnSmall } from "./ui";
  * Ties a payment that already exists to a bill:
  *   expense - a Payment Out the same party was paid, for an expense or purchase
  *   invoice - a Payment In the client made, for a sales bill
- * Only payments that are not yet on a bill, and small enough to fit, are listed.
+ * Only payments with money not yet on a bill are listed. A payment bigger than what is due is
+ * applied in part: the rest stays unlinked (for a pay-in, as the client's advance).
  */
 const LinkPaymentModal = ({ isOpen, onClose, expense, invoice }) => {
   const { symbol } = useAccountsContext();
@@ -23,7 +24,7 @@ const LinkPaymentModal = ({ isOpen, onClose, expense, invoice }) => {
   const pick = async (payment) => {
     try {
       // A payment already on other bills adds this one with what it has left
-      await link.mutateAsync({ id: payment._id, data: expense ? { linkExpense: { expense: expense._id, amount: payment.apply } } : { invoice: invoice._id } });
+      await link.mutateAsync({ id: payment._id, data: expense ? { linkExpense: { expense: expense._id, amount: payment.apply } } : { invoices: [{ invoice: invoice._id, amount: payment.apply }] } });
       onClose();
     } catch {
       // the mutation hook already showed the error
@@ -38,7 +39,7 @@ const LinkPaymentModal = ({ isOpen, onClose, expense, invoice }) => {
             ? `Choose a payment already made to ${expense.vendorRef?.name || expense.vendor || "the same party"} to count towards “${expense.description}”.`
             : `Choose a payment the client already made to apply to invoice ${invoice.number}.`}
           {data && <> Up to <strong>{fmtMoney(data.room, currency)}</strong> can be linked.</>}
-          {isOut && " A payment can also be shared between bills: what is left of it counts here."}
+          {isOut ? " A payment can also be shared between bills: what is left of it counts here." : " A bigger payment is applied in part, and the rest stays as an advance."}
         </p>
         {isLoading ? (
           <Spinner />
@@ -48,7 +49,7 @@ const LinkPaymentModal = ({ isOpen, onClose, expense, invoice }) => {
           <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
             {isOut
               ? "No payment out has money left for this bill. Record one for it, or free some of an existing payment by taking it off another bill."
-              : "No unlinked payment in fits this invoice. Record one under Payments, or check the amount: a payment bigger than the balance cannot be applied."}
+              : data?.room > 0.009 ? "This client has no advance that is not yet on an invoice. Record one under Payments." : "Nothing is due on this invoice."}
           </p>
         ) : (
           <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100 max-h-[50vh] overflow-y-auto" aria-label="Payments that can be linked">
@@ -62,10 +63,10 @@ const LinkPaymentModal = ({ isOpen, onClose, expense, invoice }) => {
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                   <span className={`text-right text-sm font-semibold ${isOut ? "text-amber-600" : "text-emerald-600"}`}>
-                    {fmtMoney(isOut ? p.apply : p.amount, currency)}
-                    {isOut && p.amount - p.apply > 0.009 && <span className="block text-[11px] font-normal text-slate-400">of {fmtMoney(p.amount, currency)} payment</span>}
+                    {fmtMoney(p.apply ?? p.amount, currency)}
+                    {p.amount - (p.apply ?? p.amount) > 0.009 && <span className="block text-[11px] font-normal text-slate-400">of {fmtMoney(p.amount, currency)} payment</span>}
                   </span>
-                  <button type="button" className={btnSmall} disabled={link.isPending} onClick={() => pick(p)} aria-label={`Link ${fmtMoney(isOut ? p.apply : p.amount, currency)} payment`}>Link</button>
+                  <button type="button" className={btnSmall} disabled={link.isPending} onClick={() => pick(p)} aria-label={`Link ${fmtMoney(p.apply ?? p.amount, currency)} payment`}>Link</button>
                 </div>
               </li>
             ))}
