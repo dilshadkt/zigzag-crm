@@ -94,7 +94,8 @@ const Students = () => {
       render: (s) => (s.current ? <StatusBadge status={s.current.status} map={ENROLLMENT_STATUS} /> : "—"),
     },
     { key: "source", title: "Source", className: "hidden lg:table-cell", render: (s) => <span className="text-xs text-slate-500">{SOURCE_LABELS[s.source] || "—"}</span> },
-    {
+    // Fee figures only with the Fees tab (the API leaves them out otherwise)
+    permissions.viewFees && {
       key: "balance",
       title: "Fee balance",
       align: "right",
@@ -105,13 +106,13 @@ const Students = () => {
         </div>
       ),
     },
-  ];
+  ].filter(Boolean);
 
   return (
     <div>
       <PageHeader
         title="Students"
-        subtitle="Everyone who joined a course, with their batch, status and fee balance"
+        subtitle={`Everyone who joined a course, with their batch${permissions.viewFees ? ", status and fee balance" : " and status"}`}
         actions={
           permissions.manageStudents && (
             <button className={btnPrimary} onClick={() => setDrawer(true)}>

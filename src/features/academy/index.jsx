@@ -12,6 +12,7 @@ import Attendance from "./pages/Attendance";
 import Fees from "./pages/Fees";
 import Certificates from "./pages/Certificates";
 import Settings from "./pages/Settings";
+import { ACADEMY_TABS, canOpenStudent } from "./permissions";
 
 const Academy = () => {
   const { data, isLoading, isError, error, refetch } = useAcademyMeta();
@@ -29,17 +30,20 @@ const Academy = () => {
   }
 
   const p = value.permissions;
+  // Only the tabs this role was given in Settings > Safety (see ./permissions.js)
   const tabs = [
-    { to: "/academy", label: "Overview", end: true, show: p.view },
-    { to: "/academy/students", label: "Students", show: p.view },
-    { to: "/academy/courses", label: "Courses & Batches", show: true },
-    { to: "/academy/attendance", label: "Attendance", show: p.markAttendance || p.view },
-    { to: "/academy/tasks", label: "Tasks", show: p.manageTasks || p.view },
-    { to: "/academy/fees", label: "Fees", show: p.manageFees || p.view },
-    { to: "/academy/certificates", label: "Certificates", show: p.issueCertificates || p.view },
-    { to: "/academy/settings", label: "Settings", show: p.manageCourses },
-  ].filter((t) => t.show);
-  const home = tabs[0]?.to || "/academy/courses";
+    ...ACADEMY_TABS.filter((t) => p[t.flag]).map((t) => ({ to: t.to, label: t.label, end: t.key === "overview" })),
+    ...(p.manageCourses ? [{ to: "/academy/settings", label: "Settings" }] : []),
+  ];
+  const home = tabs[0]?.to;
+
+  if (!home) {
+    return (
+      <section className="rounded-2xl bg-white h-full">
+        <ErrorState error="Your role has no Academy tabs. Ask an admin to choose them in Settings > Safety." onRetry={refetch} />
+      </section>
+    );
+  }
 
   return (
     <AcademyContext.Provider value={value}>
@@ -71,14 +75,14 @@ const Academy = () => {
 
         <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-[#FAFCFE]" key={pathname.split("/")[2] || "home"}>
           <Routes>
-            <Route index element={p.view ? <Overview /> : <Navigate to={home} replace />} />
-            {p.view && <Route path="students" element={<Students />} />}
-            {p.view && <Route path="students/:id" element={<StudentDetail />} />}
-            <Route path="courses" element={<Courses />} />
-            {(p.markAttendance || p.view) && <Route path="attendance" element={<Attendance />} />}
-            {(p.manageTasks || p.view) && <Route path="tasks" element={<Tasks />} />}
-            {(p.manageFees || p.view) && <Route path="fees" element={<Fees />} />}
-            {(p.issueCertificates || p.view) && <Route path="certificates" element={<Certificates />} />}
+            <Route index element={p.viewOverview ? <Overview /> : <Navigate to={home} replace />} />
+            {p.viewStudents && <Route path="students" element={<Students />} />}
+            {canOpenStudent(p) && <Route path="students/:id" element={<StudentDetail />} />}
+            {p.viewCourses && <Route path="courses" element={<Courses />} />}
+            {p.viewAttendance && <Route path="attendance" element={<Attendance />} />}
+            {p.viewTasks && <Route path="tasks" element={<Tasks />} />}
+            {p.viewFees && <Route path="fees" element={<Fees />} />}
+            {p.viewCertificates && <Route path="certificates" element={<Certificates />} />}
             {p.manageCourses && <Route path="settings" element={<Settings />} />}
             <Route path="*" element={<Navigate to={home} replace />} />
           </Routes>

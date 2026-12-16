@@ -30,6 +30,7 @@ import {
   useUpdateCourse,
 } from "../hooks/useAcademy";
 import { useAcademy } from "../context";
+import { canOpenStudent } from "../permissions";
 import SyllabusDrawer from "../components/SyllabusDrawer";
 import BatchSyllabusDrawer from "../components/BatchSyllabusDrawer";
 import { BATCH_STATUS, CLASS_DAYS, ENROLLMENT_STATUS, MODE_LABELS, dayKey, fmtDay, fmtMoney } from "../utils";
@@ -259,6 +260,7 @@ const BatchDrawer = ({ batch, course, onClose }) => {
 // ---------- roster drawer ----------
 const RosterDrawer = ({ batchId, onClose }) => {
   const navigate = useNavigate();
+  const { permissions: p } = useAcademy();
   const { data, isLoading } = useBatch(batchId);
   if (!batchId) return null;
   return (
@@ -268,7 +270,7 @@ const RosterDrawer = ({ batchId, onClose }) => {
       ) : (
         <Table
           rows={data?.roster || []}
-          onRowClick={(r) => r.student && navigate(`/academy/students/${r.student._id}`)}
+          onRowClick={canOpenStudent(p) ? (r) => r.student && navigate(`/academy/students/${r.student._id}`) : undefined}
           empty={<p className="text-sm text-slate-400 text-center py-8">No students in this batch yet.</p>}
           columns={[
             {

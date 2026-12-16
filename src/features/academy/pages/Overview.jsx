@@ -3,37 +3,52 @@ import { useNavigate } from "react-router-dom";
 import { FiAlertCircle, FiAward, FiBookOpen, FiCalendar, FiClipboard, FiDollarSign, FiUsers } from "react-icons/fi";
 import { Card, ErrorState, PageHeader, Spinner, StatCard, StatusBadge } from "../../accounts/components/ui";
 import { useAcademyOverview } from "../hooks/useAcademy";
+import { useAcademy } from "../context";
 import { ENROLLMENT_STATUS, PAYMENT_MODE_LABELS, fmtCompact, fmtDay, fmtMoney } from "../utils";
 
 const Overview = () => {
   const navigate = useNavigate();
   const { data, isLoading, isError, error, refetch } = useAcademyOverview();
+  const { permissions: p } = useAcademy();
+  // Cards only lead to tabs this role can open
+  const go = (allowed, to) => (allowed ? () => navigate(to) : undefined);
 
   if (isLoading) return <Spinner />;
   if (isError) return <ErrorState error={error} onRetry={refetch} />;
   const s = data.stats;
+  // Each part shows only with its tab (the API leaves the others out)
+  const fees = p.viewFees && s.collectedThisMonth !== null;
+  const tasks = p.viewTasks && s.submissionsToReview !== null;
+  const attendance = p.viewAttendance && Array.isArray(data.unmarkedToday);
+  const attention = tasks || p.viewCertificates || attendance;
 
   return (
     <div className="space-y-4">
       <PageHeader title="Overview" subtitle={`Today, ${fmtDay(data.today)}`} />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard label="Active students" value={s.activeStudents} sub={`${s.totalStudents} in total`} icon={FiUsers} onClick={() => navigate("/academy/students")} />
-        <StatCard label="Ongoing batches" value={s.ongoingBatches} sub={`${s.activeCourses} open courses`} icon={FiBookOpen} onClick={() => navigate("/academy/courses")} />
-        <StatCard label="Collected this month" value={fmtCompact(s.collectedThisMonth)} tone="good" icon={FiDollarSign} onClick={() => navigate("/academy/fees")} />
-        <StatCard
-          label="Overdue fees"
-          value={fmtCompact(s.overdueAmount)}
-          sub={`${s.overdueStudents} enrollment${s.overdueStudents === 1 ? "" : "s"} · ${fmtCompact(s.outstanding)} outstanding`}
-          tone={s.overdueAmount > 0 ? "bad" : "default"}
-          icon={FiAlertCircle}
-          onClick={() => navigate("/academy/fees")}
-        />
+      <div className={`grid grid-cols-2 ${fees ? "lg:grid-cols-4" : ""} gap-3`}>
+        <StatCard label="Active students" value={s.activeStudents} sub={`${s.totalStudents} in total`} icon={FiUsers} onClick={go(p.viewStudents, "/academy/students")} />
+        <StatCard label="Ongoing batches" value={s.ongoingBatches} sub={`${s.activeCourses} open courses`} icon={FiBookOpen} onClick={go(p.viewCourses, "/academy/courses")} />
+        {fees && (
+          <>
+            <StatCard label="Collected this month" value={fmtCompact(s.collectedThisMonth)} tone="good" icon={FiDollarSign} onClick={go(true, "/academy/fees")} />
+            <StatCard
+              label="Overdue fees"
+              value={fmtCompact(s.overdueAmount)}
+              sub={`${s.overdueStudents} enrollment${s.overdueStudents === 1 ? "" : "s"} · ${fmtCompact(s.outstanding)} outstanding`}
+              tone={s.overdueAmount > 0 ? "bad" : "default"}
+              icon={FiAlertCircle}
+              onClick={go(true, "/academy/fees")}
+            />
+          </>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {attention && (
         <Card title="Needs attention" className="lg:col-span-1">
           <ul className="space-y-3 text-sm">
+            {tasks && (
             <li>
               <button className="flex items-center gap-3 w-full text-left hover:text-[#3F8CFF]" onClick={() => navigate("/academy/tasks")}>
                 <FiClipboard className="text-amber-500 shrink-0" />
@@ -42,13 +57,17 @@ const Overview = () => {
                 </span>
               </button>
             </li>
+            )}
+            {p.viewCertificates && (
             <li>
               <button className="flex items-center gap-3 w-full text-left hover:text-[#3F8CFF]" onClick={() => navigate("/academy/certificates")}>
                 <FiAward className="text-violet-500 shrink-0" />
                 <span>Certificates for completed students</span>
               </button>
             </li>
-            <li className="pt-2 border-t border-slate-100">
+            )}
+            {attendance && (
+            <li className={tasks || p.viewCertificates ? "pt-2 border-t border-slate-100" : ""}>
               <p className="flex items-center gap-3 font-semibold text-slate-700 mb-2">
                 <FiCalendar className="text-slate-400" /> Attendance not marked today
               </p>
@@ -68,8 +87,10 @@ const Overview = () => {
                 </ul>
               )}
             </li>
+            )}
           </ul>
         </Card>
+        )}
 
         <Card title="Enrollments by status">
           <ul className="space-y-2">
@@ -82,6 +103,7 @@ const Overview = () => {
           </ul>
         </Card>
 
+        {fees && (
         <Card title="Latest payments">
           {data.recentPayments.length === 0 ? (
             <p className="text-xs text-slate-400">No payments recorded yet.</p>
@@ -103,6 +125,7 @@ const Overview = () => {
             </ul>
           )}
         </Card>
+        )}
       </div>
     </div>
   );

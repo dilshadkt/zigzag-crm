@@ -50,6 +50,13 @@ import {
   presetGrid,
   storedAccounts,
 } from "../../../features/accounts/permissions";
+import AcademyTabsGrid from "../../../components/settings/positions/academyTabsGrid";
+import {
+  TAB_FLAGS as ACADEMY_TAB_FLAGS,
+  countAcademy,
+  granularAcademy,
+  normalizeAcademy,
+} from "../../../features/academy/permissions";
 
 // Permission definitions organized by category
 const PERMISSION_CATEGORIES = {
@@ -153,13 +160,14 @@ const PERMISSION_CATEGORIES = {
     label: "Academy",
     icon: <FiBookOpen />,
     permissions: [
-      { key: "view", label: "View Academy", description: "Can see students, courses, batches, tasks, attendance, fees and certificates" },
-      { key: "manageStudents", label: "Manage Students", description: "Can add and edit students, convert academy leads into students, enroll them, change status and reset portal passwords" },
-      { key: "manageCourses", label: "Manage Courses & Batches", description: "Can create and edit courses, syllabus and batches, assign module faculty and choose the academy lead clients" },
-      { key: "manageFees", label: "Manage Fees", description: "Can set fee plans and record or remove payments" },
-      { key: "manageTasks", label: "Manage Tasks", description: "Can create tasks for batches and review student submissions" },
-      { key: "markAttendance", label: "Mark Attendance", description: "Can mark class attendance for batches and tick syllabus topics as completed" },
-      { key: "issueCertificates", label: "Issue Certificates", description: "Can upload and remove student certificates" },
+      // What each role can SEE is chosen per tab above these (AcademyTabsGrid);
+      // each action below also opens the tab it works on
+      { key: "manageStudents", label: "Manage Students", description: "Can add and edit students, convert academy leads into students, enroll them, change status and reset portal passwords. Opens the Students tab" },
+      { key: "manageCourses", label: "Manage Courses & Batches", description: "Can create and edit courses, syllabus and batches, assign module faculty and choose the academy lead clients. Opens the Courses & Batches and Settings tabs" },
+      { key: "manageFees", label: "Manage Fees", description: "Can set fee plans and record or remove payments. Opens the Fees tab" },
+      { key: "manageTasks", label: "Manage Tasks", description: "Can create tasks for batches and review student submissions. Opens the Tasks tab" },
+      { key: "markAttendance", label: "Mark Attendance", description: "Can mark class attendance for batches and tick syllabus topics as completed. Opens the Attendance and Courses & Batches tabs" },
+      { key: "issueCertificates", label: "Issue Certificates", description: "Can upload and remove student certificates. Opens the Certificates tab" },
       { key: "delete", label: "Delete Records", description: "Can delete students and enrollments for good" },
     ],
   },
@@ -268,6 +276,7 @@ const countScopes = (permissions) =>
   Object.entries(permissions || {}).reduce((total, [key, value]) => {
     if (key === "accessAdminDashboard") return total + (value ? 1 : 0);
     if (key === "accounts") return total + countAccounts(value);
+    if (key === "academy") return total + countAcademy(value);
     return total + Object.values(value || {}).filter(Boolean).length;
   }, 0);
 
@@ -321,7 +330,18 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
     setPermissions(initializePermissions(role.permissions));
   }, [role]);
 
+  // Any Academy change turns an older "View Academy = every tab" role into
+  // per-tab access, starting from what it shows today
+  const editAcademy = (change) =>
+    setPermissions((prev) => ({ ...prev, academy: normalizeAcademy(change(granularAcademy(prev.academy))) }));
+
+  const toggleAcademyTab = (flag) => editAcademy((academy) => ({ ...academy, [flag]: !academy[flag] }));
+
   const handlePermissionToggle = (category, permissionKey) => {
+    if (category === "academy") {
+      editAcademy((academy) => ({ ...academy, [permissionKey]: !academy[permissionKey] }));
+      return;
+    }
     setPermissions((prev) => ({
       ...prev,
       [category]: {
@@ -343,7 +363,15 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
     );
     // An Accounts page with no scopes only shows an error, so start with read access
     // Same for the academy: opening it with no scopes would only show an error
-    if ((routeValue === "academy" || routeValue === "website" || routeValue === "hr") && enabling) {
+    // The academy starts on its Overview tab
+    if (routeValue === "academy" && enabling) {
+      setPermissions((prev) =>
+        countAcademy(prev.academy) > 0
+          ? prev
+          : { ...prev, academy: normalizeAcademy({ ...(prev.academy || {}), granular: true, viewOverview: true }) }
+      );
+    }
+    if ((routeValue === "website" || routeValue === "hr") && enabling) {
       setPermissions((prev) => {
         const anyScope = Object.values(prev[routeValue] || {}).some(Boolean);
         return anyScope ? prev : { ...prev, [routeValue]: { ...(prev[routeValue] || {}), view: true } };
@@ -370,7 +398,18 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
     }));
   };
 
+  const academyAll = (value) =>
+    normalizeAcademy({
+      granular: true,
+      ...Object.fromEntries(PERMISSION_CATEGORIES.academy.permissions.map((perm) => [perm.key, value])),
+      ...Object.fromEntries(ACADEMY_TAB_FLAGS.map((flag) => [flag, value])),
+    });
+
   const handleSelectAll = (category) => {
+    if (category === "academy") {
+      setPermissions((prev) => ({ ...prev, academy: academyAll(true) }));
+      return;
+    }
     const allPermissions = {};
     PERMISSION_CATEGORIES[category].permissions.forEach((perm) => {
       allPermissions[perm.key] = true;
@@ -382,6 +421,10 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
   };
 
   const handleDeselectAll = (category) => {
+    if (category === "academy") {
+      setPermissions((prev) => ({ ...prev, academy: academyAll(false) }));
+      return;
+    }
     const allPermissions = {};
     PERMISSION_CATEGORIES[category].permissions.forEach((perm) => {
       allPermissions[perm.key] = false;
@@ -423,6 +466,10 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
   const countActivePermissions = (category) => {
     if (!category) return 0;
     if (category === "accounts") return countAccounts(permissions.accounts);
+    // Academy tabs are counted on their own grid; this counts the actions
+    if (category === "academy") {
+      return PERMISSION_CATEGORIES.academy.permissions.filter((perm) => permissions.academy?.[perm.key]).length;
+    }
     const categoryPerms = permissions[category] || {};
     return Object.values(categoryPerms).filter(Boolean).length;
   };
@@ -515,6 +562,10 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
             onChange={setAccounts}
             onPreset={applyAccountsPreset}
           />
+        )}
+
+        {activeModule.id === "academy" && (
+          <AcademyTabsGrid stored={permissions.academy} hasAccess={hasAccess} onToggle={toggleAcademyTab} />
         )}
 
         {/* Specific Scopes */}

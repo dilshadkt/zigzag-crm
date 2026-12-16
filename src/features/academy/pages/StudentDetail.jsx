@@ -83,6 +83,10 @@ const EnrollmentCard = ({ enrollment: e, studentName, courses, onChangeCourse, o
   const remove = useDeleteEnrollment();
   const [confirm, setConfirm] = useState(null);
   const fs = e.feeSummary;
+  const showFees = Boolean(p.viewFees && fs);
+  const showTasks = Boolean(p.viewTasks && e.tasks);
+  const showAttendance = Boolean(p.viewAttendance && e.attendance);
+  const showCertificate = Boolean(p.viewCertificates);
   const course = courses.find((c) => c._id === e.course?._id);
 
   return (
@@ -132,14 +136,22 @@ const EnrollmentCard = ({ enrollment: e, studentName, courses, onChangeCourse, o
       }
     >
       <div className="space-y-5">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-          <Metric label="Attendance" value={fmtPercent(e.attendance?.percent)} sub={`${e.attendance?.present + e.attendance?.late || 0} of ${(e.attendance?.total || 0) - (e.attendance?.excused || 0)} classes`} />
-          <Metric label="Tasks done" value={`${e.tasks?.submitted || 0}/${e.tasks?.total || 0}`} sub={e.tasks?.overdue ? `${e.tasks.overdue} overdue` : e.tasks?.pending ? `${e.tasks.pending} pending` : "All caught up"} tone={e.tasks?.overdue ? "text-red-600" : undefined} />
-          <Metric label="Average score" value={fmtPercent(e.tasks?.averageScorePercent)} sub={`${e.tasks?.reviewed || 0} reviewed`} />
-          <Metric label="Fee balance" value={fs.balance > 0 ? fmtMoney(fs.balance) : "Paid"} sub={fs.overdueAmount > 0 ? `${fmtMoney(fs.overdueAmount)} overdue` : `${fmtMoney(fs.paid)} of ${fmtMoney(fs.net)} paid`} tone={fs.overdueAmount > 0 ? "text-red-600" : fs.balance > 0 ? undefined : "text-emerald-600"} />
-        </div>
+        {/* Each part shows only with its Academy tab (the API leaves the others out) */}
+        {(showAttendance || showTasks || showFees) && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+            {showAttendance && <Metric label="Attendance" value={fmtPercent(e.attendance?.percent)} sub={`${e.attendance?.present + e.attendance?.late || 0} of ${(e.attendance?.total || 0) - (e.attendance?.excused || 0)} classes`} />}
+            {showTasks && (
+              <>
+                <Metric label="Tasks done" value={`${e.tasks?.submitted || 0}/${e.tasks?.total || 0}`} sub={e.tasks?.overdue ? `${e.tasks.overdue} overdue` : e.tasks?.pending ? `${e.tasks.pending} pending` : "All caught up"} tone={e.tasks?.overdue ? "text-red-600" : undefined} />
+                <Metric label="Average score" value={fmtPercent(e.tasks?.averageScorePercent)} sub={`${e.tasks?.reviewed || 0} reviewed`} />
+              </>
+            )}
+            {showFees && <Metric label="Fee balance" value={fs.balance > 0 ? fmtMoney(fs.balance) : "Paid"} sub={fs.overdueAmount > 0 ? `${fmtMoney(fs.overdueAmount)} overdue` : `${fmtMoney(fs.paid)} of ${fmtMoney(fs.net)} paid`} tone={fs.overdueAmount > 0 ? "text-red-600" : fs.balance > 0 ? undefined : "text-emerald-600"} />}
+          </div>
+        )}
 
         {/* Fees */}
+        {showFees && (
         <div>
           <div className="flex items-center justify-between gap-2 mb-2">
             <p className="text-xs font-bold text-slate-700">
@@ -207,8 +219,10 @@ const EnrollmentCard = ({ enrollment: e, studentName, courses, onChangeCourse, o
             <p className="text-xs text-slate-400">No payments recorded yet.</p>
           )}
         </div>
+        )}
 
         {/* Certificate */}
+        {showCertificate && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-slate-200 px-4 py-3">
           <div className="flex items-center gap-3 min-w-0">
             <FiAward className={`w-5 h-5 shrink-0 ${e.certificate ? "text-violet-600" : "text-slate-300"}`} />
@@ -244,6 +258,7 @@ const EnrollmentCard = ({ enrollment: e, studentName, courses, onChangeCourse, o
             )}
           </div>
         </div>
+        )}
 
         {p.delete && (
           <div className="flex justify-end">
@@ -311,7 +326,7 @@ const StudentDetail = () => {
   return (
     <div>
       <PageHeader
-        onBack={() => navigate("/academy/students")}
+        onBack={() => (p.viewStudents ? navigate("/academy/students") : navigate(-1))}
         title={student.name}
         subtitle={`${student.studentId} · joined ${fmtDay(student.createdAt)}${student.lastLoginAt ? ` · last portal login ${fmtDateTime(student.lastLoginAt)}` : " · has not logged in yet"}`}
         badge={!student.isActive && <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500">Portal off</span>}
@@ -398,6 +413,7 @@ const StudentDetail = () => {
             />
           ))}
 
+          {p.viewTasks && (
           <Card title="Task submissions" padded={false}>
             <Table
               rows={submissions}
@@ -443,6 +459,7 @@ const StudentDetail = () => {
               ]}
             />
           </Card>
+          )}
         </div>
       </div>
 
