@@ -12,6 +12,7 @@ import Attendance from "./pages/Attendance";
 import Fees from "./pages/Fees";
 import Certificates from "./pages/Certificates";
 import Settings from "./pages/Settings";
+import Feedback from "./pages/Feedback";
 import { ACADEMY_TABS, canOpenStudent } from "./permissions";
 
 const Academy = () => {
@@ -83,6 +84,7 @@ const Academy = () => {
             {p.viewTasks && <Route path="tasks" element={<Tasks />} />}
             {p.viewFees && <Route path="fees" element={<Fees />} />}
             {p.viewCertificates && <Route path="certificates" element={<Certificates />} />}
+            {p.viewFeedback && <Route path="feedback" element={<Feedback />} />}
             {p.manageCourses && <Route path="settings" element={<Settings />} />}
             <Route path="*" element={<Navigate to={home} replace />} />
           </Routes>

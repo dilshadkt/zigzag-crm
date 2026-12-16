@@ -48,6 +48,21 @@ export const useBatchSyllabus = (id) => useRead("batchSyllabus", academyApi.batc
 export const useSetBatchSyllabus = () => useWrite(academyApi.setBatchSyllabus);
 
 export const useSetModuleFaculty = () => useWrite(academyApi.setModuleFaculty, { success: "Faculty saved" });
+
+export const useFacultyWork = (batchId) => useRead("facultyWork", academyApi.facultyWork, batchId, { enabled: Boolean(batchId) });
+export const useCreateFacultyWork = () =>
+  useWrite(academyApi.createFacultyWork, {
+    success: (d) => `${d.created} task${d.created === 1 ? "" : "s"} sent to Tasks${d.skipped?.length ? ` · ${d.skipped.length} day(s) skipped` : ""}`,
+  });
+export const useDeleteFacultyWork = () => useWrite(academyApi.deleteFacultyWork, { success: "Task removed" });
+
+export const useLeaves = (params) => useRead("leaves", academyApi.leaves, params, { placeholderData: keepPreviousData });
+export const useCreateLeave = () => useWrite(academyApi.createLeave, { success: (d) => (d.leave?.status === "approved" ? "Leave added and approved" : "Leave request added") });
+export const useDecideLeave = () =>
+  useWrite(academyApi.decideLeave, { success: (d) => ({ approved: "Leave approved", rejected: "Leave rejected", cancelled: "Leave cancelled" })[d.leave?.status] || "Saved" });
+
+export const useFeedbackSummary = (params) => useRead("feedbackSummary", academyApi.feedbackSummary, params, { placeholderData: keepPreviousData });
+export const useFeedbackList = (params, enabled = true) => useRead("feedbackList", academyApi.feedback, params, { enabled });
 export const useLeadClients = () => useRead("leadClients", academyApi.leadClients);
 export const useSaveLeadClients = () => useWrite(academyApi.saveLeadClients, { success: "Academy clients saved" });
 export const useConvertLead = () => useWrite(academyApi.convertLead);

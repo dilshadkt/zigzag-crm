@@ -58,6 +58,16 @@ const Overview = () => {
               </button>
             </li>
             )}
+            {s.pendingLeaves > 0 && (
+            <li>
+              <button className="flex items-center gap-3 w-full text-left hover:text-[#3F8CFF]" onClick={() => navigate("/academy/attendance?view=leave")}>
+                <FiCalendar className="text-amber-500 shrink-0" />
+                <span>
+                  <b>{s.pendingLeaves}</b> leave request{s.pendingLeaves === 1 ? "" : "s"} waiting
+                </span>
+              </button>
+            </li>
+            )}
             {p.viewCertificates && (
             <li>
               <button className="flex items-center gap-3 w-full text-left hover:text-[#3F8CFF]" onClick={() => navigate("/academy/certificates")}>

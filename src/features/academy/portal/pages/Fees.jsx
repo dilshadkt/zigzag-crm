@@ -1,5 +1,7 @@
 import React from "react";
-import { FiAlertCircle, FiCheckCircle, FiCreditCard, FiTag } from "react-icons/fi";
+import { toast } from "react-hot-toast";
+import { FiAlertCircle, FiCheckCircle, FiCreditCard, FiFileText, FiTag } from "react-icons/fi";
+import { printReceipt } from "../../receipt";
 import { usePortal } from "../portalContext";
 import { Bar, NoEnrollment, PageTitle, Panel, Pill, StatTile } from "../ui";
 import { FEE_STATUS, PAYMENT_MODE_LABELS, fmtDay, fmtMoney } from "../../utils";
@@ -7,7 +9,7 @@ import { FEE_STATUS, PAYMENT_MODE_LABELS, fmtDay, fmtMoney } from "../../utils";
 const money = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 const Fees = () => {
-  const { enrollment: e } = usePortal();
+  const { enrollment: e, academy, student } = usePortal();
   if (!e) return <NoEnrollment />;
   const fs = e.feeSummary;
   const paidPercent = fs.net ? (fs.paid / fs.net) * 100 : 100;
@@ -23,7 +25,13 @@ const Fees = () => {
           tone="blue"
           label="You pay"
           value={money(fs.net)}
-          sub={fs.admission > 0 ? `Includes ${money(fs.admission)} admission` : `${fs.installments.length || 1} instalment${fs.installments.length > 1 ? "s" : ""}`}
+          sub={
+            fs.admission > 0
+              ? `Includes ${money(fs.admission)} admission`
+              : fs.admissionExcluded
+              ? "No admission fee"
+              : `${fs.installments.length || 1} instalment${fs.installments.length > 1 ? "s" : ""}`
+          }
         />
         <StatTile icon={FiCheckCircle} tone="green" label="Paid" value={money(fs.paid)} sub={`${Math.round(paidPercent)}% of your fee`} />
         <StatTile
@@ -100,6 +108,19 @@ const Fees = () => {
                       </p>
                     </div>
                     <span className="text-sm font-bold text-emerald-600 tabular-nums">{fmtMoney(p.amount)}</span>
+                    <button
+                      type="button"
+                      className="shrink-0 w-9 h-9 rounded-xl text-[#3F8CFF] hover:bg-[#ECF3FF] flexCenter"
+                      onClick={() => {
+                        if (!printReceipt({ academyName: academy?.name || "Academy", student, enrollment: e, payment: p })) {
+                          toast.error("Allow pop-ups to open the receipt");
+                        }
+                      }}
+                      aria-label={`Receipt for ${fmtMoney(p.amount)} on ${fmtDay(p.date)}`}
+                      title="Receipt"
+                    >
+                      <FiFileText />
+                    </button>
                   </li>
                 ))}
             </ul>

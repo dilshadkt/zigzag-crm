@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FiBookOpen, FiEdit2, FiPlus, FiTrash2, FiUsers } from "react-icons/fi";
+import { FiBookOpen, FiBriefcase, FiEdit2, FiPlus, FiTrash2, FiUsers } from "react-icons/fi";
 import {
   Card,
   ConfirmModal,
@@ -33,6 +33,7 @@ import { useAcademy } from "../context";
 import { canOpenStudent } from "../permissions";
 import SyllabusDrawer from "../components/SyllabusDrawer";
 import BatchSyllabusDrawer from "../components/BatchSyllabusDrawer";
+import FacultyWorkDrawer from "../components/FacultyWorkDrawer";
 import { BATCH_STATUS, CLASS_DAYS, ENROLLMENT_STATUS, MODE_LABELS, dayKey, fmtDay, fmtMoney } from "../utils";
 
 // ---------- course drawer ----------
@@ -304,6 +305,7 @@ const Courses = () => {
   const [roster, setRoster] = useState(null);
   const [syllabusFor, setSyllabusFor] = useState(null); // course id
   const [coverageFor, setCoverageFor] = useState(null); // batch id
+  const [workFor, setWorkFor] = useState(null); // { batch, course }
   const [confirm, setConfirm] = useState(null);
 
   if (isLoading) return <Spinner />;
@@ -452,17 +454,28 @@ const Courses = () => {
                     key: "actions",
                     title: "",
                     align: "right",
-                    render: (b) =>
-                      p.manageCourses && (
-                        <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                          <button className={btnSmall} onClick={() => setBatchDrawer({ course: c, batch: b })} aria-label="Edit batch">
-                            <FiEdit2 />
-                          </button>
-                          <button className={btnSmall} onClick={() => setConfirm({ type: "batch", item: b })} aria-label="Delete batch">
-                            <FiTrash2 />
-                          </button>
-                        </div>
-                      ),
+                    render: (b) => (
+                      <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          className={btnSmall}
+                          onClick={() => setWorkFor({ batch: b, course: c })}
+                          title="Classes, practicals and duties in the faculty's Tasks"
+                          aria-label={`Faculty tasks for ${b.name}`}
+                        >
+                          <FiBriefcase /> Tasks
+                        </button>
+                        {p.manageCourses && (
+                          <>
+                            <button className={btnSmall} onClick={() => setBatchDrawer({ course: c, batch: b })} aria-label="Edit batch">
+                              <FiEdit2 />
+                            </button>
+                            <button className={btnSmall} onClick={() => setConfirm({ type: "batch", item: b })} aria-label="Delete batch">
+                              <FiTrash2 />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    ),
                   },
                 ]}
               />
@@ -475,6 +488,7 @@ const Courses = () => {
       <BatchDrawer course={batchDrawer?.course} batch={batchDrawer?.batch} onClose={() => setBatchDrawer(null)} />
       <RosterDrawer batchId={roster} onClose={() => setRoster(null)} />
       <SyllabusDrawer course={courses.find((c) => c._id === syllabusFor)} canEdit={Boolean(p.manageCourses)} onClose={() => setSyllabusFor(null)} />
+      <FacultyWorkDrawer batch={workFor?.batch} course={workFor?.course} canManage={Boolean(p.manageCourses)} onClose={() => setWorkFor(null)} />
       <BatchSyllabusDrawer
         batchId={coverageFor}
         canMark={Boolean(p.manageCourses || p.markAttendance)}

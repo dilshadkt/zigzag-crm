@@ -67,6 +67,12 @@ export const studentApi = {
   },
   removePhoto: async () => (await studentClient.delete("/me/photo")).data,
   attendance: async () => (await studentClient.get("/attendance")).data,
+  confirmTopic: async (body) => (await studentClient.put("/syllabus/confirm", body)).data,
+  leaves: async () => (await studentClient.get("/leaves")).data,
+  requestLeave: async (body) => (await studentClient.post("/leaves", body)).data,
+  cancelLeave: async (id) => (await studentClient.delete(`/leaves/${id}`)).data,
+  feedback: async () => (await studentClient.get("/feedback")).data,
+  giveFeedback: async (body) => (await studentClient.put("/feedback", body)).data,
 };
 
 export default studentClient;

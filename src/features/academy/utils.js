@@ -68,6 +68,20 @@ export const ATTENDANCE_STATUS = {
   excused: { label: "Excused", short: "E", cls: "bg-slate-500 text-white", soft: "bg-slate-100 text-slate-600" },
 };
 
+export const LEAVE_STATUS = {
+  pending: { label: "Waiting", cls: "bg-amber-50 text-amber-700" },
+  approved: { label: "Approved", cls: "bg-emerald-50 text-emerald-700" },
+  rejected: { label: "Rejected", cls: "bg-red-50 text-red-700" },
+  cancelled: { label: "Cancelled", cls: "bg-slate-100 text-slate-500" },
+};
+
+/** Calendar days in a leave ({ fromDay, toDay } as "yyyy-MM-dd"), both ends included. */
+const utcDay = (key) => {
+  const [y, m, d] = key.split("-").map(Number);
+  return Date.UTC(y, m - 1, d);
+};
+export const leaveDays = ({ fromDay, toDay }) => Math.round((utcDay(toDay) - utcDay(fromDay)) / 86400000) + 1;
+
 export const SOURCE_LABELS = {
   meta_ads: "Meta ads",
   google_ads: "Google ads",

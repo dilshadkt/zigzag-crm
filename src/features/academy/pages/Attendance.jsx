@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FiCalendar, FiCheck } from "react-icons/fi";
 import { Card, EmptyState, ErrorState, Field, PageHeader, SegmentedTabs, Spinner, btnGhost, btnPrimary, btnSmall, inputCls, selectCls } from "../../accounts/components/ui";
-import { useAttendanceDay, useAttendanceMonth, useCourses, useDeleteAttendance, useSaveAttendance } from "../hooks/useAcademy";
+import { useAttendanceDay, useAttendanceMonth, useCourses, useDeleteAttendance, useLeaves, useSaveAttendance } from "../hooks/useAcademy";
 import { useAcademy } from "../context";
+import LeaveRequests from "../components/LeaveRequests";
 import { ATTENDANCE_STATUS, fmtDay, fmtPercent, todayKey } from "../utils";
 
 const STATUS_ORDER = ["present", "late", "absent", "excused"];
@@ -73,6 +74,16 @@ const DaySheet = ({ batch, canMark }) => {
                     {r.student.studentId}
                     {r.enrollmentStatus !== "ongoing" && r.enrollmentStatus !== "enrolled" ? ` · ${r.enrollmentStatus.replace("_", " ")}` : ""}
                   </p>
+                  {r.leave && (
+                    <p
+                      className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                        r.leave.status === "approved" ? "bg-slate-100 text-slate-600" : "bg-amber-50 text-amber-700"
+                      }`}
+                      title={r.leave.reason}
+                    >
+                      {r.leave.status === "approved" ? "On approved leave" : "Leave requested, not approved yet"}
+                    </p>
+                  )}
                 </div>
                 <div className="flex gap-1" role="radiogroup" aria-label={`Attendance for ${r.student.name}`}>
                   {STATUS_ORDER.map((s) => {
@@ -185,8 +196,9 @@ const MonthGrid = ({ batch }) => {
 const Attendance = () => {
   const { permissions: p } = useAcademy();
   const [params, setParams] = useSearchParams();
-  const [view, setView] = useState("day");
+  const [view, setView] = useState(params.get("view") === "leave" ? "leave" : "day");
   const { data, isLoading } = useCourses();
+  const { data: waiting } = useLeaves({ status: "pending" });
 
   const batches = useMemo(
     () =>
@@ -224,10 +236,13 @@ const Attendance = () => {
               tabs={[
                 { value: "day", label: "Mark a day" },
                 { value: "month", label: "Month view" },
+                { value: "leave", label: "Leave requests", count: waiting?.pending || undefined },
               ]}
             />
           </div>
-          {view === "day" ? <DaySheet key={batch} batch={batch} canMark={Boolean(p.markAttendance)} /> : <MonthGrid key={batch} batch={batch} />}
+          {view === "day" && <DaySheet key={batch} batch={batch} canMark={Boolean(p.markAttendance)} />}
+          {view === "month" && <MonthGrid key={batch} batch={batch} />}
+          {view === "leave" && <LeaveRequests batches={batches} batch={batch} canDecide={Boolean(p.markAttendance)} />}
         </div>
       )}
     </div>

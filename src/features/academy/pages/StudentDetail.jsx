@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { FiAward, FiDownload, FiEdit2, FiExternalLink, FiKey, FiPlus, FiTrash2, FiUpload } from "react-icons/fi";
+import { FiAward, FiDownload, FiEdit2, FiExternalLink, FiFileText, FiKey, FiPlus, FiTrash2, FiUpload } from "react-icons/fi";
 import {
   Card,
   ConfirmModal,
@@ -38,6 +38,7 @@ import FeePlanDrawer from "../components/FeePlanDrawer";
 import PaymentModal from "../components/PaymentModal";
 import ChangeCourseDrawer from "../components/ChangeCourseDrawer";
 import CertificateUploadModal from "../components/CertificateUploadModal";
+import { printReceipt, receiptNumber } from "../receipt";
 import {
   ENROLLMENT_STATUS,
   FEE_STATUS,
@@ -75,8 +76,8 @@ const openFile = async (fn) => {
   }
 };
 
-const EnrollmentCard = ({ enrollment: e, studentName, courses, onChangeCourse, onFees, onPay, onCertificate }) => {
-  const { permissions: p } = useAcademy();
+const EnrollmentCard = ({ enrollment: e, student, courses, onChangeCourse, onFees, onPay, onCertificate }) => {
+  const { permissions: p, meta } = useAcademy();
   const update = useUpdateEnrollment();
   const removePayment = useRemovePayment();
   const revoke = useRevokeCertificate();
@@ -159,6 +160,9 @@ const EnrollmentCard = ({ enrollment: e, studentName, courses, onChangeCourse, o
               {e.fee.discount > 0 && <span className="font-normal text-slate-500"> − {fmtMoney(e.fee.discount)} discount</span>}
               {e.fee.admission > 0 && <span className="font-normal text-slate-500"> + {fmtMoney(e.fee.admission)} admission</span>} ={" "}
               {fmtMoney(e.fee.net)}
+              {fs.admissionExcluded && (
+                <span className="ml-2 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[11px] font-semibold">Admission fee excluded</span>
+              )}
             </p>
             {p.manageFees && (
               <div className="flex gap-1.5">
@@ -203,15 +207,28 @@ const EnrollmentCard = ({ enrollment: e, studentName, courses, onChangeCourse, o
                         {pay.note ? ` · ${pay.note}` : ""}
                       </p>
                     </div>
-                    {p.manageFees && (
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
-                        className="w-8 h-8 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center"
-                        onClick={() => setConfirm({ type: "payment", payment: pay })}
-                        aria-label="Remove payment"
+                        className={btnSmall}
+                        onClick={() => {
+                          if (!printReceipt({ academyName: meta?.academyName || "Academy", student, enrollment: e, payment: pay })) {
+                            toast.error("Allow pop-ups to open the receipt");
+                          }
+                        }}
+                        title={`Receipt ${receiptNumber(pay)}`}
                       >
-                        <FiTrash2 />
+                        <FiFileText /> Receipt
                       </button>
-                    )}
+                      {p.manageFees && (
+                        <button
+                          className="w-8 h-8 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center"
+                          onClick={() => setConfirm({ type: "payment", payment: pay })}
+                          aria-label="Remove payment"
+                        >
+                          <FiTrash2 />
+                        </button>
+                      )}
+                    </div>
                   </li>
                 ))}
             </ul>
@@ -279,7 +296,7 @@ const EnrollmentCard = ({ enrollment: e, studentName, courses, onChangeCourse, o
           confirm?.type === "payment"
             ? `${fmtMoney(confirm.payment.amount)} on ${fmtDay(confirm.payment.date)} will be removed and the balance goes back up.`
             : confirm?.type === "certificate"
-            ? `${studentName} will no longer be able to download it, and the verify page will say it is not found.`
+            ? `${student.name} will no longer be able to download it, and the verify page will say it is not found.`
             : "Use this only for a mistaken entry. To record that a student left, set the status to Dropped."
         }
         confirmLabel="Remove"
@@ -404,7 +421,7 @@ const StudentDetail = () => {
             <EnrollmentCard
               key={e._id}
               enrollment={e}
-              studentName={student.name}
+              student={student}
               courses={courses}
               onChangeCourse={setCourseFor}
               onFees={setFeeFor}

@@ -15,6 +15,7 @@ export const ACADEMY_TABS = [
   { key: "tasks", flag: "viewTasks", to: "/academy/tasks", label: "Tasks", via: ["manageTasks"], desc: "Batch tasks and student submissions" },
   { key: "fees", flag: "viewFees", to: "/academy/fees", label: "Fees", via: ["manageFees"], desc: "Fee dues, payments and fee balances, also on student pages" },
   { key: "certificates", flag: "viewCertificates", to: "/academy/certificates", label: "Certificates", via: ["issueCertificates"], desc: "Pending and issued certificates" },
+  { key: "feedback", flag: "viewFeedback", to: "/academy/feedback", label: "Feedback", via: [], desc: "Students' ratings of their faculty, by faculty, batch and module" },
 ];
 
 export const TAB_FLAGS = ACADEMY_TABS.map((tab) => tab.flag);

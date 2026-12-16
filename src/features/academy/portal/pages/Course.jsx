@@ -1,7 +1,8 @@
 import React from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
 import { FiCheck, FiClock, FiDownload, FiExternalLink, FiUser } from "react-icons/fi";
-import studentClient from "../studentClient";
+import studentClient, { studentApi } from "../studentClient";
 import { openProtectedFile } from "../../api/academyApi";
 import { usePortal } from "../portalContext";
 import { Bar, InfoRow, NoEnrollment, PageTitle, Panel, Pill } from "../ui";
@@ -11,6 +12,39 @@ const MODULE_STATUS = {
   completed: { label: "Completed", cls: "bg-emerald-50 text-emerald-700" },
   progress: { label: "In progress", cls: "bg-blue-50 text-blue-700" },
   upcoming: { label: "Coming up", cls: "bg-slate-100 text-slate-500" },
+};
+
+/**
+ * "Covered and understood": the student's own tick on a topic the trainer
+ * has marked as taught. It lets the academy check what was really delivered.
+ */
+const Understood = ({ enrollmentId, item, confirmed, label }) => {
+  const queryClient = useQueryClient();
+  const save = useMutation({
+    mutationFn: studentApi.confirmTopic,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["student-portal", "me"] }),
+    onError: (err) => toast.error(err?.message || "Could not save"),
+  });
+  return (
+    <button
+      type="button"
+      onClick={() => save.mutate({ enrollment: enrollmentId, item, confirmed: !confirmed })}
+      disabled={save.isPending}
+      aria-pressed={confirmed}
+      aria-label={`${confirmed ? "Unmark" : "Mark"} ${label} as covered and understood`}
+      className={`shrink-0 inline-flex items-center gap-1 h-6 px-2 rounded-full text-[11px] font-bold transition-colors disabled:opacity-60 ${
+        confirmed ? "bg-emerald-500 text-white" : "bg-[#F4F9FD] text-[#3F8CFF] hover:bg-[#ECF3FF]"
+      }`}
+    >
+      {confirmed ? (
+        <>
+          <FiCheck aria-hidden="true" /> Understood
+        </>
+      ) : (
+        "I understood this"
+      )}
+    </button>
+  );
 };
 
 const chip = "inline-flex items-center gap-2 max-w-full rounded-xl bg-[#F4F9FD] px-3 py-2 text-xs font-bold text-[#3F8CFF] hover:bg-[#ECF3FF]";
@@ -51,7 +85,10 @@ const Module = ({ module: m, number, enrollmentId }) => {
               </p>
             )}
           </div>
-          <Pill status={status} map={MODULE_STATUS} />
+          <div className="flex flex-wrap items-center gap-2">
+            {!m.topics?.length && m.completed && <Understood enrollmentId={enrollmentId} item={m._id} confirmed={m.confirmed} label={m.title} />}
+            <Pill status={status} map={MODULE_STATUS} />
+          </div>
         </div>
 
         {m.description && <p className="text-sm text-[#7D8592] mt-2 whitespace-pre-line">{m.description}</p>}
@@ -66,10 +103,11 @@ const Module = ({ module: m, number, enrollmentId }) => {
                 >
                   {t.done && <FiCheck className="w-2.5 h-2.5" aria-hidden="true" />}
                 </span>
-                <span className={t.done ? "text-[#0A1629]" : "text-[#7D8592]"}>
+                <span className={`flex-1 min-w-0 ${t.done ? "text-[#0A1629]" : "text-[#7D8592]"}`}>
                   {t.title}
                   <span className="sr-only">{t.done ? " (completed)" : " (not covered yet)"}</span>
                 </span>
+                {t.done && <Understood enrollmentId={enrollmentId} item={t._id} confirmed={t.confirmed} label={t.title} />}
               </li>
             ))}
           </ul>
@@ -133,7 +171,11 @@ const Course = () => {
           )}
           <Panel
             title="Syllabus"
-            subtitle={syllabus?.modulesTotal ? `${syllabus.modulesDone} of ${syllabus.modulesTotal} modules completed` : undefined}
+            subtitle={
+              syllabus?.modulesTotal
+                ? `${syllabus.modulesDone} of ${syllabus.modulesTotal} modules completed · you confirmed ${syllabus.confirmed || 0} of ${syllabus.done} covered topics`
+                : undefined
+            }
             action={syllabus?.total ? <span className="text-xl font-bold text-emerald-600 tabular-nums">{syllabus.percent}%</span> : null}
           >
             {!syllabus?.modules?.length ? (
@@ -141,6 +183,9 @@ const Course = () => {
             ) : (
               <>
                 <Bar percent={syllabus.percent} color="bg-emerald-500" label="Syllabus covered" />
+                <p className="text-xs text-[#91929E] mt-2">
+                  When your trainer marks a topic as covered, tick <b>I understood this</b> if you followed it. If not, leave it and ask your trainer.
+                </p>
                 <ol className="space-y-3 mt-4">
                   {syllabus.modules.map((m, i) => (
                     <Module key={m._id} module={m} number={i + 1} enrollmentId={e._id} />

@@ -72,6 +72,17 @@ export const academyApi = {
 
   setModuleFaculty: ({ id, module, faculty }) => put(`/batches/${id}/faculty`, { module, faculty }),
 
+  facultyWork: (batchId) => get(`/batches/${batchId}/work`),
+  createFacultyWork: ({ batchId, ...body }) => post(`/batches/${batchId}/work`, body),
+  deleteFacultyWork: (taskId) => del(`/work/${taskId}`),
+
+  leaves: (params) => get("/leaves", params),
+  createLeave: (body) => post("/leaves", body),
+  decideLeave: ({ id, ...body }) => put(`/leaves/${id}/decision`, body),
+
+  feedbackSummary: (params) => get("/feedback/summary", params),
+  feedback: (params) => get("/feedback", params),
+
   leadConversion: () => get("/lead-conversion"),
   leadClients: () => get("/lead-clients"),
   saveLeadClients: (projectIds) => put("/lead-clients", { projectIds }),

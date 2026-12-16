@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Drawer, ErrorState, Field, Spinner, btnGhost, btnPrimary, inputCls, selectCls } from "../../accounts/components/ui";
 import InstallmentsEditor from "./InstallmentsEditor";
+import AdmissionToggle, { includeAdmissionFlag } from "./AdmissionToggle";
 import { useChangeCourse, useCourses, useStudent } from "../hooks/useAcademy";
 import { useAcademy } from "../context";
 import { dayKey, fmtMoney } from "../utils";
@@ -12,7 +13,7 @@ const ChangeCourseForm = ({ enrollment, studentName, courses, onClose }) => {
   const save = useChangeCourse();
   const [courseId, setCourseId] = useState("");
   const [batch, setBatch] = useState("");
-  const [fee, setFee] = useState({ total: "", discount: "", admission: "" });
+  const [fee, setFee] = useState({ total: "", discount: "", admission: "", include: false });
   const [installments, setInstallments] = useState([]);
 
   const course = courses.find((c) => c._id === courseId);
@@ -20,7 +21,10 @@ const ChangeCourseForm = ({ enrollment, studentName, courses, onClose }) => {
   const oldPlan = enrollment.installments || [];
   const paid = enrollment.feeSummary?.paid || 0;
   const courseFee = courseFeeOf(fee);
-  const net = courseFee + Math.max(0, Number(fee.admission) || 0);
+  const admission = fee.include ? Math.max(0, Number(fee.admission) || 0) : 0;
+  const net = courseFee + admission;
+  const standard = course?.admissionFee || 0;
+  const hadAdmission = standard > 0 || (enrollment.fee?.admission || 0) > 0 || Boolean(enrollment.fee?.admissionExcluded);
   const planned = installments.reduce((s, i) => s + (Number(i.amount) || 0), 0);
   const planOff = installments.length > 0 && Math.abs(courseFee - planned) > 0.5;
   const badDiscount = Number(fee.discount) < 0 || Number(fee.discount) > (Number(fee.total) || 0);
@@ -28,19 +32,22 @@ const ChangeCourseForm = ({ enrollment, studentName, courses, onClose }) => {
   const certified = Boolean(enrollment.certificate);
   // Without the fees permission the fee is left exactly as it is
   const editFee = permissions.manageFees;
-  const canSave = Boolean(course) && !certified && (!editFee || (!planOff && !badDiscount && !overpaid));
+  const canSave = Boolean(course) && !certified && (!editFee || (!planOff && !badDiscount && !overpaid && (!fee.include || admission > 0)));
 
   const chooseCourse = (id) => {
     const next = courses.find((c) => c._id === id);
     setCourseId(id);
     setBatch("");
     if (!next) return;
-    // the new course's fee, with this student's discount and admission fee carried over
+    // the new course's fee, with this student's discount and admission choice carried over
     const total = next.fee || 0;
+    const excluded = Boolean(enrollment.fee?.admissionExcluded);
+    const admissionNow = enrollment.fee?.admission || 0;
     const nextFee = {
       total: String(total),
       discount: String(Math.min(enrollment.fee?.discount || 0, total)),
-      admission: String(enrollment.fee?.admission || ""),
+      include: !excluded && (admissionNow > 0 || next.admissionFee > 0),
+      admission: String(admissionNow || next.admissionFee || ""),
     };
     setFee(nextFee);
     // the old plan still fits only when the course fee comes to the same amount
@@ -58,7 +65,12 @@ const ChangeCourseForm = ({ enrollment, studentName, courses, onClose }) => {
         batch: batch || null,
         ...(editFee
           ? {
-              fee: { total: Number(fee.total) || 0, discount: Number(fee.discount) || 0, admission: Number(fee.admission) || 0 },
+              fee: {
+                total: Number(fee.total) || 0,
+                discount: Number(fee.discount) || 0,
+                admission,
+                includeAdmission: includeAdmissionFlag(fee.include, hadAdmission),
+              },
               installments: installments.map((i) => ({ label: i.label, dueDate: i.dueDate, amount: Number(i.amount) })),
             }
           : {}),
@@ -125,20 +137,24 @@ const ChangeCourseForm = ({ enrollment, studentName, courses, onClose }) => {
 
               {editFee ? (
                 <>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-3 gap-3">
                     <Field label="Course fee" hint={`Was ${fmtMoney(enrollment.fee?.total)}`}>
                       <input type="number" min={0} className={inputCls} value={fee.total} onChange={set("total")} />
                     </Field>
                     <Field label="Discount" error={badDiscount ? "More than the fee" : undefined}>
                       <input type="number" min={0} className={inputCls} value={fee.discount} onChange={set("discount")} />
                     </Field>
-                    <Field label="Admission fee" hint="Empty = none">
-                      <input type="number" min={0} className={inputCls} value={fee.admission} onChange={set("admission")} placeholder="0" />
-                    </Field>
                     <Field label="Student pays">
                       <div className="h-10 flex items-center font-bold text-slate-800">{fmtMoney(net)}</div>
                     </Field>
                   </div>
+                  <AdmissionToggle
+                    include={fee.include}
+                    onInclude={(on) => setFee((f) => ({ ...f, include: on, admission: on && !(Number(f.admission) > 0) && standard ? String(standard) : f.admission }))}
+                    amount={fee.admission}
+                    onAmount={(value) => setFee((f) => ({ ...f, admission: value }))}
+                    standard={standard}
+                  />
                   {overpaid && (
                     <p className="text-xs font-semibold text-red-600">
                       The student has already paid {fmtMoney(paid)}, which is more than {fmtMoney(net)}. Raise the fee, or remove a payment first.

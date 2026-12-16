@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { Field, inputCls, selectCls } from "../../accounts/components/ui";
 import { usePermissions } from "../../../hooks/usePermissions";
 import InstallmentsEditor from "./InstallmentsEditor";
+import AdmissionToggle, { includeAdmissionFlag } from "./AdmissionToggle";
 import { PAYMENT_MODE_LABELS, fmtMoney, todayKey } from "../utils";
 
 export const emptyEnrollment = () => ({
@@ -9,7 +10,8 @@ export const emptyEnrollment = () => ({
   batch: "",
   enrolledAt: todayKey(),
   fee: { total: "", discount: "" },
-  admission: { on: false, amount: "", paid: false, mode: "cash", reference: "" },
+  // standard: the course's own admission fee, so excluding it can be recorded
+  admission: { on: false, amount: "", standard: 0, paid: false, mode: "cash", reference: "" },
   installments: [],
 });
 
@@ -38,7 +40,13 @@ const EnrollmentFields = ({ value, onChange, courses = [] }) => {
       batch: "",
       fee: { ...value.fee, total: c ? String(c.fee || 0) : "" },
       // the course's standard admission fee; staff can switch it off
-      admission: { ...value.admission, on: c?.admissionFee > 0, amount: c?.admissionFee ? String(c.admissionFee) : "", paid: false },
+      admission: {
+        ...value.admission,
+        on: c?.admissionFee > 0,
+        amount: c?.admissionFee ? String(c.admissionFee) : "",
+        standard: c?.admissionFee || 0,
+        paid: false,
+      },
     });
   };
 
@@ -94,36 +102,27 @@ const EnrollmentFields = ({ value, onChange, courses = [] }) => {
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 p-3 space-y-3">
-        <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-          <input
-            type="checkbox"
-            checked={value.admission.on}
-            onChange={(e) => setAdmission({ on: e.target.checked, paid: false })}
-            className="accent-[#3F8CFF]"
-          />
-          Admission fee
-          {!value.admission.on && <span className="font-normal text-xs text-slate-400">Not charged for this student</span>}
-        </label>
-        {value.admission.on && (
+      <AdmissionToggle
+        include={value.admission.on}
+        onInclude={(on) =>
+          setAdmission({ on, paid: false, amount: on && !value.admission.amount && value.admission.standard ? String(value.admission.standard) : value.admission.amount })
+        }
+        amount={value.admission.amount}
+        onAmount={(amount) => setAdmission({ amount })}
+        standard={value.admission.standard}
+      >
+        {canTakeFees && (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-              <Field label="Amount" required hint="Added on top of the course fee">
-                <input type="number" min={0} className={inputCls} value={value.admission.amount} onChange={(e) => setAdmission({ amount: e.target.value })} />
-              </Field>
-              {canTakeFees && (
-                <label className="flex items-center gap-2 text-sm text-slate-700 sm:pb-7">
-                  <input
-                    type="checkbox"
-                    checked={value.admission.paid}
-                    onChange={(e) => setAdmission({ paid: e.target.checked })}
-                    className="accent-emerald-600"
-                  />
-                  <span className="font-semibold">Received now</span>
-                </label>
-              )}
-            </div>
-            {canTakeFees && value.admission.paid && (
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={value.admission.paid}
+                onChange={(e) => setAdmission({ paid: e.target.checked })}
+                className="accent-emerald-600"
+              />
+              <span className="font-semibold">Received now</span>
+            </label>
+            {value.admission.paid && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Field label="Paid by">
                   <select className={selectCls} value={value.admission.mode} onChange={(e) => setAdmission({ mode: e.target.value })}>
@@ -141,7 +140,7 @@ const EnrollmentFields = ({ value, onChange, courses = [] }) => {
             )}
           </>
         )}
-      </div>
+      </AdmissionToggle>
 
       {value.course && (
         <>
@@ -153,6 +152,7 @@ const EnrollmentFields = ({ value, onChange, courses = [] }) => {
             <p className="text-xs text-slate-500">
               Course {fmtMoney(courseFee)}
               {admission > 0 && ` + admission ${fmtMoney(admission)}`}
+              {!value.admission.on && value.admission.standard > 0 && " · admission fee excluded"}
               {admission > 0 && value.admission.paid && canTakeFees && (
                 <span className="text-emerald-600 font-semibold"> · {fmtMoney(admission)} received now</span>
               )}
@@ -178,6 +178,7 @@ export const enrollmentPayload = (value) => {
       total: value.fee.total === "" ? undefined : Number(value.fee.total),
       discount: Number(value.fee.discount) || 0,
       admission,
+      includeAdmission: includeAdmissionFlag(value.admission.on, value.admission.standard > 0),
     },
     admissionPaid: admission > 0 && value.admission.paid ? { mode: value.admission.mode, reference: value.admission.reference } : undefined,
     installments: value.installments.map((i) => ({ label: i.label, dueDate: i.dueDate, amount: Number(i.amount) })),

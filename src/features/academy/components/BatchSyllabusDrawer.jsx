@@ -12,6 +12,50 @@ const Tick = ({ checked, partial = false, ...props }) => {
   return <input ref={ref} type="checkbox" checked={checked} className="w-[18px] h-[18px] shrink-0 accent-emerald-600 cursor-pointer disabled:cursor-default" {...props} />;
 };
 
+/**
+ * How many students ticked "covered and understood" for an item the faculty
+ * marked as taught. Amber when fewer than half did. Opens the names of who
+ * has not.
+ */
+const Understood = ({ confirmedBy = [], students = [], done }) => {
+  const [open, setOpen] = useState(false);
+  if (!students.length || (!done && !confirmedBy.length)) return null;
+  const count = confirmedBy.length;
+  const low = done && count / students.length < 0.5;
+  const mine = new Set(confirmedBy);
+  const missing = students.filter((st) => !mine.has(String(st._id)));
+  return (
+    <span className="relative shrink-0">
+      <button
+        type="button"
+        onClick={(ev) => {
+          ev.preventDefault();
+          setOpen((o) => !o);
+        }}
+        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${low ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}
+        title="Students who confirmed they understood this topic"
+        aria-expanded={open}
+      >
+        {count}/{students.length} understood
+      </button>
+      {open && (
+        // inside the topic's label: a click here must not tick the topic
+        <span
+          className="absolute right-0 top-full mt-1 z-10 w-56 rounded-xl border border-slate-200 bg-white p-2.5 shadow-lg text-left"
+          onClick={(ev) => ev.preventDefault()}
+        >
+          <span className="block text-[11px] font-bold text-slate-600 mb-1">{missing.length ? "Not confirmed yet" : "Everyone confirmed"}</span>
+          {missing.map((st) => (
+            <span key={st._id} className="block text-xs text-slate-600 truncate">
+              {st.name} <span className="text-slate-400">{st.studentId}</span>
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+};
+
 /** Who teaches a module in this batch; empty means the batch trainer. */
 const FacultyPicker = ({ batchId, module: m, trainerName, canAssign }) => {
   const { data } = useTrainers();
@@ -88,7 +132,8 @@ const BatchSyllabusDrawer = ({ batchId, canMark, canAssign, onClose }) => {
                 <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${syllabus.percent}%` }} />
               </div>
               <p className="text-[11px] text-slate-400 mt-2">
-                {canMark ? "Tick topics as you teach them. Students see this on their portal." : "You can view this but not change it."}
+                {canMark ? "Tick topics as you teach them. Students see this on their portal." : "You can view this but not change it."}{" "}
+                Students then confirm each covered topic they understood; the count shows beside it.
               </p>
             </div>
 
@@ -111,6 +156,7 @@ const BatchSyllabusDrawer = ({ batchId, canMark, canAssign, onClose }) => {
                     </span>
                     {m.description && <span className="block text-xs text-slate-500 mt-1">{m.description}</span>}
                   </span>
+                  {m.topics.length === 0 && <Understood confirmedBy={m.confirmedBy} students={data.students} done={m.completed} />}
                   {m.completed ? (
                     <span className="shrink-0 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-semibold">
                       Completed {fmtDay(m.completedAt)}
@@ -127,6 +173,7 @@ const BatchSyllabusDrawer = ({ batchId, canMark, canAssign, onClose }) => {
                         <label className="flex items-center gap-3 pl-9 pr-3.5 py-1.5 cursor-pointer hover:bg-slate-50">
                           <Tick checked={t.done} disabled={busy} onChange={() => mark([t._id], !t.done)} />
                           <span className={`min-w-0 flex-1 text-sm ${t.done ? "text-slate-800" : "text-slate-600"}`}>{t.title}</span>
+                          <Understood confirmedBy={t.confirmedBy} students={data.students} done={t.done} />
                           {t.done && <span className="text-[11px] text-slate-400">{fmtDay(t.completedAt)}</span>}
                         </label>
                       </li>
