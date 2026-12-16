@@ -117,7 +117,7 @@ const CompanyTasks = ({ filter: propFilter }) => {
   const shouldGroupOnHold = filter === "on-hold" && onHoldTaskGroups.length > 0;
 
   // Get unique filter options from tasks
-  const { users, projects } = getFilterOptions();
+  const { users, projects, departments } = getFilterOptions();
 
   // Get filter metadata
   const filterTitle = getFilterTitle(filter);
@@ -172,7 +172,7 @@ const CompanyTasks = ({ filter: propFilter }) => {
     <div className="flex flex-col h-full min-h-0 bg-gray-50">
       <div className="flex flex-1 overflow-hidden min-h-0">
         <div className="flex-1 overflow-y-auto min-h-0 px-1 md:px-0">
-          <div className="">
+          <div className={showTodayBoard ? "flex flex-col h-full" : ""}>
             <CompanyTasksHeader
               title={filterTitle}
               taskCount={visibleTaskCount}
@@ -186,9 +186,9 @@ const CompanyTasks = ({ filter: propFilter }) => {
             />
 
             {/* Search and Quick Filters */}
-            <div className="flex flex-col md:flex-row md:items-center gap-3 md:gap-4 mb-2">
+            <div className="flex flex-col md:flex-row md:flex-wrap md:items-center gap-3 md:gap-4 mb-2">
               {/* Search */}
-              <div className="flex-1">
+              <div className="md:flex-1 md:min-w-[220px]">
                 <label className="w-full text-sm text-[#91929E]">
                   <span className="sr-only">Search tasks</span>
                   <div className="flex items-center gap-2 rounded-full bg-white border border-[#E4E6E8] md:border-gray-200 px-3 py-2.5">
@@ -228,13 +228,14 @@ const CompanyTasks = ({ filter: propFilter }) => {
               )}
 
               {/* Quick Filters */}
-              <div className="flex-1 min-w-0">
+              <div className="min-w-0 md:flex-none md:max-w-full">
                 <TaskQuickFilters
                   superFilters={superFilters}
                   onFilterChange={handleFilterChange}
                   onMultiSelectFilter={handleMultiSelectFilter}
                   users={users}
                   projects={projects}
+                  departments={isTodayFilter ? departments : undefined}
                   showTasks={showTasks}
                   showSubtasks={showSubtasks}
                   onToggleTasks={() => setShowTasks((prev) => !prev)}
@@ -247,7 +248,7 @@ const CompanyTasks = ({ filter: propFilter }) => {
             <div
               className={
                 showTodayBoard
-                  ? "h-[calc(100vh-260px)] min-h-[360px] pb-3"
+                  ? "flex-1 min-h-[360px] pb-3"
                   : "flex flex-col h-full pb-5 gap-y-2 rounded-xl overflow-hidden overflow-y-auto"
               }
             >

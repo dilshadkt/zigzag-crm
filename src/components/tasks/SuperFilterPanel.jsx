@@ -38,6 +38,10 @@ const SuperFilterPanel = ({
       count += superFilters.project.length;
     }
 
+    if (superFilters?.department && Array.isArray(superFilters.department)) {
+      count += superFilters.department.length;
+    }
+
     if (superFilters?.dateRange?.start) count++;
     if (superFilters?.dateRange?.end) count++;
 

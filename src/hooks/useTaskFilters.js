@@ -6,6 +6,7 @@ const DEFAULT_FILTERS = {
   priority: [],
   assignedTo: [],
   project: [],
+  department: [],
   dateRange: {
     start: "",
     end: "",
@@ -59,6 +60,7 @@ export const useTaskFilters = (persistenceKey = "task_filters") => {
       superFilters.priority.length > 0 ||
       superFilters.assignedTo.length > 0 ||
       superFilters.project.length > 0 ||
+      superFilters.department?.length > 0 ||
       superFilters.dateRange.start ||
       superFilters.dateRange.end ||
       superFilters.sortBy !== "dueDate" ||

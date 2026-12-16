@@ -1512,6 +1512,7 @@ const appendSuperFiltersToParams = (params, filters = {}) => {
   appendCommaSeparatedParam(params, "priority", safeFilters.priority);
   appendCommaSeparatedParam(params, "assignedTo", safeFilters.assignedTo);
   appendCommaSeparatedParam(params, "project", safeFilters.project);
+  appendCommaSeparatedParam(params, "department", safeFilters.department);
 
   if (safeFilters.dateRange?.start) {
     params.append("dateStart", safeFilters.dateRange.start);
