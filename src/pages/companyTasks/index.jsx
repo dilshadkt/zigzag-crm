@@ -235,7 +235,7 @@ const CompanyTasks = ({ filter: propFilter }) => {
                   onMultiSelectFilter={handleMultiSelectFilter}
                   users={users}
                   projects={projects}
-                  departments={isTodayFilter ? departments : undefined}
+                  departments={departments}
                   showTasks={showTasks}
                   showSubtasks={showSubtasks}
                   onToggleTasks={() => setShowTasks((prev) => !prev)}

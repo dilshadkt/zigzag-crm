@@ -140,7 +140,7 @@ const TaskQuickFilters = ({
   };
 
   return (
-    <div className={`flex items-center gap-2 ${extraFilters || nowrap ? "flex-nowrap" : "flex-wrap"} ${className}`}>
+    <div className={`flex items-center gap-2 ${nowrap ? "flex-nowrap" : "flex-wrap"} ${className}`}>
       {/* Type Toggles */}
       {!hideTypeToggles && (
         <>
@@ -443,7 +443,7 @@ const TaskQuickFilters = ({
       {extraFilters ? (
         <>
           <div className="w-px h-6 bg-gray-300 shrink-0" />
-          <div className="flex items-center gap-2 shrink-0">{extraFilters}</div>
+          <div className="flex flex-wrap items-center gap-2 min-w-0">{extraFilters}</div>
         </>
       ) : null}
     </div>

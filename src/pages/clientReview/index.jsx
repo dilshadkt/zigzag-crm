@@ -27,6 +27,7 @@ import { CLIENT_PREVIEW_ENABLED } from "../../constants/clientPreview";
 import FilterMenu from "../../components/projects/FilterMenu";
 import { assetPath } from "../../utils/assetPath";
 import TaskQuickFilters from "../../components/tasks/TaskQuickFilters";
+import { getDepartmentOptions, matchesDepartment } from "../../utils/departmentFilter";
 
 // Work changed after it was sent counts as not sent
 const isSentToClient = (task) => Boolean(task.sentToClientAt) && !needsResend(task);
@@ -90,7 +91,7 @@ const ClientReview = () => {
     localStorage.setItem(`client_review_showSubtasks`, JSON.stringify(showSubtasks));
   }, [showSubtasks]);
 
-  const [superFilters, setSuperFilters] = useState({ assignedTo: [], project: [] });
+  const [superFilters, setSuperFilters] = useState({ assignedTo: [], project: [], department: [] });
   const [sentFilter, setSentFilter] = useState("all");
   const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
   const sortDropdownRef = useRef(null);
@@ -320,6 +321,8 @@ const ClientReview = () => {
         const projectId = task.project?._id;
         if (!projectId || !superFilters.project.includes(projectId)) return false;
       }
+
+      if (!matchesDepartment(task, superFilters.department)) return false;
 
       const searchQuery = filters.search?.trim().toLowerCase();
       if (searchQuery) {
@@ -613,6 +616,7 @@ const ClientReview = () => {
                 onMultiSelectFilter={handleMultiSelectFilter}
                 users={getFilterOptions(clientReviewData?.tasks || []).users}
                 projects={getFilterOptions(clientReviewData?.tasks || []).projects}
+                departments={getDepartmentOptions(clientReviewData?.tasks || [])}
                 showTasks={showTasks}
                 showSubtasks={showSubtasks}
                 onToggleTasks={() => setShowTasks((prev) => !prev)}
