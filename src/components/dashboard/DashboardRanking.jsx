@@ -3,30 +3,28 @@ import { motion } from "framer-motion";
 import { Trophy, Medal, Award, Star, ArrowRight, Zap, TrendingUp } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getLeaderboard } from "../../api/service";
-import { useAuth } from "../../hooks/useAuth";
+import { usePermissions } from "../../hooks/usePermissions";
 
 const DashboardRanking = () => {
     const navigate = useNavigate();
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(true);
     const [type, setType] = useState("weekly");
-    const { user } = useAuth();
-    // Admin and HR (anyone with the HR Dashboard) can switch to monthly;
-    // everyone else sees the week only
-    const canPickPeriod =
-        user?.role === "company-admin" ||
-        (user?.positionDetails?.allowedRoutes || []).some(
-            (route) => route === "hr-dashboard" || route === "/hr-dashboard" || route === "*"
-        );
+    const { hasPermission } = usePermissions();
+    // Everyone sees Daily and Weekly. Monthly is for admins and the positions
+    // given "View Monthly Ranking" in Settings > Safety.
+    const canViewMonthly = hasPermission("dashboard", "viewMonthlyRanking");
+    const periods = canViewMonthly ? ["daily", "weekly", "monthly"] : ["daily", "weekly"];
+    const activeType = periods.includes(type) ? type : "weekly";
 
     useEffect(() => {
         fetchData();
-    }, [type]);
+    }, [activeType]);
 
     const fetchData = async () => {
         try {
             setLoading(true);
-            const res = await getLeaderboard(type);
+            const res = await getLeaderboard(activeType);
             if (res.success) {
                 setData(res.leaderboard);
             }
@@ -88,24 +86,22 @@ const DashboardRanking = () => {
                     </div>
                     <div>
                         <h3 className="font-semibold text-base text-[#0A1629]">Top Performers</h3>
-                        <p className="text-[10px] text-[#7D8592] font-bold uppercase tracking-widest leading-none mt-1">{canPickPeriod ? "Real-time Ranking" : "This week"}</p>
+                        <p className="text-[10px] text-[#7D8592] font-bold uppercase tracking-widest leading-none mt-1">{activeType === "daily" ? "Today" : activeType === "weekly" ? "This week" : "This month"}</p>
                     </div>
                 </div>
 
-                {canPickPeriod && (
-                    <div className="flex gap-1 p-1 bg-gray-50 rounded-lg">
-                        {["weekly", "monthly"].map((t) => (
-                            <button
-                                key={t}
-                                onClick={() => setType(t)}
-                                className={`px-3 py-1 rounded-md text-[9px] font-black uppercase transition-all ${type === t ? "bg-[#3F8CFF] text-white shadow-sm" : "text-[#7D8592] hover:bg-white"
-                                    }`}
-                            >
-                                {t}
-                            </button>
-                        ))}
-                    </div>
-                )}
+                <div className="flex gap-1 p-1 bg-gray-50 rounded-lg">
+                    {periods.map((t) => (
+                        <button
+                            key={t}
+                            onClick={() => setType(t)}
+                            className={`px-3 py-1 rounded-md text-[9px] font-black uppercase transition-all ${activeType === t ? "bg-[#3F8CFF] text-white shadow-sm" : "text-[#7D8592] hover:bg-white"
+                                }`}
+                        >
+                            {t}
+                        </button>
+                    ))}
+                </div>
             </div>
 
             <div className="flex-1 space-y-3 overflow-y-auto pr-1 scrollbar-hide">
@@ -168,7 +164,7 @@ const DashboardRanking = () => {
                 {data.length === 0 && (
                     <div className="flex flex-col items-center justify-center py-10 opacity-50">
                         <TrendingUp className="w-8 h-8 text-gray-300 mb-2" />
-                        <p className="text-[10px] font-bold text-gray-400 uppercase">No rankings available</p>
+                        <p className="text-[10px] font-bold text-gray-400 uppercase">{activeType === "daily" ? "No points scored today yet" : "No rankings available"}</p>
                     </div>
                 )}
             </div>

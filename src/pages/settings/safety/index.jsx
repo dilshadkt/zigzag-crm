@@ -168,6 +168,8 @@ const PERMISSION_CATEGORIES = {
       { key: "manageTasks", label: "Manage Tasks", description: "Can create tasks for batches and review student submissions. Opens the Tasks tab" },
       { key: "markAttendance", label: "Mark Attendance", description: "Can mark class attendance for batches and tick syllabus topics as completed. Opens the Attendance and Courses & Batches tabs" },
       { key: "issueCertificates", label: "Issue Certificates", description: "Can upload and remove student certificates. Opens the Certificates tab" },
+      { key: "manageExams", label: "Manage Exams", description: "Can create and schedule exams and online tests, enter any marks, verify and publish results, schedule re-exams and set the grade scale. Opens the Exams tab" },
+      { key: "enterMarks", label: "Enter Marks", description: "Can enter marks, grades and remarks only for exams where they are the evaluator. Opens the Exams tab" },
       { key: "delete", label: "Delete Records", description: "Can delete students and enrollments for good" },
     ],
   },
@@ -220,6 +222,7 @@ const PERMISSION_CATEGORIES = {
       { key: "viewDailyChecklist", label: "View Daily Checklist", description: "Can view the daily checklist drawer on dashboard" },
       { key: "viewAllChecklistData", label: "View All Checklist Data", description: "Can view all checklist data in the daily checklist drawer" },
       { key: "viewCampaignDetails", label: "View Campaign Details", description: "Can view campaign details and analytics on dashboard" },
+      { key: "viewMonthlyRanking", label: "View Monthly Ranking", description: "Can open the Monthly tab of Top Performers and the Leaderboard. Everyone else sees Daily and Weekly points only" },
     ],
   },
   departmentDashboard: {

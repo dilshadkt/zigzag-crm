@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { Bar, CartesianGrid, Cell, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { FiFileText, FiPlus } from "react-icons/fi";
 import { useAccountsContext } from "../context";
-import { useDashboard } from "../hooks/useAccounts";
-import { fmtCompact, fmtDate, fmtMoney, methodLabel, monthLabel, rangePresets } from "../utils/format";
+import { useDashboard, useTrend } from "../hooks/useAccounts";
+import { MAX_CHART_MONTHS, chartPresets, fmtCompact, fmtDate, fmtMoney, methodLabel, monthLabel, monthsInRange, rangePresets } from "../utils/format";
 import { Card, DateRangeFilter, ErrorState, PageHeader, Spinner, StatCard, btnGhost, btnPrimary } from "../components/ui";
 import SalaryWarning from "../components/SalaryWarning";
 import { DivisionFilter } from "../components/Division";
@@ -77,6 +77,74 @@ const AGING = [
   { key: "d90plus", label: "Over 90 days late" },
 ];
 
+/** Sales, expenses and profit month by month, for a period of its own (the cards above keep theirs). */
+const TrendChart = ({ division, fyStartMonth, symbol }) => {
+  const presets = useMemo(() => chartPresets(fyStartMonth), [fyStartMonth]);
+  const [range, setRange] = useState({ from: presets[0].from, to: presets[0].to });
+  const months = monthsInRange(range);
+  const problem = !range.from || !range.to
+    ? "Pick both dates."
+    : range.from > range.to
+      ? "The start date is after the end date."
+      : months > MAX_CHART_MONTHS
+        ? `Pick a period of up to ${MAX_CHART_MONTHS} months.`
+        : null;
+  const { data, isLoading, isError, error, refetch, isPlaceholderData } = useTrend({ ...range, division }, !problem);
+
+  const trend = data?.trend || [];
+  const payrollVisible = data?.payrollVisible;
+  const active = presets.find((p) => p.from === range.from && p.to === range.to);
+  const title = active ? active.label : "Custom period";
+  // Older API builds do not send the paid/unpaid split: draw plain sales rather than zeros
+  const hasSalesSplit = trend.some((m) => m.salesPaid !== undefined);
+  const salesTotal = trend.reduce((s, m) => s + (m.salesPaid || 0) + (m.salesUnpaid || 0) + (m.salesDraft || 0), 0);
+  const subtitle = problem
+    ? ""
+    : hasSalesSplit
+      ? `${fmtDate(range.from)} – ${fmtDate(range.to)} · Sales by month billed, with tax · ${fmtMoney(salesTotal, symbol)} in total${payrollVisible ? " · Profit = Sales − Expenses" : ""}`
+      : `${fmtDate(range.from)} – ${fmtDate(range.to)}${payrollVisible ? " · Profit = Sales − Expenses" : " · Sales and expenses without salaries"}`;
+
+  return (
+    <Card title={title} subtitle={subtitle} className="mb-4">
+      <div className="mb-3"><DateRangeFilter value={range} onChange={setRange} fyStartMonth={fyStartMonth} presets={presets} /></div>
+      {problem ? (
+        <p className="h-72 flex items-center justify-center text-sm text-slate-400">{problem}</p>
+      ) : isLoading ? (
+        <div className="h-72"><Spinner /></div>
+      ) : isError ? (
+        <ErrorState error={error} onRetry={refetch} />
+      ) : (
+        <div className={`h-72 -ml-2 transition-opacity ${isPlaceholderData ? "opacity-50" : ""}`} role="img" aria-label="Monthly sales split into paid, unpaid and draft, with expenses and profit, for the chosen period">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={trend} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={2} barCategoryGap="22%">
+              <CartesianGrid stroke={C.grid} vertical={false} />
+              <XAxis dataKey="month" tickFormatter={(m) => monthLabel(m)} tick={{ fill: C.axis, fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={8} />
+              <YAxis tickFormatter={(v) => fmtCompact(v, symbol)} tick={{ fill: C.axis, fontSize: 11 }} axisLine={false} tickLine={false} width={64} />
+              <Tooltip content={<TrendTooltip symbol={symbol} payrollVisible={payrollVisible} />} cursor={{ fill: "#f1f5f9" }} />
+              <Legend iconType="square" iconSize={9} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+              {hasSalesSplit ? (
+                SALES_STACK.map((seg, i) => (
+                  <Bar key={seg.key} dataKey={seg.key} name={seg.name} stackId="sales" fill={seg.color} maxBarSize={trend.length <= 3 ? 48 : 18}>
+                    {/* Round the top only on the highest segment that has something in it */}
+                    {trend.map((m) => {
+                      const isTop = SALES_STACK.slice(i + 1).every((s2) => !(m[s2.key] > 0));
+                      return <Cell key={m.month} radius={isTop ? [4, 4, 0, 0] : [0, 0, 0, 0]} />;
+                    })}
+                  </Bar>
+                ))
+              ) : (
+                <Bar dataKey="revenue" name="Sales" fill={C.revenue} radius={[4, 4, 0, 0]} maxBarSize={trend.length <= 3 ? 48 : 18} />
+              )}
+              <Bar dataKey="expenses" name="Expenses" stackId="expenses" fill={C.expenses} radius={[4, 4, 0, 0]} maxBarSize={trend.length <= 3 ? 48 : 18} />
+              {payrollVisible && <Line type="monotone" dataKey="profit" name="Profit" stroke={C.profit} strokeWidth={2} dot={{ r: 3, strokeWidth: 2, stroke: "#fff", fill: C.profit }} activeDot={{ r: 5 }} />}
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+    </Card>
+  );
+};
+
 const Overview = () => {
   const navigate = useNavigate();
   const { permissions, settings, symbol } = useAccountsContext();
@@ -88,7 +156,7 @@ const Overview = () => {
   if (isLoading) return <Spinner />;
   if (isError) return <ErrorState error={error} onRetry={refetch} />;
 
-  const { kpis, trend, aging, topClients, expensesByCategory, dueSoon, recentPayments, proposals, payrollVisible, salaryWarning } = data;
+  const { kpis, aging, topClients, expensesByCategory, dueSoon, recentPayments, proposals, payrollVisible, salaryWarning } = data;
   const agingRows = AGING.map((a) => ({ label: a.label, value: aging[a.key] })).filter((a) => a.value > 0);
   // What the expense total is made of, naming only the parts that are not zero
   const includes = [
@@ -96,9 +164,6 @@ const Overview = () => {
     kpis.purchases ? `${fmtMoney(kpis.purchases, symbol)} purchases` : null,
     kpis.depreciation ? `${fmtMoney(kpis.depreciation, symbol)} depreciation` : null,
   ].filter(Boolean).join(", ");
-  // Older API builds do not send the paid/unpaid split: hide the chart rather than draw zeros
-  const hasSalesSplit = trend.some((m) => m.salesPaid !== undefined);
-  const salesTotal = trend.reduce((s, m) => s + (m.salesPaid || 0) + (m.salesUnpaid || 0) + (m.salesDraft || 0), 0);
 
   return (
     <div>
@@ -135,40 +200,7 @@ const Overview = () => {
 
       <SalaryWarning warning={salaryWarning} symbol={symbol} />
 
-      <Card
-        title="Last 12 months"
-        subtitle={hasSalesSplit
-          ? `Sales by month billed, with tax · ${fmtMoney(salesTotal, symbol)} in total${payrollVisible ? " · Profit = Sales − Expenses" : ""}`
-          : payrollVisible ? "Profit = Sales − Expenses" : "Sales and expenses without salaries"}
-        className="mb-4"
-      >
-        <div className="h-72 -ml-2" role="img" aria-label="Monthly sales split into paid, unpaid and draft, with expenses and profit, for the last 12 months">
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={trend} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={2} barCategoryGap="22%">
-              <CartesianGrid stroke={C.grid} vertical={false} />
-              <XAxis dataKey="month" tickFormatter={(m) => monthLabel(m)} tick={{ fill: C.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis tickFormatter={(v) => fmtCompact(v, symbol)} tick={{ fill: C.axis, fontSize: 11 }} axisLine={false} tickLine={false} width={64} />
-              <Tooltip content={<TrendTooltip symbol={symbol} payrollVisible={payrollVisible} />} cursor={{ fill: "#f1f5f9" }} />
-              <Legend iconType="square" iconSize={9} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
-              {hasSalesSplit ? (
-                SALES_STACK.map((seg, i) => (
-                  <Bar key={seg.key} dataKey={seg.key} name={seg.name} stackId="sales" fill={seg.color} maxBarSize={18}>
-                    {/* Round the top only on the highest segment that has something in it */}
-                    {trend.map((m) => {
-                      const isTop = SALES_STACK.slice(i + 1).every((s2) => !(m[s2.key] > 0));
-                      return <Cell key={m.month} radius={isTop ? [4, 4, 0, 0] : [0, 0, 0, 0]} />;
-                    })}
-                  </Bar>
-                ))
-              ) : (
-                <Bar dataKey="revenue" name="Sales" fill={C.revenue} radius={[4, 4, 0, 0]} maxBarSize={18} />
-              )}
-              <Bar dataKey="expenses" name="Expenses" stackId="expenses" fill={C.expenses} radius={[4, 4, 0, 0]} maxBarSize={18} />
-              {payrollVisible && <Line type="monotone" dataKey="profit" name="Profit" stroke={C.profit} strokeWidth={2} dot={{ r: 3, strokeWidth: 2, stroke: "#fff", fill: C.profit }} activeDot={{ r: 5 }} />}
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
-      </Card>
+      <TrendChart division={division} fyStartMonth={settings?.financialYearStartMonth || 4} symbol={symbol} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
         <Card title="Money owed to you" subtitle={`${fmtMoney(kpis.outstanding, symbol)} outstanding`}>

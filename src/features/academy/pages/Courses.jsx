@@ -37,7 +37,7 @@ import FacultyWorkDrawer from "../components/FacultyWorkDrawer";
 import { BATCH_STATUS, CLASS_DAYS, ENROLLMENT_STATUS, MODE_LABELS, dayKey, fmtDay, fmtMoney } from "../utils";
 
 // ---------- course drawer ----------
-const emptyCourse = () => ({ name: "", code: "", mode: "offline", durationWeeks: "", fee: "", admissionFee: "", description: "", isActive: true });
+const emptyCourse = () => ({ name: "", code: "", mode: "offline", durationWeeks: "", fee: "", admissionFee: "", description: "", isActive: true, finalExamRequired: false });
 
 const CourseDrawer = ({ course, isOpen, onClose }) => {
   const [form, setForm] = useState(emptyCourse);
@@ -72,6 +72,7 @@ const CourseDrawer = ({ course, isOpen, onClose }) => {
       admissionFee: Number(form.admissionFee) || 0,
       description: form.description,
       isActive: form.isActive,
+      finalExamRequired: Boolean(form.finalExamRequired),
     };
     if (course?._id) update.mutate({ id: course._id, ...body }, { onSuccess: onClose });
     else create.mutate(body, { onSuccess: onClose });
@@ -126,6 +127,15 @@ const CourseDrawer = ({ course, isOpen, onClose }) => {
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <input type="checkbox" checked={form.isActive} onChange={set("isActive")} className="accent-[#3F8CFF]" />
             Open for enrollment
+          </label>
+          <label className="flex items-start gap-2 text-sm text-slate-700 sm:col-span-2">
+            <input type="checkbox" checked={Boolean(form.finalExamRequired)} onChange={set("finalExamRequired")} className="accent-[#3F8CFF] mt-1" />
+            <span>
+              Certificate needs a final exam pass
+              <span className="block text-xs text-slate-500">
+                Certificates can only be issued after the student passes a final exam (set up in Exams) and the results are published.
+              </span>
+            </span>
           </label>
         </div>
 

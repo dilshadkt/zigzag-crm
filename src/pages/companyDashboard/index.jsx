@@ -19,11 +19,10 @@ import DashboardCampaigns from "../../components/dashboard/campaigns";
 import DailyChecklistDrawer from "../../components/dashboard/dailyChecklist/DailyChecklistDrawer";
 import ProjectDeadlineAlerts from "../../components/dashboard/projectDeadlineAlerts";
 import CompletionTrendChart from "../../components/dashboard/performanceChart";
-import EmployeesTodayStatus from "../../components/dashboard/EmployeesTodayStatus";
+import TeamTodayOverview from "../../components/dashboard/TeamTodayOverview";
 import DashboardRanking from "../../components/dashboard/DashboardRanking";
-import EmployeeTodayTasks from "../../components/dashboard/EmployeeTodayTasks";
-import TodayReworkTasks from "../../components/dashboard/TodayReworkTasks";
 import ActionRequiredBanner from "../../components/dashboard/ActionRequiredBanner";
+import SupportDoneNotice from "../../components/dashboard/SupportDoneNotice";
 import AttentionPanel from "../../components/dashboard/attention/AttentionPanel";
 import { useCanSeeAttention } from "../../components/dashboard/attention/api";
 import AIAssistant from "../../components/dashboard/AIAssistant";
@@ -222,6 +221,9 @@ const CompanyDashboard = () => {
       {/* Planners, HR and leave approvers get the full list; department heads keep the conflict banner */}
       {canSeeAttention ? <AttentionPanel /> : <ActionRequiredBanner />}
 
+      {/* Bug reports and feature requests of theirs that are now Done */}
+      <SupportDoneNotice />
+
       {/* Company Progress Stats Section */}
       <div className="w-full">
         <CompanyProgressStats taskMonth={taskMonth} />
@@ -295,21 +297,12 @@ const CompanyDashboard = () => {
       </div>
 
       {/* Team Insights Section */}
-      <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-3 md:gap-6 mt-5">
+      <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-3 md:gap-6 mt-5 pb-5">
         <div className="lg:col-span-8 min-w-0">
-          <EmployeesTodayStatus />
+          <TeamTodayOverview />
         </div>
         <div className="lg:col-span-4 min-w-0">
           <DashboardRanking />
-        </div>
-      </div>
-
-      <div className="w-full grid grid-cols-1 lg:grid-cols-7 gap-3 md:gap-4 mt-5 pb-5">
-        <div className="lg:col-span-5 min-w-0 flex flex-col gap-4 md:gap-6">
-          <EmployeeTodayTasks />
-        </div>
-        <div className="lg:col-span-2 flex flex-col gap-4 md:gap-6 min-w-0">
-          <TodayReworkTasks />
         </div>
       </div>
 

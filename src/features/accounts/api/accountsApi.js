@@ -142,6 +142,7 @@ export const accountsApi = {
   myPayslip: (id) => get(`/my-payslips/${id}`),
 
   dashboard: (params) => get("/reports/dashboard", params),
+  trend: (params) => get("/reports/trend", params),
   pnl: (params) => get("/reports/pnl", params),
   salesReport: (params) => get("/reports/sales", params),
   receivables: (params) => get("/reports/receivables", params),

@@ -16,6 +16,8 @@ import Certificate from "./pages/Certificate";
 import Profile from "./pages/Profile";
 import Leave from "./pages/Leave";
 import Feedback from "./pages/Feedback";
+import Exams from "./pages/Exams";
+import TakeExam from "./pages/TakeExam";
 
 const SIDEBAR_KEY = "student-sidebar-expanded";
 
@@ -115,6 +117,8 @@ const StudentPortal = () => {
               <Route index element={<Home />} />
               <Route path="course" element={<Course />} />
               <Route path="tasks" element={<Tasks />} />
+              <Route path="exams" element={<Exams />} />
+              <Route path="exams/:id/take" element={<TakeExam />} />
               <Route path="attendance" element={<Attendance />} />
               <Route path="leave" element={<Leave />} />
               <Route path="feedback" element={<Feedback />} />

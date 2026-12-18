@@ -48,7 +48,7 @@ const Certificates = () => {
             value={view}
             onChange={setView}
             tabs={[
-              { value: "pending", label: "Completed, no certificate", count: data.pending.length },
+              { value: "pending", label: "Waiting for a certificate", count: data.pending.length },
               { value: "issued", label: "Issued", count: data.issued.length },
             ]}
           />
@@ -57,18 +57,47 @@ const Certificates = () => {
           <Table
             rows={data.pending}
             onRowClick={(e) => navigate(`/academy/students/${e.student._id}`)}
-            empty={<EmptyState icon={FiAward} title="All caught up" text="Students whose course is marked completed show up here until their certificate is uploaded." />}
+            empty={
+              <EmptyState
+                icon={FiAward}
+                title="All caught up"
+                text="Students whose course is marked completed, or who passed the final exam, show up here until their certificate is uploaded."
+              />
+            }
             columns={[
               { key: "student", title: "Student", render: studentCell },
               { key: "course", title: "Course", render: courseCell },
-              { key: "completedAt", title: "Completed", render: (e) => <span className="text-xs">{fmtDay(e.completedAt)}</span> },
+              {
+                key: "completedAt",
+                title: "Completed",
+                render: (e) => <span className="text-xs">{e.status === "completed" ? fmtDay(e.completedAt) : "Not marked completed"}</span>,
+              },
+              {
+                key: "eligibility",
+                title: "Final exam",
+                render: (e) =>
+                  !e.eligibility?.required ? (
+                    <span className="text-xs text-slate-400">{e.passedFinal ? "Passed" : "Not required"}</span>
+                  ) : e.eligibility.eligible ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-full px-2 py-0.5">Passed · eligible</span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 rounded-full px-2 py-0.5" title={e.eligibility.reason}>
+                      Not passed yet
+                    </span>
+                  ),
+              },
               {
                 key: "upload",
                 title: "",
                 align: "right",
                 render: (e) =>
                   p.issueCertificates && (
-                    <button className={btnSmall} onClick={stop(() => setUploadFor(e))}>
+                    <button
+                      className={btnSmall}
+                      onClick={stop(() => setUploadFor(e))}
+                      disabled={e.eligibility?.eligible === false}
+                      title={e.eligibility?.eligible === false ? e.eligibility.reason : ""}
+                    >
                       <FiUpload /> Upload
                     </button>
                   ),

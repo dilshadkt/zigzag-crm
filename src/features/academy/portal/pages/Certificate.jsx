@@ -28,6 +28,17 @@ const Certificate = () => {
               <p className="text-sm text-[#7D8592] mt-1 max-w-sm mx-auto">
                 Your certificate will appear here once you complete the course and the academy uploads it.
               </p>
+              {e.certificateEligibility?.required && (
+                <p
+                  className={`inline-block mt-4 text-sm font-semibold rounded-2xl px-4 py-2 ${
+                    e.certificateEligibility.eligible ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+                  }`}
+                >
+                  {e.certificateEligibility.eligible
+                    ? "You passed the final exam. Your certificate is on its way."
+                    : "Pass the final exam to become eligible for your certificate."}
+                </p>
+              )}
             </div>
           ) : (
             <div className="text-center py-6">

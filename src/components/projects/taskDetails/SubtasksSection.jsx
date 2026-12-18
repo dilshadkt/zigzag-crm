@@ -10,6 +10,7 @@ import Modal from "../../shared/modal";
 import WorkLinkModal from "../../shared/workLinkModal";
 import CampaignReportModal from "../../shared/campaignReportModal";
 import ActivityTimeline from "./ActivityTimeline";
+import { SubtaskCommentButton } from "../../../features/taskComments";
 import ClientTrail from "./ClientTrail";
 import ReworkAttachmentList from "./ReworkAttachmentList";
 import { FiActivity, FiClock, FiEdit3, FiLink, FiFileText } from "react-icons/fi";
@@ -74,6 +75,8 @@ const SubtasksSection = ({
   canEditTask,
   headedEmployeeIds,
   isDepartmentHead,
+  commentCounts,
+  onOpenComments,
 }) => {
   const { hasPermission } = usePermissions();
   // ?subtask=<id> (from Client Review, points ledger ...): scroll to that
@@ -374,6 +377,13 @@ const SubtasksSection = ({
                       >
                         <FiActivity className="w-4 h-4" />
                       </button>
+
+                      {onOpenComments && (
+                        <SubtaskCommentButton
+                          counts={commentCounts?.[subtask._id]}
+                          onClick={() => onOpenComments(subtask._id)}
+                        />
+                      )}
 
                       {/* Finished work: let reviewers add the image the client sees on their portal */}
                       {CLIENT_PREVIEW_ENABLED && ["completed", "client-approved"].includes(subtask.status) &&

@@ -31,6 +31,8 @@ export const supportApi = {
   list: async (params) => (await apiClient.get(`/support${qs(params)}`)).data,
   similar: async (q, type) => (await apiClient.get(`/support/similar${qs({ q, type })}`)).data,
   get: async (id) => (await apiClient.get(`/support/${id}`)).data,
+  doneForMe: async () => (await apiClient.get("/support/done-for-me")).data,
+  seen: async (id) => (await apiClient.post(`/support/${id}/seen`)).data,
   create: async ({ data, attachments, onProgress }) => {
     const form = new FormData();
     form.append("data", JSON.stringify(data));
@@ -95,11 +97,30 @@ export const useSupportList = (params) =>
     placeholderData: (previous) => previous,
   });
 
-export const useSupportRequest = (id) =>
-  useQuery({
+export const useSupportRequest = (id) => {
+  const queryClient = useQueryClient();
+  return useQuery({
     queryKey: ["support", "detail", id],
-    queryFn: () => supportApi.get(id),
+    queryFn: async () => {
+      const result = await supportApi.get(id);
+      // Opening a Done request clears its "it is done" message on the dashboard
+      queryClient.setQueryData(["support", "done"], (old) =>
+        old ? { ...old, requests: (old.requests || []).filter((r) => r._id !== id) } : old
+      );
+      return result;
+    },
     enabled: Boolean(id),
+  });
+};
+
+/** Requests marked Done that this person reported or voted for and has not opened. */
+export const useSupportDoneForMe = () =>
+  useQuery({
+    queryKey: ["support", "done"],
+    queryFn: supportApi.doneForMe,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
   });
 
 export const useSimilarRequests = (q, type) =>

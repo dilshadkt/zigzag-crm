@@ -55,6 +55,7 @@ const RecurringWorkForm = ({ values, setFieldValue, errors, touched }) => {
         taskFlow: "",
         assignedTo: [],
         priority: "Medium",
+        requiresClientApproval: true,
         schedule: normalizeSchedule(DEFAULT_SCHEDULE),
         dueAfterDays: 3,
         startDate: projectStart > today ? projectStart : today,
@@ -71,6 +72,18 @@ const RecurringWorkForm = ({ values, setFieldValue, errors, touched }) => {
       // Standard quotas (reels, poster...) map by key; custom ones by category name
       taskGroup: category ? category.mapsToQuota || category.name : "",
       timeEstimate: category ? taskMinutesToHours(category.time) ?? undefined : undefined,
+    });
+  };
+
+  // With a task flow, each stage sets its own client review, so the task-level
+  // flag follows the flow (same rule as the Add Task modal).
+  const flowNeedsClientReview = (flow) => (flow?.flows || []).some((step) => step.requiresClientApproval);
+
+  const handleFlow = (index, flowId) => {
+    const flow = taskFlows.find((f) => f._id === flowId);
+    updateRule(index, {
+      taskFlow: flowId,
+      requiresClientApproval: flow ? flowNeedsClientReview(flow) : true,
     });
   };
 
@@ -109,6 +122,11 @@ const RecurringWorkForm = ({ values, setFieldValue, errors, touched }) => {
         <div className="flex flex-col gap-4 pb-4">
           {rules.map((rule, index) => {
             const assigned = (rule.assignedTo || []).map(idOf);
+            const flow = taskFlows.find((f) => f._id === idOf(rule.taskFlow));
+            // Rules saved before this option existed have no value and counted as "yes"
+            const needsClientReview = flow
+              ? flowNeedsClientReview(flow)
+              : rule.requiresClientApproval !== false;
 
             return (
               <div key={rule._id || `new-${index}`} className="rounded-2xl border border-gray-200 bg-white p-4">
@@ -239,7 +257,7 @@ const RecurringWorkForm = ({ values, setFieldValue, errors, touched }) => {
                     <label className={labelClass}>Task flow (optional)</label>
                     <select
                       value={idOf(rule.taskFlow)}
-                      onChange={(e) => updateRule(index, { taskFlow: e.target.value })}
+                      onChange={(e) => handleFlow(index, e.target.value)}
                       className={`${inputClass} cursor-pointer bg-white`}
                     >
                       <option value="">No flow</option>
@@ -249,6 +267,32 @@ const RecurringWorkForm = ({ values, setFieldValue, errors, touched }) => {
                         </option>
                       ))}
                     </select>
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label
+                      htmlFor={`recurring-client-review-${index}`}
+                      className={`flex items-start gap-3 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 ${
+                        flow ? "cursor-not-allowed opacity-80" : "cursor-pointer"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        id={`recurring-client-review-${index}`}
+                        checked={needsClientReview}
+                        disabled={Boolean(flow)}
+                        onChange={(e) => updateRule(index, { requiresClientApproval: e.target.checked })}
+                        className="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600"
+                      />
+                      <span>
+                        <span className="block text-sm font-medium text-gray-700">Needs client review</span>
+                        <span className="block text-[11px] text-gray-400">
+                          {flow
+                            ? "Set by the task flow: each stage decides whether the client reviews it."
+                            : "Tick if the client must approve each task before it is done. Leave unticked for work that needs no client approval."}
+                        </span>
+                      </span>
+                    </label>
                   </div>
 
                   <div className="md:col-span-2">

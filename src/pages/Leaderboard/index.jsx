@@ -16,7 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { format, subMonths, subWeeks, startOfWeek, endOfWeek } from "date-fns";
+import { format, subDays, subMonths, subWeeks, startOfWeek, endOfWeek } from "date-fns";
 import {
   XAxis,
   YAxis,
@@ -30,15 +30,27 @@ import { getLeaderboard, getPerformanceTrend, addBonusPoints } from "../../api/s
 import LoadingSpinner from "../../components/LoadingSpinner";
 import ScoringGuideDrawer from "../../components/performance/ScoringGuideDrawer";
 import { useAuth } from "../../hooks/useAuth";
+import { usePermissions } from "../../hooks/usePermissions";
 
 const getPeriodKeyForDate = (date, type) =>
-  format(date, type === "weekly" ? "yyyy-'W'II" : "yyyy-MM");
+  format(date, type === "daily" ? "yyyy-MM-dd" : type === "weekly" ? "yyyy-'W'II" : "yyyy-MM");
+
+const PERIOD_NOUN = { daily: "day", weekly: "week", monthly: "month" };
 
 const buildPeriodOptions = (type, count = 12) => {
   const now = new Date();
-  return Array.from({ length: count }, (_, index) => {
-    const date = type === "weekly" ? subWeeks(now, index) : subMonths(now, index);
+  return Array.from({ length: type === "daily" ? 14 : count }, (_, index) => {
+    const date =
+      type === "daily" ? subDays(now, index) : type === "weekly" ? subWeeks(now, index) : subMonths(now, index);
     const key = getPeriodKeyForDate(date, type);
+
+    if (type === "daily") {
+      return {
+        key,
+        label: index === 0 ? `Today (${format(date, "EEE, MMM d")})` : format(date, "EEE, MMM d, yyyy"),
+        isCurrent: index === 0,
+      };
+    }
 
     if (type === "weekly") {
       const weekStart = startOfWeek(date, { weekStartsOn: 1 });
@@ -63,6 +75,11 @@ const buildPeriodOptions = (type, count = 12) => {
 
 const formatPeriodLabel = (periodKey, type) => {
   if (!periodKey) return "";
+  if (type === "daily") {
+    const [year, month, day] = periodKey.split("-");
+    if (!year || !month || !day) return periodKey;
+    return format(new Date(Number(year), Number(month) - 1, Number(day)), "EEE, MMM d, yyyy");
+  }
   if (type === "monthly") {
     const [year, month] = periodKey.split("-");
     if (!year || !month) return periodKey;
@@ -73,6 +90,9 @@ const formatPeriodLabel = (periodKey, type) => {
 
 const formatTrendLabel = (period, type) => {
   if (!period) return "";
+  if (type === "daily" && /^\d{4}-\d{2}-\d{2}$/.test(period)) {
+    return format(new Date(`${period}T00:00:00`), "d MMM");
+  }
   if (type === "monthly" && /^\d{4}-\d{2}$/.test(period)) {
     return format(new Date(`${period}-01`), "MMM");
   }
@@ -137,7 +157,12 @@ const RANK_STYLES = [
 const Leaderboard = () => {
   const { user: currentUser } = useAuth();
   const navigate = useNavigate();
-  const [type, setType] = useState("monthly");
+  const { hasPermission } = usePermissions();
+  // Daily and weekly are open to everyone; monthly needs "View Monthly Ranking" in Settings > Safety
+  const canViewMonthly = hasPermission("dashboard", "viewMonthlyRanking");
+  const availableTypes = canViewMonthly ? ["daily", "weekly", "monthly"] : ["daily", "weekly"];
+  const [chosenType, setType] = useState(canViewMonthly ? "monthly" : "weekly");
+  const type = availableTypes.includes(chosenType) ? chosenType : "weekly";
   const [periodKey, setPeriodKey] = useState("");
   const [activePeriodKey, setActivePeriodKey] = useState("");
   const [data, setData] = useState([]);
@@ -260,7 +285,7 @@ const Leaderboard = () => {
             {selectedPeriodLabel}
             {!isCurrentPeriod && (
               <span className="text-amber-600 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase">
-                Past {type === "weekly" ? "week" : "month"}
+                Past {PERIOD_NOUN[type]}
               </span>
             )}
           </p>
@@ -292,7 +317,7 @@ const Leaderboard = () => {
           </div>
 
           <div className="flex bg-white p-1 rounded-full border border-gray-100">
-            {["weekly", "monthly"].map((t) => (
+            {availableTypes.map((t) => (
               <button
                 key={t}
                 type="button"
@@ -374,7 +399,7 @@ const Leaderboard = () => {
                 <Avatar user={myEntry.user} />
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-[#0A1629]">
-                    You are #{myIndex + 1} this {type === "weekly" ? "week" : "month"}
+                    You are #{myIndex + 1} {type === "daily" ? "today" : `this ${PERIOD_NOUN[type]}`}
                   </p>
                   <p className="text-[11px] text-[#7D8592]">
                     {myEntry.totalScore || 0} pts · {Math.round(myEntry.normalizedScore || 0)}% of

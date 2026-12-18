@@ -154,3 +154,61 @@ export const splitInstallments = (net, count, firstDay) => {
     return { label: `Instalment ${i + 1}`, dueDate: date.toISOString().slice(0, 10), amount: cents / 100 };
   });
 };
+
+// ---------- exams ----------
+
+export const EXAM_TYPES = {
+  online: { label: "Online test", short: "Online", desc: "MCQ / short answer, taken on the student portal" },
+  written: { label: "Written (offline)", short: "Written", desc: "Paper exam in class; marks entered here" },
+  practical: { label: "Practical / project", short: "Practical", desc: "Practical task or project evaluation" },
+};
+
+export const EXAM_RESULT = {
+  pass: { label: "Pass", cls: "bg-emerald-50 text-emerald-700" },
+  fail: { label: "Fail", cls: "bg-red-50 text-red-700" },
+  absent: { label: "Absent", cls: "bg-slate-100 text-slate-600" },
+  pending: { label: "No marks", cls: "bg-amber-50 text-amber-700" },
+};
+
+// Where a student stands across an exam and its re-exams
+export const EXAM_CHAIN = {
+  pass: { label: "Passed", cls: "bg-emerald-50 text-emerald-700" },
+  reexam_needed: { label: "Re-exam needed", cls: "bg-red-50 text-red-700" },
+  reexam_scheduled: { label: "Re-exam scheduled", cls: "bg-blue-50 text-blue-700" },
+  pending: { label: "Awaiting result", cls: "bg-amber-50 text-amber-700" },
+};
+
+export const EXAM_STATUS = {
+  scheduled: { label: "Not published", cls: "bg-amber-50 text-amber-700" },
+  published: { label: "Published", cls: "bg-emerald-50 text-emerald-700" },
+};
+
+/** A Date as the value of a datetime-local input (browser time). */
+export const toLocalInput = (value) => {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+export const fromLocalInput = (value) => (value ? new Date(value).toISOString() : null);
+
+/** "25 Dec 2026, 10:00 am" */
+export const fmtExamTime = (value) => {
+  if (!value) return "—";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime())
+    ? "—"
+    : d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+};
+
+export const fmtMarks = (marks, total) => (marks === null || marks === undefined ? "—" : `${Number(marks)}${total ? ` / ${total}` : ""}`);
+
+export const fmtDuration = (minutes) => {
+  const m = Number(minutes) || 0;
+  if (!m) return "";
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  return [h ? `${h} hr` : "", rest ? `${rest} min` : ""].filter(Boolean).join(" ");
+};

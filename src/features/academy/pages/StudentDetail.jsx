@@ -38,6 +38,7 @@ import FeePlanDrawer from "../components/FeePlanDrawer";
 import PaymentModal from "../components/PaymentModal";
 import ChangeCourseDrawer from "../components/ChangeCourseDrawer";
 import CertificateUploadModal from "../components/CertificateUploadModal";
+import StudentExamsCard from "../components/StudentExamsCard";
 import { printReceipt, receiptNumber } from "../receipt";
 import {
   ENROLLMENT_STATUS,
@@ -249,7 +250,14 @@ const EnrollmentCard = ({ enrollment: e, student, courses, onChangeCourse, onFee
                 <p className="text-xs text-slate-400">Issued {fmtDay(e.certificate.issuedAt)}</p>
               </div>
             ) : (
-              <p className="text-sm text-slate-500">No certificate yet</p>
+              <div className="min-w-0">
+                <p className="text-sm text-slate-500">No certificate yet</p>
+                {e.certificateEligibility?.required && (
+                  <p className={`text-xs font-semibold ${e.certificateEligibility.eligible ? "text-emerald-600" : "text-amber-600"}`}>
+                    {e.certificateEligibility.eligible ? "Eligible: passed the final exam" : "Not eligible yet: needs a published pass in the final exam"}
+                  </p>
+                )}
+              </div>
             )}
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -264,7 +272,12 @@ const EnrollmentCard = ({ enrollment: e, student, courses, onChangeCourse, onFee
               </>
             )}
             {p.issueCertificates && (
-              <button className={btnSmall} onClick={() => onCertificate(e)}>
+              <button
+                className={btnSmall}
+                onClick={() => onCertificate(e)}
+                disabled={!e.certificate && e.certificateEligibility?.eligible === false}
+                title={!e.certificate && e.certificateEligibility?.eligible === false ? e.certificateEligibility.reason : ""}
+              >
                 <FiUpload /> {e.certificate ? "Replace" : "Upload"}
               </button>
             )}
@@ -477,6 +490,8 @@ const StudentDetail = () => {
             />
           </Card>
           )}
+
+          {(p.viewExams || p.viewStudents) && <StudentExamsCard studentId={student._id} canOpenExam={Boolean(p.viewExams)} />}
         </div>
       </div>
 

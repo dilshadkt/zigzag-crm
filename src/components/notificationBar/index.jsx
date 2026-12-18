@@ -154,8 +154,17 @@ const NotificationBar = ({ setNotifyMenuOpen }) => {
       case "task_updated":
       case "deadline_reminder":
       case "shoot_pending":
-      case "comment":
         if (notification.data?.taskId) {
+          navigate(
+            `/projects/${notification.data.projectId}/${notification.data.taskId}`
+          );
+        }
+        break;
+      case "comment":
+        // Task comments carry a link that opens the comments panel on that comment
+        if (notification.data?.link) {
+          navigate(notification.data.link);
+        } else if (notification.data?.taskId) {
           navigate(
             `/projects/${notification.data.projectId}/${notification.data.taskId}`
           );

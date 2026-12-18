@@ -14,13 +14,14 @@ export const ACADEMY_TABS = [
   { key: "attendance", flag: "viewAttendance", to: "/academy/attendance", label: "Attendance", via: ["markAttendance"], desc: "Class attendance by day and month" },
   { key: "tasks", flag: "viewTasks", to: "/academy/tasks", label: "Tasks", via: ["manageTasks"], desc: "Batch tasks and student submissions" },
   { key: "fees", flag: "viewFees", to: "/academy/fees", label: "Fees", via: ["manageFees"], desc: "Fee dues, payments and fee balances, also on student pages" },
+  { key: "exams", flag: "viewExams", to: "/academy/exams", label: "Exams", via: ["manageExams", "enterMarks"], desc: "Module tests, practicals and final exams, with marks and results" },
   { key: "certificates", flag: "viewCertificates", to: "/academy/certificates", label: "Certificates", via: ["issueCertificates"], desc: "Pending and issued certificates" },
   { key: "feedback", flag: "viewFeedback", to: "/academy/feedback", label: "Feedback", via: [], desc: "Students' ratings of their faculty, by faculty, batch and module" },
 ];
 
 export const TAB_FLAGS = ACADEMY_TABS.map((tab) => tab.flag);
 
-const ACTIONS = ["view", "manageStudents", "manageCourses", "manageFees", "manageTasks", "markAttendance", "issueCertificates", "delete"];
+const ACTIONS = ["view", "manageStudents", "manageCourses", "manageFees", "manageTasks", "markAttendance", "issueCertificates", "manageExams", "enterMarks", "delete"];
 const MANAGE_ACTIONS = ACTIONS.filter((a) => a !== "view" && a !== "delete");
 
 /** What stored academy settings allow (same rules as the API). */

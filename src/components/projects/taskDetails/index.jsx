@@ -26,6 +26,7 @@ import TaskAttachments from "./TaskAttachments";
 import ActivityTimeline from "./ActivityTimeline";
 import ClientTrail from "./ClientTrail";
 import MoveTaskModal from "../MoveTaskModal";
+import { CommentsButton, useTaskCommentsPanel } from "../../../features/taskComments";
 import { FiActivity, FiClock, FiTarget, FiFlag, FiLink, FiFileText, FiExternalLink } from "react-icons/fi";
 import { toast } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
@@ -47,6 +48,7 @@ const TaskDetails = ({ taskDetails, setShowModalTask, teams, computedProgress })
   const [isMoveTaskModalOpen, setIsMoveTaskModalOpen] = useState(false);
   const isAdmin = user?.role === "company-admin";
   const navigate = useNavigate();
+  const comments = useTaskCommentsPanel(taskDetails);
 
   const updateTaskMutation = useUpdateTaskById(taskDetails?._id);
   const submitCampaignReport = useSubmitTaskCampaignReport(taskDetails?._id);
@@ -330,6 +332,11 @@ const TaskDetails = ({ taskDetails, setShowModalTask, teams, computedProgress })
             )
           }
           <div className="flex gap-2 ml-auto md:ml-0">
+            <CommentsButton
+              summary={comments.summary}
+              active={comments.isOpen}
+              onClick={() => comments.openPanel("all")}
+            />
             {canManageSubtasks && (
               <PrimaryButton
                 className={"bg-[#3F8CFF] text-white"}
@@ -517,6 +524,8 @@ const TaskDetails = ({ taskDetails, setShowModalTask, teams, computedProgress })
               canEditTask={canEditTask}
               headedEmployeeIds={headedEmployeeIds}
               isDepartmentHead={isDepartmentHead}
+              commentCounts={comments.summary?.bySubTask}
+              onOpenComments={comments.openPanel}
             />
 
             <TaskAttachments taskDetails={taskDetails} />
@@ -651,6 +660,7 @@ const TaskDetails = ({ taskDetails, setShowModalTask, teams, computedProgress })
           typeof taskDetails?.campaign === "object" ? taskDetails.campaign : null
         }
       />
+      {comments.panel}
       {canMoveTask && (
         <MoveTaskModal
           isOpen={isMoveTaskModalOpen}

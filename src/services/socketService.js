@@ -11,6 +11,8 @@ class SocketService {
     this.taskStatusHandlers = new Set();
     this.subtaskAssignedHandlers = new Set();
     this.attendanceHandlers = new Set();
+    this.taskCommentHandlers = new Set();
+    this.taskCommentTypingHandlers = new Set();
   }
 
   _dispatchToHandlers(handlers, data) {
@@ -77,6 +79,15 @@ class SocketService {
     // Fired when this user's attendance changes from any device (web or PWA).
     this.socket.on("attendance_updated", (data) => {
       this._dispatchToHandlers(this.attendanceHandlers, data);
+    });
+
+    // Task comments: "something changed" on a task whose room this page joined
+    this.socket.on("task_comments_changed", (data) => {
+      this._dispatchToHandlers(this.taskCommentHandlers, data);
+    });
+
+    this.socket.on("task_comment_typing", (data) => {
+      this._dispatchToHandlers(this.taskCommentTypingHandlers, data);
     });
 
     this.socket.on("points_awarded", (data) => {
@@ -289,6 +300,28 @@ class SocketService {
 
   offSubtaskAssigned(callback) {
     this.subtaskAssignedHandlers.delete(callback);
+  }
+
+  onTaskComments(callback) {
+    this.taskCommentHandlers.add(callback);
+  }
+
+  offTaskComments(callback) {
+    this.taskCommentHandlers.delete(callback);
+  }
+
+  onTaskCommentTyping(callback) {
+    this.taskCommentTypingHandlers.add(callback);
+  }
+
+  offTaskCommentTyping(callback) {
+    this.taskCommentTypingHandlers.delete(callback);
+  }
+
+  sendTaskCommentTyping(taskId, typing) {
+    if (this.socket?.connected) {
+      this.socket.emit("task_comment_typing", { taskId, typing });
+    }
   }
 
   onAttendanceUpdated(callback) {

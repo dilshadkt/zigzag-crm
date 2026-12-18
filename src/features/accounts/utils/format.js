@@ -355,6 +355,33 @@ export const rangePresets = (fyStartMonth = 4) => {
   ];
 };
 
+/** Periods for the Overview chart: the usual ones plus last quarter and the last 12 months it used to show. */
+export const MAX_CHART_MONTHS = 36;
+export const chartPresets = (fyStartMonth = 4) => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const qStart = Math.floor(m / 3) * 3;
+  const base = Object.fromEntries(rangePresets(fyStartMonth).map((p) => [p.key, p]));
+  return [
+    { key: "12m", label: "Last 12 months", from: toInputDate(new Date(y, m - 11, 1)), to: toInputDate(now) },
+    base.month,
+    base.last,
+    base.quarter,
+    { key: "lastq", label: "Last quarter", from: toInputDate(new Date(y, qStart - 3, 1)), to: toInputDate(new Date(y, qStart, 0)) },
+    base.fy,
+    base.lastfy,
+  ];
+};
+
+/** How many calendar months a yyyy-mm-dd range touches, or 0 when it is not a usable range. */
+export const monthsInRange = ({ from, to }) => {
+  if (!from || !to || from > to) return 0;
+  const [fy, fm] = from.split("-").map(Number);
+  const [ty, tm] = to.split("-").map(Number);
+  return (ty - fy) * 12 + (tm - fm) + 1;
+};
+
 export const blankItem = (taxRate = 18) => ({
   description: "",
   details: "",

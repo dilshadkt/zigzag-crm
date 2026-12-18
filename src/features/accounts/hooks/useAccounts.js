@@ -219,6 +219,7 @@ export const useMyPayslip = (id) => useRead("my-payslip", accountsApi.myPayslip,
 
 // Reports
 export const useDashboard = (params) => useRead("dashboard", accountsApi.dashboard, params, { placeholderData: (prev) => prev });
+export const useTrend = (params, enabled = true) => useRead("trend", accountsApi.trend, params, { enabled, placeholderData: (prev) => prev });
 export const usePnl = (params) => useRead("pnl", accountsApi.pnl, params, { placeholderData: (prev) => prev });
 export const useSalesReport = (params) => useRead("salesReport", accountsApi.salesReport, params, { placeholderData: (prev) => prev });
 export const useReceivables = (params) => useRead("receivables", accountsApi.receivables, params, { placeholderData: (prev) => prev });

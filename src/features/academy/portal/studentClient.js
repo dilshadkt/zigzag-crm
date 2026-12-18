@@ -73,6 +73,10 @@ export const studentApi = {
   cancelLeave: async (id) => (await studentClient.delete(`/leaves/${id}`)).data,
   feedback: async () => (await studentClient.get("/feedback")).data,
   giveFeedback: async (body) => (await studentClient.put("/feedback", body)).data,
+  exams: async () => (await studentClient.get("/exams")).data,
+  startExam: async (id) => (await studentClient.post(`/exams/${id}/start`)).data,
+  saveExamAnswers: async ({ id, answers }) => (await studentClient.put(`/exams/${id}/answers`, { answers })).data,
+  submitExam: async ({ id, answers }) => (await studentClient.post(`/exams/${id}/submit`, { answers })).data,
 };
 
 export default studentClient;

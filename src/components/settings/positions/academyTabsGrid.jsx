@@ -9,6 +9,8 @@ const ACTION_LABELS = {
   manageTasks: "Manage Tasks",
   manageFees: "Manage Fees",
   issueCertificates: "Issue Certificates",
+  manageExams: "Manage Exams",
+  enterMarks: "Enter Marks",
 };
 
 const Notice = ({ children }) => (

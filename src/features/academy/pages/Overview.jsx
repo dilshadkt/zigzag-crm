@@ -1,6 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { FiAlertCircle, FiAward, FiBookOpen, FiCalendar, FiClipboard, FiDollarSign, FiUsers } from "react-icons/fi";
+import { FiAlertCircle, FiAward, FiBookOpen, FiCalendar, FiClipboard, FiDollarSign, FiEdit3, FiUsers } from "react-icons/fi";
 import { Card, ErrorState, PageHeader, Spinner, StatCard, StatusBadge } from "../../accounts/components/ui";
 import { useAcademyOverview } from "../hooks/useAcademy";
 import { useAcademy } from "../context";
@@ -20,7 +20,8 @@ const Overview = () => {
   const fees = p.viewFees && s.collectedThisMonth !== null;
   const tasks = p.viewTasks && s.submissionsToReview !== null;
   const attendance = p.viewAttendance && Array.isArray(data.unmarkedToday);
-  const attention = tasks || p.viewCertificates || attendance;
+  const exams = p.viewExams && s.examsDue > 0;
+  const attention = tasks || p.viewCertificates || attendance || exams;
 
   return (
     <div className="space-y-4">
@@ -64,6 +65,16 @@ const Overview = () => {
                 <FiCalendar className="text-amber-500 shrink-0" />
                 <span>
                   <b>{s.pendingLeaves}</b> leave request{s.pendingLeaves === 1 ? "" : "s"} waiting
+                </span>
+              </button>
+            </li>
+            )}
+            {exams && (
+            <li>
+              <button className="flex items-center gap-3 w-full text-left hover:text-[#3F8CFF]" onClick={() => navigate("/academy/exams?status=scheduled")}>
+                <FiEdit3 className="text-amber-500 shrink-0" />
+                <span>
+                  <b>{s.examsDue}</b> exam{s.examsDue === 1 ? "" : "s"} held but results not published
                 </span>
               </button>
             </li>

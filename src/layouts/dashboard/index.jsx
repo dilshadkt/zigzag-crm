@@ -21,7 +21,7 @@ const DashboardLayout = () => {
 
   return (
     <SupportReporterProvider>
-    <main className="bg-[#F4F9FD] h-screen overflow-hidden flex relative">
+    <main data-app-main className="bg-[#F4F9FD] h-screen overflow-hidden flex relative">
       {!isClient && <Sidebar />}
       <section
         className={`w-full gap-y-4 md:gap-y-3 h-full overflow-auto flex flex-col relative ${isClient ? "p-0" : "p-2 md:p-3"}`}

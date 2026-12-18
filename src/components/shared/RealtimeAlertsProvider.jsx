@@ -169,7 +169,9 @@ const RealtimeAlertsProvider = () => {
         title: notification?.title || "ZigZag CRM",
         body: getSocketMessage(notification),
         url:
-          notification?.type === "shoot_pending" && notification?.data?.taskId
+          notification?.type === "comment" && notification?.data?.link
+            ? notification.data.link
+            : notification?.type === "shoot_pending" && notification?.data?.taskId
             ? `/projects/${notification.data.projectId}/${notification.data.taskId}`
             : notification?.type === "digital_alert"
               ? notification?.data?.url || "/digital-dashboard?tab=radar"

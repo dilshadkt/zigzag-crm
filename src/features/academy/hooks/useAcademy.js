@@ -100,6 +100,21 @@ export const useDeleteAttendance = () => useWrite(academyApi.deleteAttendance, {
 export const useAttendanceMonth = (params) =>
   useRead("attendanceMonth", academyApi.attendanceMonth, params, { enabled: Boolean(params?.batch && params?.month) });
 
+export const useExams = (params) => useRead("exams", academyApi.exams, params, { placeholderData: keepPreviousData });
+export const useExam = (id) => useRead("exam", academyApi.exam, id, { enabled: Boolean(id) });
+export const useCreateExam = () => useWrite(academyApi.createExam, { success: "Exam scheduled" });
+export const useUpdateExam = () => useWrite(academyApi.updateExam, { success: "Exam saved" });
+export const useDeleteExam = () => useWrite(academyApi.deleteExam, { success: "Exam deleted" });
+export const useSaveExamResults = () => useWrite(academyApi.saveExamResults, { success: "Marks saved" });
+// silent: a 409 asks to confirm students without a result, handled by the page
+export const usePublishExam = () => useWrite(academyApi.publishExam, { success: "Results published to the student portal", silent: true });
+export const useUnpublishExam = () => useWrite(academyApi.unpublishExam, { success: "Results hidden from students" });
+export const useReexamOptions = (id, enabled) => useRead("reexam", academyApi.reexamOptions, id, { enabled: Boolean(id && enabled) });
+export const useCreateReexam = () => useWrite(academyApi.createReexam, { success: "Re-exam scheduled" });
+export const useStudentExams = (id, enabled = true) => useRead("student-exams", academyApi.studentExams, id, { enabled: Boolean(id && enabled) });
+export const useGradeScale = () => useRead("grade-scale", academyApi.gradeScale);
+export const useSaveGradeScale = () => useWrite(academyApi.saveGradeScale, { success: "Grade scale saved" });
+
 export const useCertificates = () => useRead("certificates", academyApi.certificates);
 export const useNextCertificateNumber = (enabled) =>
   useRead("nextCertNo", academyApi.nextCertificateNumber, null, { enabled, staleTime: 0 });

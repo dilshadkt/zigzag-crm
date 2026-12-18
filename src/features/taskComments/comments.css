@@ -1,0 +1,93 @@
+/* Task comments: formatted text, mention chips and the panel sliding in.
+   Colours that are not Tailwind classes follow the text, for dark mode. */
+.task-comment-body {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.task-comment-body p,
+.task-comment-body div {
+  margin: 0;
+}
+.task-comment-body ul,
+.task-comment-body ol {
+  padding-left: 1.3rem;
+  margin: 0.25rem 0;
+}
+.task-comment-body ul {
+  list-style: disc;
+}
+.task-comment-body ol {
+  list-style: decimal;
+}
+.task-comment-body blockquote {
+  border-left: 3px solid #3f8cff;
+  padding-left: 0.65rem;
+  margin: 0.3rem 0;
+  opacity: 0.85;
+}
+.task-comment-body pre,
+.task-comment-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  background: rgb(120 140 170 / 0.14);
+  border-radius: 6px;
+}
+.task-comment-body pre {
+  white-space: pre-wrap;
+  padding: 0.45rem 0.6rem;
+}
+.task-comment-body code {
+  padding: 0.05rem 0.3rem;
+}
+.task-comment-body a {
+  color: #3f8cff;
+  text-decoration: underline;
+}
+.task-comment-body [data-mention] {
+  display: inline-block;
+  color: #2563eb;
+  background: rgb(63 140 255 / 0.12);
+  border-radius: 6px;
+  padding: 0 0.3rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.task-comment-body [data-mention][data-me] {
+  color: #b45309;
+  background: rgb(245 158 11 / 0.18);
+}
+
+@keyframes task-comments-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.task-comments-panel {
+  animation: task-comments-in 0.22s ease-out;
+}
+
+@keyframes task-comment-flash {
+  0%,
+  60% {
+    background: rgb(63 140 255 / 0.14);
+  }
+  100% {
+    background: transparent;
+  }
+}
+.task-comment-flash {
+  animation: task-comment-flash 2.4s ease-out;
+}
+
+/* Wide screens: the page narrows while the panel is open (see CommentsPanel) */
+@media (min-width: 1400px) {
+  [data-app-main] {
+    transition: padding-right 0.22s ease-out;
+  }
+  body.task-comments-open [data-app-main] {
+    padding-right: 420px;
+  }
+}
