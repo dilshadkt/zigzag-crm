@@ -72,6 +72,17 @@ const TaskDetailPage = () => {
     );
   }
 
+  if (!taskDetails) {
+    return (
+      <section className="col-span-4 flex flex-col items-center justify-center gap-3 py-24 text-center">
+        <h2 className="text-lg font-semibold text-gray-800">This task no longer exists</h2>
+        <p className="max-w-sm text-sm text-gray-500">
+          It may have been deleted, or the link is old.
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section className="col-span-4 h-full overflow-y-auto md:overflow-hidden grid grid-cols-1 md:grid-cols-4 gap-y-3 md:gap-y-0">
       <TaskDetails

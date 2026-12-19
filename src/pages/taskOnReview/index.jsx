@@ -421,8 +421,14 @@ const TaskOnReview = () => {
 
   const openFullTask = (task) => {
     if (task.type === "subtask" || task.itemType === "subtask" || task.parentTask) {
-      if (task.parentTask?._id) {
-        navigate(`/projects/${task.project._id}/${task.parentTask._id}`);
+      // A subtask opens its main task. /tasks/:id only knows main tasks, so
+      // never send it a subtask's own id.
+      const parentId = task.parentTask?._id || task.parentTask;
+      if (task.project?._id && parentId) {
+        navigate(`/projects/${task.project._id}/${parentId}`);
+      } else if (parentId) {
+        // Extra task: no project
+        navigate(`/tasks/${parentId}`);
       } else if (task.project?._id) {
         navigate(`/projects/${task.project._id}/${task._id}`);
       }

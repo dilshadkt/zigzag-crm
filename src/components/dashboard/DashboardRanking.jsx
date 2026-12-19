@@ -9,13 +9,13 @@ const DashboardRanking = () => {
     const navigate = useNavigate();
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [type, setType] = useState("weekly");
+    const [type, setType] = useState("daily");
     const { hasPermission } = usePermissions();
     // Everyone sees Daily and Weekly. Monthly is for admins and the positions
     // given "View Monthly Ranking" in Settings > Safety.
     const canViewMonthly = hasPermission("dashboard", "viewMonthlyRanking");
     const periods = canViewMonthly ? ["daily", "weekly", "monthly"] : ["daily", "weekly"];
-    const activeType = periods.includes(type) ? type : "weekly";
+    const activeType = periods.includes(type) ? type : "daily";
 
     useEffect(() => {
         fetchData();
