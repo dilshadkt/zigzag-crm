@@ -51,7 +51,7 @@ const Parties = () => {
   const investorQuery = useInvestors({ search: debounced });
   const remove = toDelete?.type === "client" ? removeClient : toDelete?.type === "investor" ? removeInvestor : removeVendor;
 
-  // `noProject` marks a client added here; it has no CRM project or detail page
+  // `noProject` marks a client added here; it has no CRM project, and its own page
   const clients = [
     ...(clientQuery.data?.clients || []).map((c) => ({ ...c, type: "client" })),
     ...(otherQuery.data?.clients || []).map((c) => ({ ...c, type: "client", noProject: true })),
@@ -89,7 +89,8 @@ const Parties = () => {
     if (row.type === "staff") navigate(`/accounts/staff/${row._id}`);
     else if (row.type === "investor") navigate(`/accounts/investors/${row._id}`);
     else if (row.type === "client" && !row.noProject) navigate(`/accounts/clients/${row._id}`);
-    else if (canEdit(row)) openEdit(row);
+    else if (row.type === "client") navigate(`/accounts/account-clients/${row._id}`);
+    else navigate(`/accounts/vendors/${row._id}`);
   };
 
   const nameColumn = {
@@ -276,7 +277,7 @@ const Parties = () => {
           <Table
             rows={rows}
             rowKey={(r) => `${r.type}-${r._id}`}
-            onRowClick={type === "vendor" && !vendorsEdit ? undefined : openRow}
+            onRowClick={openRow}
             empty={<EmptyState icon={FiUsers} title={emptyTitle} text={emptyText} />}
             columns={columns}
           />

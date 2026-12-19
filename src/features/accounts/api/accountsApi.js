@@ -97,6 +97,10 @@ export const accountsApi = {
 
   expense: (id) => get(`/expenses/${id}`),
 
+  // One party's statement and opening balance. type: vendor | project | accountClient
+  partyStatement: ({ type, id }) => get(`/parties/${type}/${id}/statement`),
+  setPartyOpening: ({ type, id, data }) => put(`/parties/${type}/${id}/opening`, data),
+
   items: (params) => get("/items", params),
   createItem: (data) => post("/items", data),
   updateItem: (id, data) => put(`/items/${id}`, data),

@@ -177,6 +177,12 @@ export const useDeletePayment = () => useWrite(accountsApi.deletePayment, { succ
 export const useAssets = (params) => useRead("assets", accountsApi.assets, params, { placeholderData: (prev) => prev });
 export const useAssetSchedule = (id) => useRead("asset-schedule", accountsApi.assetSchedule, id, { enabled: !!id });
 
+// One party's statement and opening balance. party: { type: vendor | project | accountClient, id }
+export const usePartyStatement = (party) =>
+  useRead("party-statement", accountsApi.partyStatement, party, { enabled: !!party?.id });
+export const useSetPartyOpening = () =>
+  useWrite(accountsApi.setPartyOpening, { success: (res) => res.message || "Opening balance saved" });
+
 // Vendors
 export const useVendors = (params, enabled = true) =>
   useRead("vendors", accountsApi.vendors, params, { enabled, placeholderData: (prev) => prev });

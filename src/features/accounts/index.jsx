@@ -12,6 +12,7 @@ import ProposalForm from "./pages/ProposalForm";
 import ProposalDetail from "./pages/ProposalDetail";
 import Parties from "./pages/Parties";
 import ClientDetail from "./pages/ClientDetail";
+import { AccountClientDetail, VendorDetail } from "./pages/PartyDetail";
 import Expenses from "./pages/Expenses";
 import Payments from "./pages/Payments";
 import Assets from "./pages/Assets";
@@ -120,6 +121,8 @@ const Accounts = () => {
                 <Route path="clients/:projectId" element={<ClientDetail />} />
                 <Route path="staff/:staffId" element={<Staff />} />
                 <Route path="investors/:investorId" element={<Investor />} />
+                <Route path="vendors/:partyId" element={<VendorDetail />} />
+                <Route path="account-clients/:partyId" element={<AccountClientDetail />} />
               </>
             )}
             {p.itemsView && <Route path="items" element={<Items />} />}

@@ -6,6 +6,7 @@ import { useAccountsContext } from "../context";
 import { useClient, useClientCosting, useSaveBilling } from "../hooks/useAccounts";
 import { INDIAN_STATES, INVOICE_STATUS, PROPOSAL_STATUS, EXPENSE_STATUS, errorMessage, fmtDate, fmtMoney, rangePresets } from "../utils/format";
 import { PartyBalanceBanner } from "../components/PartyBalance";
+import PartyStatement from "../components/PartyStatement";
 import { Card, DateRangeFilter, EmptyState, ErrorState, Field, PageHeader, SegmentedTabs, Spinner, StatCard, StatusBadge, Table, btnGhost, btnPrimary, inputCls, selectCls } from "../components/ui";
 
 const emptyBilling = {
@@ -160,7 +161,7 @@ const ClientDetail = () => {
   const navigate = useNavigate();
   const { permissions, symbol } = useAccountsContext();
   const { data, isLoading, isError, error, refetch } = useClient(projectId);
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState("transactions");
 
   if (isLoading) return <Spinner />;
   if (isError) return <ErrorState error={error} onRetry={refetch} />;
@@ -168,6 +169,7 @@ const ClientDetail = () => {
   const canCosting = permissions.reportsView || permissions.payrollView;
 
   const tabs = [
+    { value: "transactions", label: "Transactions" },
     { value: "overview", label: "Overview" },
     { value: "billing", label: "Billing details" },
     ...(canCosting ? [{ value: "costing", label: "Project cost" }] : []),
@@ -243,6 +245,10 @@ const ClientDetail = () => {
             </Card>
           </div>
         </div>
+      )}
+
+      {tab === "transactions" && (
+        <PartyStatement party={{ type: "project", id: projectId }} partyValue={`client:${projectId}`} name={client.name} />
       )}
 
       {tab === "billing" && (

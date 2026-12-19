@@ -130,8 +130,9 @@ const departmentOfBills = (rows, billOf) => {
  *   staff / investor - fixes the party, when opened from that person's page
  *   payment          - a row from the list: the drawer edits it instead
  *   forExpense       - an expense to record a Payment Out for: it is linked as it is saved
+ *   partyValue       - a new payment starts with this party picked ("vendor:<id>", "client:<id>", "account:<id>")
  */
-export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, payment, forExpense }) => {
+export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, payment, forExpense, partyValue = "" }) => {
   const { symbol, permissions } = useAccountsContext();
   const create = useCreatePayment();
   const update = useUpdatePayment();
@@ -173,13 +174,13 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
     } else {
       setForm({
         ...blank(direction),
-        party: staff ? `staff:${staff._id}` : investor ? `investor:${investor._id}` : "",
+        party: staff ? `staff:${staff._id}` : investor ? `investor:${investor._id}` : partyValue,
         division: divisionOf(staff),
       });
     }
     // The ids are enough: the staff and investor objects are re-made on every refresh
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, direction, staff?._id, investor?._id, payment?._id, forExpense?._id]);
+  }, [isOpen, direction, staff?._id, investor?._id, payment?._id, forExpense?._id, partyValue]);
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const isIn = form.direction === "in";
