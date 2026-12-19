@@ -24,7 +24,7 @@ const pickFile = () =>
   });
 
 const RichTextField = ({ siteId, value, onChange, disabled }) => {
-  const { uploadsReady } = useWebsite();
+  const { uploadsReady, upload } = useWebsite();
   // The editor tidies HTML as it loads it. Only real edits are passed on, so
   // opening an entry never counts as changing it.
   const touched = useRef(false);
@@ -56,7 +56,7 @@ const RichTextField = ({ siteId, value, onChange, disabled }) => {
                 if (!file) return;
                 const waiting = toast.loading("Uploading image…");
                 try {
-                  const url = await uploadImage(siteId, file);
+                  const url = await (upload ? upload(file) : uploadImage(siteId, file));
                   editor.s.restore();
                   await editor.s.insertImage(url);
                   touched.current = true;
@@ -71,7 +71,7 @@ const RichTextField = ({ siteId, value, onChange, disabled }) => {
           ]
         : [],
     }),
-    [disabled, siteId, uploadsReady]
+    [disabled, siteId, uploadsReady, upload]
   );
 
   const markTouched = () => {

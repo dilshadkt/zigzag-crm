@@ -1,6 +1,7 @@
 import React from "react";
 import { format } from "date-fns";
-import { FiTrash2, FiRepeat } from "react-icons/fi";
+import { useParams } from "react-router-dom";
+import { FiTrash2, FiRepeat, FiGlobe } from "react-icons/fi";
 import PrimaryButton from "../../shared/buttons/primaryButton";
 import RecurrenceFields from "../../shared/RecurrenceFields";
 import {
@@ -11,6 +12,10 @@ import {
 import { taskMinutesToHours } from "../workDetailsForm/workTypeMapping";
 import { useGetTaskCategories, useGetTaskFlows } from "../../../api/hooks";
 import { useAuth } from "../../../hooks/useAuth";
+import { useProjectSites } from "../../../features/website/taskBlog/taskBlogApi";
+
+// A category that is about blogs turns "Post on website" on by itself
+const isBlogCategory = (category) => /blog/i.test(category?.name || "");
 
 const inputClass =
   "w-full px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60";
@@ -35,6 +40,9 @@ const RecurringWorkForm = ({ values, setFieldValue, errors, touched }) => {
   const { data: taskFlows = [] } = useGetTaskFlows(effectiveCompanyId);
 
   const categories = Array.isArray(categoryData) ? categoryData : categoryData?.categories || [];
+  // The client's own websites (Settings > Integration). Only an existing client can have one.
+  const { projectId } = useParams();
+  const { data: sites = [] } = useProjectSites(projectId);
   const rules = values.recurringWork || [];
   const teamMembers = values.teams || [];
 
@@ -61,6 +69,7 @@ const RecurringWorkForm = ({ values, setFieldValue, errors, touched }) => {
         startDate: projectStart > today ? projectStart : today,
         endDate: "",
         maxOccurrences: "",
+        postToWebsite: "",
       },
     ]);
   };
@@ -72,6 +81,10 @@ const RecurringWorkForm = ({ values, setFieldValue, errors, touched }) => {
       // Standard quotas (reels, poster...) map by key; custom ones by category name
       taskGroup: category ? category.mapsToQuota || category.name : "",
       timeEstimate: category ? taskMinutesToHours(category.time) ?? undefined : undefined,
+      // Picking a blog category for a client with a website switches posting on
+      ...(isBlogCategory(category) && sites.length && !idOf(rules[index].postToWebsite)
+        ? { postToWebsite: sites[0]._id }
+        : {}),
     });
   };
 
@@ -294,6 +307,52 @@ const RecurringWorkForm = ({ values, setFieldValue, errors, touched }) => {
                       </span>
                     </label>
                   </div>
+
+                  {sites.length > 0 && (
+                    <div className="md:col-span-2">
+                      <div className="flex items-start gap-3 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
+                        <input
+                          type="checkbox"
+                          id={`recurring-website-${index}`}
+                          checked={Boolean(idOf(rule.postToWebsite))}
+                          onChange={(e) =>
+                            updateRule(index, { postToWebsite: e.target.checked ? sites[0]._id : "" })
+                          }
+                          className="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <label
+                            htmlFor={`recurring-website-${index}`}
+                            className="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-gray-700"
+                          >
+                            <FiGlobe className="h-3.5 w-3.5 text-blue-600" />
+                            Post on website
+                          </label>
+                          <span className="block text-[11px] text-gray-400">
+                            Each task gets a blog form. When an admin sets the task to Approved,
+                            the blog is posted to the website&apos;s Blogs automatically.
+                          </span>
+                          {idOf(rule.postToWebsite) && sites.length > 1 && (
+                            <select
+                              aria-label="Website to post on"
+                              value={idOf(rule.postToWebsite)}
+                              onChange={(e) => updateRule(index, { postToWebsite: e.target.value })}
+                              className={`${inputClass} mt-2 cursor-pointer bg-white`}
+                            >
+                              {sites.map((site) => (
+                                <option key={site._id} value={site._id}>
+                                  {site.name}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          {idOf(rule.postToWebsite) && sites.length === 1 && (
+                            <span className="mt-1 block text-xs text-gray-600">Posts to {sites[0].name}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="md:col-span-2">
                     <label className={labelClass}>Assign to</label>

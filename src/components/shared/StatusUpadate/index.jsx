@@ -6,6 +6,7 @@ import ReworkReasonModal from "../reworkReasonModal";
 import CategoryFieldsModal from "../CategoryFieldsModal";
 import { updateSubTaskById, getSubTasksByParentTask } from "../../../api/service";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "react-hot-toast";
 import {
   getSubTaskCategoryFields,
   needsCategoryFieldsForReview,
@@ -230,7 +231,19 @@ const StatusButton = ({ taskDetails, disabled = false, showAllOptions = false })
         })();
       }
 
-      mutate({ status });
+      mutate(
+        { status },
+        {
+          // A refused change (e.g. a website blog that is not ready) must not
+          // stay on screen as if it worked
+          onError: (error) => {
+            queryClient.invalidateQueries({ queryKey: ["getTaskById", taskDetails._id] });
+            toast.error(
+              (typeof error === "string" ? error : error?.message) || "The status could not be changed"
+            );
+          },
+        }
+      );
     }
     setMenuOpen(false);
   };

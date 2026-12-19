@@ -25,6 +25,7 @@ import SubtasksSection from "./SubtasksSection";
 import TaskAttachments from "./TaskAttachments";
 import ActivityTimeline from "./ActivityTimeline";
 import ClientTrail from "./ClientTrail";
+import TaskWebsiteBlog from "../../../features/website/taskBlog/TaskWebsiteBlog";
 import MoveTaskModal from "../MoveTaskModal";
 import { CommentsButton, useTaskCommentsPanel } from "../../../features/taskComments";
 import { FiActivity, FiClock, FiTarget, FiFlag, FiLink, FiFileText, FiExternalLink } from "react-icons/fi";
@@ -510,6 +511,7 @@ const TaskDetails = ({ taskDetails, setShowModalTask, teams, computedProgress })
             <RecurringTaskInfo taskDetails={taskDetails} />
             <TaskDescription taskDetails={taskDetails} subTasks={visibleSubTasks} />
             <ClientTrail item={taskDetails} />
+            <TaskWebsiteBlog taskDetails={taskDetails} />
 
             <SubtasksSection
               subTasks={visibleSubTasks}

@@ -7,7 +7,8 @@ import { errorMessage } from "../../accounts/utils/format";
 import { btnSmall } from "../../accounts/components/ui";
 
 const ImageField = ({ siteId, value, onChange, disabled, label }) => {
-  const { uploadsReady } = useWebsite();
+  // A task's blog box supplies its own upload (no website permission needed there)
+  const { uploadsReady, upload } = useWebsite();
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
@@ -17,7 +18,7 @@ const ImageField = ({ siteId, value, onChange, disabled, label }) => {
     if (!file || blocked) return;
     setBusy(true);
     try {
-      onChange(await uploadImage(siteId, file));
+      onChange(await (upload ? upload(file) : uploadImage(siteId, file)));
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
