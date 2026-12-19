@@ -81,13 +81,3 @@
 .task-comment-flash {
   animation: task-comment-flash 2.4s ease-out;
 }
-
-/* Wide screens: the page narrows while the panel is open (see CommentsPanel) */
-@media (min-width: 1400px) {
-  [data-app-main] {
-    transition: padding-right 0.22s ease-out;
-  }
-  body.task-comments-open [data-app-main] {
-    padding-right: 420px;
-  }
-}

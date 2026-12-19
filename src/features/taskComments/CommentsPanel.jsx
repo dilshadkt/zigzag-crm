@@ -242,12 +242,6 @@ const CommentsPanel = ({ taskId, taskTitle, scope, onScopeChange, onClose, focus
   const del = (commentId) => remove.mutateAsync(commentId);
 
   /* ---------------------------------- misc --------------------------------- */
-  // Wide screens make room for the panel instead of covering the subtasks
-  useEffect(() => {
-    document.body.classList.add("task-comments-open");
-    return () => document.body.classList.remove("task-comments-open");
-  }, []);
-
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -290,7 +284,7 @@ const CommentsPanel = ({ taskId, taskTitle, scope, onScopeChange, onClose, focus
     <aside
       role="dialog"
       aria-label="Task comments"
-      className="task-comments-panel fixed right-0 top-0 z-[90] flex h-full w-full flex-col border-l border-slate-200 bg-white shadow-2xl sm:w-[420px]"
+      className="task-comments-panel fixed inset-0 z-[90] flex flex-col overflow-hidden bg-white shadow-[0_20px_60px_-12px_rgba(15,23,42,0.35)] sm:inset-auto sm:bottom-3 sm:right-3 sm:top-3 sm:w-[420px] sm:rounded-2xl sm:border sm:border-slate-200"
       onDragOver={(e) => {
         if (e.dataTransfer?.types?.includes("Files")) {
           e.preventDefault();
