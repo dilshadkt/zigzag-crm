@@ -81,6 +81,11 @@ export const accountsApi = {
   createInvestor: (data) => post("/investors", data),
   updateInvestor: (id, data) => put(`/investors/${id}`, data),
   deleteInvestor: (id) => del(`/investors/${id}`),
+  // Other income: money earned that is not a sale
+  otherIncome: (params) => get("/other-income", params),
+  createOtherIncome: (data) => post("/other-income", data),
+  updateOtherIncome: (id, data) => put(`/other-income/${id}`, data),
+  deleteOtherIncome: (id) => del(`/other-income/${id}`),
   // The owner's capital: money put in, drawings, capital taken back
   capital: (params) => get("/capital", params),
   createCapital: (data) => post("/capital", data),

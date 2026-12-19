@@ -41,6 +41,7 @@ const TrendTooltip = ({ active, payload, label, symbol, payrollVisible }) => {
         line("Sales", row.revenue, C.revenue)
       )}
       <div className="border-t border-slate-100 mt-1 pt-1">
+        {row.otherIncome > 0 && line("Other income", row.otherIncome, null)}
         {line("Expenses", row.expenses, C.expenses)}
         {payrollVisible && line("Profit", row.profit, C.profit)}
       </div>
@@ -187,7 +188,7 @@ const Overview = () => {
         <StatCard label="Sales" value={fmtMoney(kpis.revenue, symbol)} sub={kpis.fees ? `includes ${fmtMoney(kpis.fees, symbol)} course fees` : "invoiced, before tax"} />
         <StatCard label={payrollVisible ? "Expenses" : "Expenses without salaries"} value={fmtMoney(kpis.expenses, symbol)} sub={includes ? `includes ${includes}` : undefined} />
         {payrollVisible ? (
-          <StatCard label="Profit" value={fmtMoney(kpis.profit, symbol)} tone={kpis.profit >= 0 ? "good" : "bad"} sub="Sales − Expenses" />
+          <StatCard label="Profit" value={fmtMoney(kpis.profit, symbol)} tone={kpis.profit >= 0 ? "good" : "bad"} sub={kpis.otherIncome ? `Sales + ${fmtMoney(kpis.otherIncome, symbol)} other income − Expenses` : "Sales − Expenses"} />
         ) : (
           <StatCard label="Profit" value="—" sub="needs payroll or reports access" />
         )}

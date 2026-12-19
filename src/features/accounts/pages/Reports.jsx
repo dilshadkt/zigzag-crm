@@ -102,8 +102,8 @@ const Pnl = ({ range, division, symbol }) => {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatCard label="Sales" value={fmtMoney(d.totals.revenue, symbol)} />
             <StatCard label="Expenses" value={fmtMoney(d.totals.expenses, symbol)} sub="salaries included" />
-            <StatCard label="Profit" value={fmtMoney(d.totals.profit, symbol)} tone={d.totals.profit >= 0 ? "good" : "bad"} sub="Sales − Expenses" />
-            <StatCard label="Margin" value={d.totals.margin === null ? "—" : `${d.totals.margin}%`} sub="profit as a share of sales" />
+            <StatCard label="Profit" value={fmtMoney(d.totals.profit, symbol)} tone={d.totals.profit >= 0 ? "good" : "bad"} sub={d.totals.otherIncome ? "Sales + other income − Expenses" : "Sales − Expenses"} />
+            <StatCard label="Margin" value={d.totals.margin === null ? "—" : `${d.totals.margin}%`} sub={d.totals.otherIncome ? "profit as a share of sales and other income" : "profit as a share of sales"} />
           </div>
           <SalaryWarning warning={d.salaryWarning} symbol={symbol} />
           <Card title="How the profit is worked out" padded={false}>
@@ -113,12 +113,14 @@ const Pnl = ({ range, division, symbol }) => {
                   { label: "Sales", value: d.totals.revenue, strong: true },
                   { label: "Invoiced sales", note: "sales bills, before tax", value: d.totals.invoiceSales, part: true },
                   ...(division === "agency" ? [] : [{ label: "Course fees received", note: "academy", value: d.totals.fees, part: true }]),
+                  { label: "Other income", note: "interest, commission, rent and the like", value: d.totals.otherIncome, strong: true },
+                  { label: "Expenses", header: true },
                   { label: "General expenses", value: d.totals.general, part: true },
                   { label: "Purchases", value: d.totals.purchases, part: true },
                   { label: "Salaries", note: "from approved payroll", value: d.totals.payroll, part: true },
                   { label: "Depreciation", note: "this period's share of assets", value: d.totals.depreciation, part: true },
                   { label: "Total expenses", value: d.totals.expenses, strong: true },
-                  { label: "Profit = Sales − Expenses", value: d.totals.profit, strong: true, result: true },
+                  { label: "Profit = Sales + Other income − Expenses", value: d.totals.profit, strong: true, result: true },
                 ].map((row) => (
                   <tr key={row.label} className={`border-t border-slate-50 ${row.result ? "bg-slate-50" : ""}`}>
                     <th scope="row" className={`px-5 py-2.5 text-left ${row.part ? "pl-10 font-normal text-slate-600" : "font-bold text-slate-800"}`}>
@@ -126,20 +128,21 @@ const Pnl = ({ range, division, symbol }) => {
                       {row.note && <span className="ml-2 text-xs font-normal text-slate-400">{row.note}</span>}
                     </th>
                     <td className={`px-5 py-2.5 text-right tabular-nums whitespace-nowrap ${row.strong ? "font-bold" : "text-slate-600"} ${row.result ? (row.value >= 0 ? "text-emerald-600" : "text-red-600") : ""}`}>
-                      {fmtMoney(row.value, symbol)}
+                      {row.header ? null : fmtMoney(row.value, symbol)}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </Card>
-          <Card title="Month by month" padded={false} actions={<ExportButton onClick={() => downloadCsv(`profit-and-loss.csv`, [["Month", "Sales", "Invoiced sales", "Course fees", "Collected", "General expenses", "Purchases", "Salaries", "Depreciation", "Total expenses", "Profit"], ...d.months.map((m) => [m.month, m.revenue, m.invoiceSales, m.fees, m.collected, m.general, m.purchases, m.payroll, m.depreciation, m.expenses, m.profit])])} />}>
+          <Card title="Month by month" padded={false} actions={<ExportButton onClick={() => downloadCsv(`profit-and-loss.csv`, [["Month", "Sales", "Invoiced sales", "Course fees", "Other income", "Collected", "General expenses", "Purchases", "Salaries", "Depreciation", "Total expenses", "Profit"], ...d.months.map((m) => [m.month, m.revenue, m.invoiceSales, m.fees, m.otherIncome, m.collected, m.general, m.purchases, m.payroll, m.depreciation, m.expenses, m.profit])])} />}>
             <Table
               rows={d.months}
               rowKey={(r) => r.month}
               columns={[
                 { key: "m", title: "Month", render: (r) => monthLabel(r.month, true) },
                 { key: "r", title: "Sales", align: "right", render: (r) => fmtMoney(r.revenue, symbol) },
+                { key: "oi", title: "Other income", align: "right", render: (r) => <span className="text-slate-500">{fmtMoney(r.otherIncome, symbol)}</span> },
                 { key: "g", title: "General", align: "right", render: (r) => <span className="text-slate-500">{fmtMoney(r.general, symbol)}</span> },
                 { key: "pu", title: "Purchases", align: "right", render: (r) => <span className="text-slate-500">{fmtMoney(r.purchases, symbol)}</span> },
                 { key: "p", title: "Salaries", align: "right", render: (r) => <span className="text-slate-500">{fmtMoney(r.payroll, symbol)}</span> },
@@ -149,7 +152,7 @@ const Pnl = ({ range, division, symbol }) => {
               ]}
             />
           </Card>
-          <p className="text-xs text-slate-500">Sales is what you invoiced (before GST) in each month, plus academy course fees on the day they are received. Expenses count paid and unpaid records, not pending or rejected ones. Salaries are the pay earned on approved payslips plus employer PF and ESI, so a payroll that is still a draft is not counted. Assets are not a cost when bought: their monthly depreciation is counted instead, up to the current month. Salaries and depreciation count by whole month.</p>
+          <p className="text-xs text-slate-500">Sales is what you invoiced (before GST) in each month, plus academy course fees on the day they are received. Other income (recorded under Other Income) counts on the day it is received; the owner&apos;s capital is not income. Expenses count paid and unpaid records, not pending or rejected ones. Salaries are the pay earned on approved payslips plus employer PF and ESI, so a payroll that is still a draft is not counted. Assets are not a cost when bought: their monthly depreciation is counted instead, up to the current month. Salaries and depreciation count by whole month.</p>
         </div>
       )}
     </Wrap>

@@ -21,6 +21,7 @@ const SOURCES = {
   advance: "Advance",
   fee: "Course fee",
   capital: "Owner's capital",
+  income: "Other income",
 };
 
 const NOTES = {
@@ -202,6 +203,9 @@ const CashBookReport = ({ book, range, division = "", method = "" }) => {
     }
     if (r.ref.kind === "capital" && permissions.capitalView) {
       return <Link className="text-[11px] font-semibold text-[#3F8CFF] hover:underline whitespace-nowrap" to="/accounts/capital">In capital</Link>;
+    }
+    if (r.ref.kind === "income" && permissions.otherIncomeView) {
+      return <Link className="text-[11px] font-semibold text-[#3F8CFF] hover:underline whitespace-nowrap" to="/accounts/other-income">In other income</Link>;
     }
     if (r.ref.kind === "fee") return <span className="text-[11px] text-slate-300 whitespace-nowrap" title="Change it from the student's fees in Academy">In Academy</span>;
     return null;

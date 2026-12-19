@@ -17,6 +17,7 @@ import Expenses from "./pages/Expenses";
 import Payments from "./pages/Payments";
 import Assets from "./pages/Assets";
 import Capital from "./pages/Capital";
+import OtherIncome from "./pages/OtherIncome";
 import Items from "./pages/Items";
 import Staff from "./pages/Staff";
 import Investor from "./pages/Investor";
@@ -57,6 +58,7 @@ const Accounts = () => {
     { to: "/accounts/parties", label: "Parties", also: ["/accounts/clients/", "/accounts/staff/", "/accounts/investors/"], show: p.partiesView },
     { to: "/accounts/items", label: "Items", show: p.itemsView },
     { to: "/accounts/payments", label: "Payments", show: p.paymentsView },
+    { to: "/accounts/other-income", label: "Other Income", show: p.otherIncomeView },
     { to: "/accounts/expenses", label: "Expenses", show: p.expensesView },
     { to: "/accounts/purchases", label: "Purchases", show: p.purchasesView },
     { to: "/accounts/assets", label: "Assets", show: p.assetsView },
@@ -129,6 +131,7 @@ const Accounts = () => {
             )}
             {p.itemsView && <Route path="items" element={<Items />} />}
             {p.paymentsView && <Route path="payments" element={<Payments />} />}
+            {p.otherIncomeView && <Route path="other-income" element={<OtherIncome />} />}
             {p.expensesView && <Route path="expenses" element={<Expenses key="expenses" />} />}
             {p.purchasesView && <Route path="purchases" element={<Expenses key="purchases" view="purchases" />} />}
             {p.assetsView && <Route path="assets" element={<Assets />} />}

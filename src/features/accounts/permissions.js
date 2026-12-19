@@ -23,6 +23,7 @@ export const ACCOUNTS_TABS = [
   { id: "parties", label: "Parties", actions: CRUD, note: "Clients, vendors, investors and staff, with each one's money history" },
   { id: "items", label: "Items", actions: CRUD, note: "The saved item list" },
   { id: "payments", label: "Payments", actions: CRUD, note: "Money received and paid out" },
+  { id: "otherIncome", label: "Other Income", actions: CRUD, note: "Interest, commission, rent received and other money earned that is not a sale. Counts in profit" },
   { id: "expenses", label: "Expenses", actions: CRUD, note: "Edit includes approving and marking paid" },
   { id: "purchases", label: "Purchases", actions: CRUD, note: "Goods and assets bought. Edit includes approving" },
   { id: "assets", label: "Assets", actions: CRUD, note: "Asset list and depreciation" },
@@ -46,6 +47,7 @@ const fromLegacy = (g) => {
     parties: records,
     items: records,
     payments: g.manageInvoices,
+    otherIncome: g.manageInvoices,
     expenses: g.manageExpenses,
     purchases: g.manageExpenses,
     assets: g.manageExpenses,
@@ -98,7 +100,7 @@ export const countAccounts = (stored) => GRANULAR_KEYS.filter((key) => accountsG
 
 const keys = (...lists) => lists.flat();
 const all = (tabs, actions) => tabs.flatMap((tab) => actions.map((action) => tab + action));
-const LISTS = ["overview", "invoices", "proposals", "parties", "items", "payments", "expenses", "purchases", "assets"];
+const LISTS = ["overview", "invoices", "proposals", "parties", "items", "payments", "otherIncome", "expenses", "purchases", "assets"];
 
 // Ready-made access levels
 export const ACCOUNTS_PRESETS = [
