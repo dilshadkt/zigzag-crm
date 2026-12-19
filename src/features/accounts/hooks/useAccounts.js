@@ -146,7 +146,7 @@ export const useUpdateItem = () =>
 export const useDeleteItem = () => useWrite(accountsApi.deleteItem, { success: "Item deleted" });
 
 // Staff. People are added on the Employees page, so these reload when opened.
-export const useStaff = () => useRead("staff", accountsApi.staff, null, { refetchOnMount: "always" });
+export const useStaff = (enabled = true) => useRead("staff", accountsApi.staff, null, { enabled, refetchOnMount: "always" });
 export const useStaffMember = (id) => useRead("staff-member", accountsApi.staffMember, id, { enabled: !!id, refetchOnMount: "always" });
 export const useStaffVendorMatches = (enabled = true) =>
   useRead("staff-matches", accountsApi.staffVendorMatches, null, { enabled, refetchOnMount: "always" });
@@ -172,6 +172,12 @@ export const useUpdateInvestor = () =>
   useWrite(({ id, data }) => accountsApi.updateInvestor(id, data), { success: "Investor updated" });
 export const useDeleteInvestor = () => useWrite(accountsApi.deleteInvestor, { success: "Investor deleted" });
 export const useDeletePayment = () => useWrite(accountsApi.deletePayment, { success: "Payment deleted" });
+
+// The owner's capital
+export const useCapital = (params) => useRead("capital", accountsApi.capital, params, { placeholderData: (prev) => prev });
+export const useCreateCapital = () => useWrite(accountsApi.createCapital, { success: "Recorded" });
+export const useUpdateCapital = () => useWrite(({ id, data }) => accountsApi.updateCapital(id, data), { success: "Entry updated" });
+export const useDeleteCapital = () => useWrite(accountsApi.deleteCapital, { success: "Entry deleted" });
 
 // Assets the company bought, with their depreciation
 export const useAssets = (params) => useRead("assets", accountsApi.assets, params, { placeholderData: (prev) => prev });

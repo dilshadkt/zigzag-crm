@@ -26,6 +26,7 @@ export const ACCOUNTS_TABS = [
   { id: "expenses", label: "Expenses", actions: CRUD, note: "Edit includes approving and marking paid" },
   { id: "purchases", label: "Purchases", actions: CRUD, note: "Goods and assets bought. Edit includes approving" },
   { id: "assets", label: "Assets", actions: CRUD, note: "Asset list and depreciation" },
+  { id: "capital", label: "Owner's Capital", actions: CRUD, note: "Capital the owner puts in, drawings and capital taken back. Private: not part of the ready-made levels except Finance head" },
   { id: "payroll", label: "Payroll", actions: ["View", "Edit", "Delete"], note: "View shows every salary. Delete removes approved or paid payrolls" },
   { id: "reports", label: "Reports", actions: ["View"], note: "Profit and loss, GST, cash and bank, client profit" },
   { id: "settings", label: "Settings", actions: ["Edit"], note: "Business details, bank accounts, numbering, payroll rules" },
@@ -48,6 +49,7 @@ const fromLegacy = (g) => {
     expenses: g.manageExpenses,
     purchases: g.manageExpenses,
     assets: g.manageExpenses,
+    capital: g.manageExpenses,
   };
   const on = {
     overviewView: view,
@@ -63,6 +65,9 @@ const fromLegacy = (g) => {
     on[`${tab}Edit`] = writes[tab];
     on[`${tab}Delete`] = view && g.delete;
   }
+  // The owner's money is private: an old role sees it only if it could manage expenses or read reports
+  on.capitalView = view && Boolean(g.manageExpenses || g.viewReports);
+  on.capitalDelete = on.capitalView && Boolean(g.delete);
   return on;
 };
 

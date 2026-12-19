@@ -79,8 +79,8 @@ const Assets = () => {
 
   const exportCsv = () =>
     downloadCsv(`asset-list-${month}.csv`, [
-      ["Asset", "Category", "Vendor", "Bought", "Method", "Cost", `Depreciation ${month}`, "Depreciated so far", "Value", "State"],
-      ...assets.map((a) => [a.description, a.category, a.vendor, toInputDate(a.date), depreciationLabel(a.asset), a.amount, a.position.thisMonth, a.position.accumulated, a.position.bookValue, ASSET_STATE[a.position.state]?.label]),
+      ["Asset", "Category", "Vendor", "Assigned to", "Bought", "Method", "Cost", `Depreciation ${month}`, "Depreciated so far", "Value", "State"],
+      ...assets.map((a) => [a.description, a.category, a.vendor, [a.asset?.assignedTo?.firstName, a.asset?.assignedTo?.lastName].filter(Boolean).join(" "), toInputDate(a.date), depreciationLabel(a.asset), a.amount, a.position.thisMonth, a.position.accumulated, a.position.bookValue, ASSET_STATE[a.position.state]?.label]),
     ]);
 
   return (
@@ -129,6 +129,11 @@ const Assets = () => {
                     <p className="text-xs text-slate-400">{[a.category, a.vendor, `bought ${fmtDate(a.date)}`].filter(Boolean).join(" · ")}</p>
                   </div>
                 ) },
+                { key: "user", title: "Assigned to", render: (a) => {
+                  const p = a.asset?.assignedTo;
+                  const name = p && typeof p === "object" ? [p.firstName, p.lastName].filter(Boolean).join(" ") : "";
+                  return name ? <span className="text-sm text-slate-700 whitespace-nowrap">{name}</span> : <span className="text-xs text-slate-300">—</span>;
+                } },
                 { key: "division", title: "Department", render: (a) => <DivisionBadge value={a.division} /> },
                 { key: "method", title: "Depreciation", render: (a) => <span className="text-xs text-slate-500 whitespace-nowrap">{depreciationLabel(a.asset)}</span> },
                 { key: "cost", title: "Cost", align: "right", render: (a) => fmtMoney(a.amount, symbol) },

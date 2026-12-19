@@ -20,6 +20,7 @@ const SOURCES = {
   salary: "Salary",
   advance: "Advance",
   fee: "Course fee",
+  capital: "Owner's capital",
 };
 
 const NOTES = {
@@ -198,6 +199,9 @@ const CashBookReport = ({ book, range, division = "", method = "" }) => {
     // Salary and course fees are changed where they are paid
     if (r.ref.kind === "salary" && permissions.payrollView) {
       return <Link className="text-[11px] font-semibold text-[#3F8CFF] hover:underline whitespace-nowrap" to={r.ref.parent ? `/accounts/payroll/runs/${r.ref.parent}` : "/accounts/payroll"}>In payroll</Link>;
+    }
+    if (r.ref.kind === "capital" && permissions.capitalView) {
+      return <Link className="text-[11px] font-semibold text-[#3F8CFF] hover:underline whitespace-nowrap" to="/accounts/capital">In capital</Link>;
     }
     if (r.ref.kind === "fee") return <span className="text-[11px] text-slate-300 whitespace-nowrap" title="Change it from the student's fees in Academy">In Academy</span>;
     return null;

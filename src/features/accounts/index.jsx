@@ -16,6 +16,7 @@ import { AccountClientDetail, VendorDetail } from "./pages/PartyDetail";
 import Expenses from "./pages/Expenses";
 import Payments from "./pages/Payments";
 import Assets from "./pages/Assets";
+import Capital from "./pages/Capital";
 import Items from "./pages/Items";
 import Staff from "./pages/Staff";
 import Investor from "./pages/Investor";
@@ -59,6 +60,7 @@ const Accounts = () => {
     { to: "/accounts/expenses", label: "Expenses", show: p.expensesView },
     { to: "/accounts/purchases", label: "Purchases", show: p.purchasesView },
     { to: "/accounts/assets", label: "Assets", show: p.assetsView },
+    { to: "/accounts/capital", label: "Owner's Capital", show: p.capitalView },
     { to: "/accounts/payroll", label: "Payroll", show: p.payrollView },
     { to: "/accounts/reports", label: "Reports", show: p.reportsView },
     { to: "/accounts/settings", label: "Settings", show: p.settingsEdit },
@@ -130,6 +132,7 @@ const Accounts = () => {
             {p.expensesView && <Route path="expenses" element={<Expenses key="expenses" />} />}
             {p.purchasesView && <Route path="purchases" element={<Expenses key="purchases" view="purchases" />} />}
             {p.assetsView && <Route path="assets" element={<Assets />} />}
+            {p.capitalView && <Route path="capital" element={<Capital />} />}
             {p.payrollView && (
               <>
                 <Route path="payroll" element={<Payroll />} />

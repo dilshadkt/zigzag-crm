@@ -220,6 +220,14 @@ export const RETURN_KINDS = [
 ];
 export const returnKindLabel = (v) => RETURN_KINDS.find((k) => k.value === v)?.label || "Profit share";
 
+// The owner's capital: what an entry is, and which way the money moves
+export const CAPITAL_TYPES = [
+  { value: "introduced", label: "Capital introduced", short: "Introduced", direction: "in", hint: "The owner put money into the business." },
+  { value: "drawings", label: "Drawings", short: "Drawings", direction: "out", hint: "The owner took money out for personal use." },
+  { value: "withdrawn", label: "Capital withdrawn", short: "Withdrawn", direction: "out", hint: "The owner took back capital they had put in." },
+];
+export const capitalTypeLabel = (v) => CAPITAL_TYPES.find((t) => t.value === v)?.label || v;
+
 export const methodLabel = (v) => PAYMENT_METHODS.find((m) => m.value === v)?.label || v || "—";
 
 export const TAX_MODES = [

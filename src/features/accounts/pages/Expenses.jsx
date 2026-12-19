@@ -17,6 +17,7 @@ import {
   useExpenses,
   useExpenseDescriptions,
   useSetExpenseStatus,
+  useStaff,
   useUpdateExpense,
   useUpdatePayment,
   useRemoveSetOff,
@@ -45,6 +46,8 @@ const blankAsset = () => ({
   inUseFrom: "",
   disposedOn: "",
   alreadyOwned: false,
+  // Who is using it now. Optional.
+  assignedTo: "",
 });
 
 // The saved asset details as form values
@@ -60,6 +63,7 @@ const assetFormFor = (expense) => {
     inUseFrom: a.inUseFrom && toInputDate(a.inUseFrom) !== boughtOn ? toInputDate(a.inUseFrom) : "",
     disposedOn: a.disposedOn ? toInputDate(a.disposedOn) : "",
     alreadyOwned: Boolean(a.alreadyOwned),
+    assignedTo: a.assignedTo?._id || a.assignedTo || "",
   };
 };
 
@@ -136,7 +140,7 @@ const copyFor = (record) => {
     ...Object.fromEntries(
       ["division", "split", "category", "description", "vendor", "vendorRef", "staff", "quantity", "unitPrice", "amount", "taxAmount", "clientRows", "sharesCustom", "billable", "notes"].map((k) => [k, form[k]])
     ),
-    asset: { ...form.asset, inUseFrom: "", disposedOn: "" },
+    asset: { ...form.asset, inUseFrom: "", disposedOn: "", assignedTo: "" },
     payments: form.payments.map((p) => ({ ...p, reference: "" })),
   };
 };
@@ -290,6 +294,7 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
   const [newClientName, setNewClientName] = useState("");
   const { data: otherClients } = useAccountClients(undefined, isOpen);
   const { data: itemData } = useItems({ type: "expense" }, isOpen);
+  const { data: staffData } = useStaff(isOpen && (kind === "asset" || expense?.kind === "asset" || copyOf?.kind === "asset"));
   const createItem = useCreateItem();
   const [toRemove, setToRemove] = useState(null);
   const [linking, setLinking] = useState(false);
@@ -569,6 +574,7 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
         inUseFrom: a.inUseFrom,
         disposedOn: a.disposedOn,
         alreadyOwned: a.alreadyOwned,
+        assignedTo: a.assignedTo || null,
       };
       Object.assign(payload, { project: null, allocations: [], billable: false });
       if (owned) Object.assign(payload, { taxAmount: 0, payments: [] });
@@ -714,6 +720,14 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
                 <Field label="Disposed on" hint="Sold or scrapped: depreciation stops"><input type="date" className={inputCls} value={form.asset.disposedOn} onChange={(e) => setAsset({ disposedOn: e.target.value })} /></Field>
               )}
             </div>
+            <Field label="Assigned to" hint="Optional. The employee or staff member using it now">
+              <select className={selectCls} value={form.asset.assignedTo} onChange={(e) => setAsset({ assignedTo: e.target.value })}>
+                <option value="">Not assigned</option>
+                {(staffData?.staff || [])
+                  .filter((s) => !s.isArchived || s._id === form.asset.assignedTo)
+                  .map((s) => <option key={s._id} value={s._id}>{s.name}{s.position ? ` · ${s.position}` : ""}{s.isArchived ? " (left)" : ""}</option>)}
+              </select>
+            </Field>
             <p className="text-[11px] text-slate-400">Depreciation is calculated monthly, even though a rate is entered per year. A full month is charged for the month it comes into use. Ask your accountant which method and rate to use.</p>
           </div>
         )}

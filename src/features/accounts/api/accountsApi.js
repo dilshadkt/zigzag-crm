@@ -81,6 +81,11 @@ export const accountsApi = {
   createInvestor: (data) => post("/investors", data),
   updateInvestor: (id, data) => put(`/investors/${id}`, data),
   deleteInvestor: (id) => del(`/investors/${id}`),
+  // The owner's capital: money put in, drawings, capital taken back
+  capital: (params) => get("/capital", params),
+  createCapital: (data) => post("/capital", data),
+  updateCapital: (id, data) => put(`/capital/${id}`, data),
+  deleteCapital: (id) => del(`/capital/${id}`),
   expenseDescriptions: () => get("/expenses/descriptions"),
   createExpense: (data) => post("/expenses", data),
   updateExpense: (id, data) => put(`/expenses/${id}`, data),
