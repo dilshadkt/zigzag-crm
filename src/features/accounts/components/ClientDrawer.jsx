@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useCreateAccountClient, useUpdateAccountClient } from "../hooks/useAccounts";
 import { INDIAN_STATES } from "../utils/format";
+import { PartyBalanceBanner } from "./PartyBalance";
 import { Drawer, Field, btnGhost, btnPrimary, inputCls, selectCls } from "./ui";
 
 const blank = () => ({
@@ -69,6 +70,7 @@ const ClientDrawer = ({ isOpen, onClose, client, initialName = "", onSaved }) =>
         </>
       }
     >
+      {client?._id && client.balance !== undefined && <PartyBalanceBanner balance={client.balance} className="mb-4" />}
       <form onSubmit={submit} className="space-y-3">
         <Field label="Client name" required>
           <input className={inputCls} value={form.name} onChange={(e) => set({ name: e.target.value })} autoFocus />

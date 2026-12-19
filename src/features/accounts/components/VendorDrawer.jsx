@@ -4,6 +4,7 @@ import { useCreateVendor, useUpdateVendor } from "../hooks/useAccounts";
 import { errorMessage } from "../utils/format";
 import { Drawer, Field, btnGhost, btnPrimary, inputCls } from "./ui";
 import { SamePersonField } from "./SetOff";
+import { PartyBalanceBanner } from "./PartyBalance";
 import { useAccountsContext } from "../context";
 
 const blank = (name = "") => ({ name, phone: "", email: "", gstin: "", address: "", notes: "" });
@@ -64,6 +65,7 @@ const VendorDrawer = ({ isOpen, onClose, vendor, initialName = "", onSaved, widt
         </>
       }
     >
+      {vendor?._id && vendor.balance !== undefined && <PartyBalanceBanner balance={vendor.balance} className="mb-4" />}
       <form onSubmit={submit} className="space-y-3">
         <Field label="Vendor name" required>
           <input className={inputCls} value={form.name} onChange={(e) => set({ name: e.target.value })} autoFocus />

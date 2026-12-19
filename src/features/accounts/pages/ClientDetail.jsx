@@ -5,6 +5,7 @@ import { FiFileText, FiPlus } from "react-icons/fi";
 import { useAccountsContext } from "../context";
 import { useClient, useClientCosting, useSaveBilling } from "../hooks/useAccounts";
 import { INDIAN_STATES, INVOICE_STATUS, PROPOSAL_STATUS, EXPENSE_STATUS, errorMessage, fmtDate, fmtMoney, rangePresets } from "../utils/format";
+import { PartyBalanceBanner } from "../components/PartyBalance";
 import { Card, DateRangeFilter, EmptyState, ErrorState, Field, PageHeader, SegmentedTabs, Spinner, StatCard, StatusBadge, Table, btnGhost, btnPrimary, inputCls, selectCls } from "../components/ui";
 
 const emptyBilling = {
@@ -189,6 +190,7 @@ const ClientDetail = () => {
 
       {tab === "overview" && (
         <div className="space-y-4">
+          {summary.balance !== undefined && <PartyBalanceBanner balance={summary.balance} />}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatCard label="Invoiced" value={fmtMoney(summary.invoiced, symbol)} />
             <StatCard label="Collected" value={fmtMoney(summary.collected, symbol)} tone="good" />

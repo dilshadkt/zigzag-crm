@@ -10,6 +10,7 @@ import ClientDrawer from "../components/ClientDrawer";
 import InvestorDrawer from "../components/InvestorDrawer";
 import { StaffList } from "./Staff";
 import { StaffTypeBadge } from "../components/Division";
+import { BalanceCell } from "../components/PartyBalance";
 
 const TYPES = ["client", "vendor", "staff", "investor"];
 
@@ -131,6 +132,9 @@ const Parties = () => {
   const collected = clientMoney("collected", "Collected", () => "text-emerald-600");
   const outstandingCol = clientMoney("outstanding", "Outstanding", (r) => (r.overdue > 0 ? "text-red-600 font-semibold" : ""));
 
+  // + they owe us (green), - we owe them (red)
+  const balanceCol = { key: "balance", title: "Balance", align: "right", render: (r) => <BalanceCell balance={r.balance} /> };
+
   const actions = vendorsEdit || clientsEdit || partiesDelete
     ? [{ key: "act", title: "", align: "right", render: (r) => isRecord(r) && (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
@@ -154,6 +158,7 @@ const Parties = () => {
       ) },
       invoiced,
       outstandingCol,
+      balanceCol,
       // Clients: costs charged to them. Vendors: what has been spent with them.
       { key: "expenses", title: "Expenses", align: "right", render: (r) => {
         const amount = r.type === "client" ? r.expenses : r.type === "staff" ? r.totals?.expenses : r.type === "investor" ? 0 : r.totalSpent;
@@ -167,6 +172,7 @@ const Parties = () => {
       invoiced,
       collected,
       outstandingCol,
+      balanceCol,
       { key: "expenses", title: "Expenses", align: "right", render: (r) => (r.expenses ? fmtMoney(r.expenses, symbol) : dash) },
       ...actions,
     ],
@@ -191,6 +197,7 @@ const Parties = () => {
       ) },
       { key: "count", title: "Expenses", align: "right", render: (r) => r.expenseCount },
       { key: "total", title: "Total spent", align: "right", render: (r) => <span className="font-semibold">{fmtMoney(r.totalSpent, symbol)}</span> },
+      balanceCol,
       ...actions,
     ],
   }[type];
