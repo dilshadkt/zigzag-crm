@@ -14,7 +14,7 @@ const PolicyPendingNotice = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data } = useMyPolicies();
-  const pending = (data?.documents || []).filter((d) => d.asked && d.status !== "acknowledged");
+  const pending = (data?.documents || []).filter((d) => d.todo);
 
   // A policy published while the dashboard is open shows straight away
   useEffect(() => {
@@ -39,7 +39,7 @@ const PolicyPendingNotice = () => {
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-bold text-gray-800">
-            {pending.length === 1 ? "1 policy or notice to acknowledge" : `${pending.length} policies or notices to acknowledge`}
+            {pending.length === 1 ? "1 document from HR to read or acknowledge" : `${pending.length} documents from HR to read or acknowledge`}
           </h2>
           <p className="text-[11px] leading-snug text-gray-500">
             {overdue ? `${overdue} overdue. ` : ""}Read each one and tap Acknowledge.

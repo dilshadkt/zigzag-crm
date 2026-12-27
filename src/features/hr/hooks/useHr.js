@@ -103,7 +103,7 @@ export const usePolicies = (params) => useRead("policies", hrApi.policies, param
 export const usePolicy = (id) => useRead("policy", hrApi.policy, id, { enabled: Boolean(id) });
 export const useCreatePolicy = () => useHrWrite(hrApi.createPolicy);
 export const useUpdatePolicy = () =>
-  useHrWrite(hrApi.updatePolicy, { success: (data) => (data.askedAgain ? "Saved: everyone is asked to acknowledge again" : "Saved") });
+  useHrWrite(hrApi.updatePolicy, { success: (data) => (data.askedAgain ? `Saved as version ${data.document?.version}: everyone was sent the new version` : "Saved") });
 export const useDeletePolicy = () => useHrWrite(hrApi.deletePolicy, { success: "Document deleted" });
 export const useUploadPolicyFile = () => useHrWrite(hrApi.uploadPolicyFile);
 export const useRemovePolicyFile = () => useHrWrite(hrApi.removePolicyFile, { success: "File removed" });
@@ -113,6 +113,8 @@ export const useRemindPolicy = () =>
   useHrWrite(hrApi.remindPolicy, { success: (data) => `Reminder sent to ${data.reminded} ${data.reminded === 1 ? "person" : "people"}` });
 export const useArchivePolicy = () => useHrWrite(hrApi.archivePolicy, { success: "Archived: staff no longer see it" });
 export const useRestorePolicy = () => useHrWrite(hrApi.restorePolicy, { success: "Restored" });
+export const usePolicyVersion = (params) => useRead("policyVersion", hrApi.policyVersion, params, { enabled: Boolean(params?.version) });
+export const usePolicyReport = (params) => useRead("policyReport", hrApi.policyReport, params, { placeholderData: keepPreviousData });
 
 // Policies and notices: every staff member (own query key, so it works outside /hr)
 export const MY_POLICIES_KEY = ["myPolicies"];

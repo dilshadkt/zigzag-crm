@@ -100,11 +100,21 @@ export const hrApi = {
   remindPolicy: ({ id, userIds }) => post(`/policies/${id}/remind`, { userIds }),
   archivePolicy: (id) => post(`/policies/${id}/archive`),
   restorePolicy: (id) => post(`/policies/${id}/restore`),
+  policyVersion: ({ id, version }) => get(`/policies/${id}/versions/${version}`),
+  policyReport: (params) => get("/policies/report", params),
+  exportPolicyReport: (params) =>
+    openProtectedFile(apiClient, `/hr/policies/report/export?${new URLSearchParams(clean(params))}`, {
+      download: true,
+      fileName: "hr-documents-report.csv",
+    }),
 
   // Policies and notices (every staff member)
   myPolicies: () => get("/my/policies"),
   myPolicy: (id) => get(`/my/policies/${id}`),
-  acknowledgePolicy: (id) => post(`/my/policies/${id}/acknowledge`),
+  acknowledgePolicy: (arg) => {
+    const { id, comment } = typeof arg === "object" ? arg : { id: arg };
+    return post(`/my/policies/${id}/acknowledge`, comment ? { comment } : {});
+  },
 };
 
 /** The policy file as a blob, to show it inside the page. */

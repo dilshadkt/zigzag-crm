@@ -24,7 +24,8 @@ const open = (url, fileName) => openHrFile(url, { fileName }).catch((e) => toast
 
 /**
  * The HR part of an employee profile: start or open their exit, and the
- * hiring papers, internship and exit details HR holds on them.
+ * hiring papers, internship, exit details and letters (warning letters…)
+ * HR holds on them.
  */
 const ProfileHr = ({ user, canView, canManageExits, isOwnProfile }) => {
   const userId = user?._id ? String(user._id) : null;
@@ -37,9 +38,10 @@ const ProfileHr = ({ user, canView, canManageExits, isOwnProfile }) => {
   const openExit = exit && OPEN.includes(exit.status);
   const cand = data?.candidate;
   const intern = data?.internship;
+  const letters = data?.letters || [];
   const name = [user.firstName, user.lastName].filter(Boolean).join(" ");
   const canStart = canManageExits && !isOwnProfile && !user.isArchived && !openExit && !(user.exit && OPEN.includes(user.exit.status));
-  const hasAnything = cand || intern || exit || canStart;
+  const hasAnything = cand || intern || exit || canStart || letters.length;
   if (!hasAnything) return null;
 
   return (
@@ -82,6 +84,37 @@ const ProfileHr = ({ user, canView, canManageExits, isOwnProfile }) => {
               Manage in HR › Interns
             </Link>
           )}
+        </div>
+      )}
+
+      {letters.length > 0 && (
+        <div className="mt-2" data-testid="hr-profile-letters">
+          <p className="text-[11px] text-gray-500">Letters from HR</p>
+          <ul className="mt-1 space-y-1">
+            {letters.map((l) => (
+              <li key={l._id}>
+                <Link to={`/hr/policies?open=${l._id}`} className="flex items-start justify-between gap-2 rounded-lg px-1 py-0.5 hover:bg-[#F4F9FD]">
+                  <span className="min-w-0">
+                    <span className={`block truncate text-xs ${l.kind === "warning" ? "text-red-600" : "text-gray-800"}`}>
+                      {l.kindLabel}: {l.title}
+                    </span>
+                    <span className="block text-[10px] text-gray-500">
+                      Sent {fmtDay(l.sentAt)}
+                      {l.status === "archived" ? " · archived" : ""}
+                      {l.comment ? " · replied" : ""}
+                    </span>
+                  </span>
+                  <span className={`shrink-0 text-[10px] ${(l.requiresAck === false ? l.viewedAt : l.acknowledgedAt) ? "text-emerald-600" : "text-amber-600"}`}>
+                    {l.acknowledgedAt
+                      ? `Acknowledged ${fmtDay(l.acknowledgedAt)}`
+                      : l.viewedAt
+                      ? `Viewed ${fmtDay(l.viewedAt)}${l.requiresAck === false ? "" : ", not acknowledged"}`
+                      : "Not opened"}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

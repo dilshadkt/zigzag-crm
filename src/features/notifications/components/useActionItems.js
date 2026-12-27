@@ -22,12 +22,12 @@ export const useActionItems = (category = "all") => {
 
   const items = [];
   if (category === "all" || category === "hr") {
-    for (const doc of (policies?.documents || []).filter((d) => d.asked && d.status !== "acknowledged")) {
+    for (const doc of (policies?.documents || []).filter((d) => d.todo)) {
       items.push({
         key: `policy-${doc._id}`,
         icon: FiFileText,
         urgent: doc.overdue,
-        title: `${doc.askedAgain ? "Read again" : "Acknowledge"}: ${doc.title}`,
+        title: `${doc.askedAgain ? "Read again" : doc.requiresAck === false ? "Read" : "Acknowledge"}: ${doc.title}`,
         sub: [doc.kindLabel, doc.dueDate ? (doc.overdue ? `was due ${fmtDue(doc.dueDate)}` : `by ${fmtDue(doc.dueDate)}`) : ""].filter(Boolean).join(" · "),
         to: `/policies?id=${doc._id}`,
       });

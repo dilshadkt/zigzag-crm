@@ -152,3 +152,57 @@ export const daysLabel = (days) => {
   if (days === -1) return "yesterday";
   return days > 0 ? `in ${days} days` : `${-days} days ago`;
 };
+
+// Policies: warning letters and other letters go to chosen people only, privately
+/** Letters go to chosen people only, and stay private to them. */
+export const PERSONAL_KINDS = ["appreciation", "warning", "letter"];
+/** Every kind of HR document, grouped for the picker. */
+export const KIND_GROUPS = [
+  {
+    label: "For staff",
+    kinds: [
+      { value: "policy", label: "Policy" },
+      { value: "sop", label: "SOP" },
+      { value: "handbook", label: "Handbook" },
+      { value: "circular", label: "Circular" },
+      { value: "notice", label: "Notice" },
+      { value: "report", label: "Report" },
+    ],
+  },
+  {
+    label: "Letters to chosen people (private)",
+    kinds: [
+      { value: "appreciation", label: "Appreciation letter" },
+      { value: "warning", label: "Warning letter" },
+      { value: "letter", label: "Other letter" },
+    ],
+  },
+];
+export const KIND_CHIP = {
+  policy: "bg-blue-50 text-[#3F8CFF]",
+  sop: "bg-cyan-50 text-cyan-700",
+  handbook: "bg-indigo-50 text-indigo-700",
+  circular: "bg-teal-50 text-teal-700",
+  notice: "bg-amber-50 text-amber-700",
+  report: "bg-slate-100 text-slate-700",
+  appreciation: "bg-emerald-50 text-emerald-700",
+  warning: "bg-red-50 text-red-600",
+  letter: "bg-violet-50 text-violet-700",
+};
+/** "All staff", the departments, positions, or people a document is for. */
+export const audienceText = (a, { max = 3 } = {}) => {
+  const people = a?.people || [];
+  if (people.length) {
+    const names = people.slice(0, max).map((p) => p.name);
+    return people.length > max ? `${names.join(", ")} +${people.length - max}` : names.join(", ");
+  }
+  if (a?.positions?.length) return a.positions.join(", ");
+  if (a?.all) return "All staff";
+  return (a?.departments || []).map((d) => d.name).join(", ") || "—";
+};
+/** Where a person stands on one document, as HR reads it. */
+export const POLICY_STATUS = {
+  acknowledged: { label: "Acknowledged", cls: "bg-emerald-50 text-emerald-700" },
+  opened: { label: "Viewed", cls: "bg-blue-50 text-[#3F8CFF]" },
+  pending: { label: "Pending", cls: "bg-amber-50 text-amber-700" },
+};
