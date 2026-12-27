@@ -22,6 +22,7 @@ export const useHrWrite = (fn, { success, silent } = {}) => {
       queryClient.invalidateQueries({ queryKey: [HR_KEY] });
       queryClient.invalidateQueries({ queryKey: ["employee"] });
       queryClient.invalidateQueries({ queryKey: ["employees"] });
+      queryClient.invalidateQueries({ queryKey: ["myPolicies"] });
       if (success) toast.success(typeof success === "function" ? success(data, vars) : success);
     },
     onError: (error) => {
@@ -96,3 +97,42 @@ export const useUploadExitLetter = () => useHrWrite(hrApi.uploadExitLetter, { su
 export const useCancelExit = () => useHrWrite(hrApi.cancelExit, { success: "Exit cancelled" });
 export const useCompleteExit = () => useHrWrite(hrApi.completeExit, { success: "Exit finished: removed from the CRM" });
 export const usePersonHr = (userId, enabled = true) => useRead("person", hrApi.person, userId, { enabled: Boolean(userId) && enabled, retry: false });
+
+// Policies and notices: HR side
+export const usePolicies = (params) => useRead("policies", hrApi.policies, params, { placeholderData: keepPreviousData });
+export const usePolicy = (id) => useRead("policy", hrApi.policy, id, { enabled: Boolean(id) });
+export const useCreatePolicy = () => useHrWrite(hrApi.createPolicy);
+export const useUpdatePolicy = () =>
+  useHrWrite(hrApi.updatePolicy, { success: (data) => (data.askedAgain ? "Saved: everyone is asked to acknowledge again" : "Saved") });
+export const useDeletePolicy = () => useHrWrite(hrApi.deletePolicy, { success: "Document deleted" });
+export const useUploadPolicyFile = () => useHrWrite(hrApi.uploadPolicyFile);
+export const useRemovePolicyFile = () => useHrWrite(hrApi.removePolicyFile, { success: "File removed" });
+export const usePublishPolicy = () =>
+  useHrWrite(hrApi.publishPolicy, { success: (data) => `Published: sent to ${data.sentTo} ${data.sentTo === 1 ? "person" : "people"}` });
+export const useRemindPolicy = () =>
+  useHrWrite(hrApi.remindPolicy, { success: (data) => `Reminder sent to ${data.reminded} ${data.reminded === 1 ? "person" : "people"}` });
+export const useArchivePolicy = () => useHrWrite(hrApi.archivePolicy, { success: "Archived: staff no longer see it" });
+export const useRestorePolicy = () => useHrWrite(hrApi.restorePolicy, { success: "Restored" });
+
+// Policies and notices: every staff member (own query key, so it works outside /hr)
+export const MY_POLICIES_KEY = ["myPolicies"];
+export const useMyPolicies = (enabled = true) =>
+  useQuery({ queryKey: MY_POLICIES_KEY, queryFn: hrApi.myPolicies, enabled, retry: false, staleTime: 60 * 1000 });
+export const useMyPolicy = (id) =>
+  useQuery({ queryKey: [...MY_POLICIES_KEY, id], queryFn: () => hrApi.myPolicy(id), enabled: Boolean(id), retry: false });
+export const useAcknowledgePolicy = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: hrApi.acknowledgePolicy,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MY_POLICIES_KEY });
+      queryClient.invalidateQueries({ queryKey: [HR_KEY, "policies"] });
+      queryClient.invalidateQueries({ queryKey: [HR_KEY, "policy"] });
+      toast.success("Acknowledged. Thank you");
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error));
+      queryClient.invalidateQueries({ queryKey: MY_POLICIES_KEY });
+    },
+  });
+};

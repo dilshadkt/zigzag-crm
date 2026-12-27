@@ -177,7 +177,7 @@ const PERMISSION_CATEGORIES = {
     label: "HR",
     icon: <FiUserPlus />,
     permissions: [
-      { key: "view", label: "View HR", description: "Can see job openings, candidates, interviews, interns and exits" },
+      { key: "view", label: "View HR", description: "Can see job openings, candidates, interviews, interns, exits, and who has acknowledged each policy or notice" },
       { key: "manageJobs", label: "Manage Jobs", description: "Can add, edit and close job openings, with their interview rounds and marking points" },
       { key: "manageCandidates", label: "Manage Candidates", description: "Can add and edit candidates, upload resumes, move them between hiring stages, reject them and send the details form link" },
       { key: "scheduleInterviews", label: "Schedule Interviews", description: "Can book, reschedule and cancel interviews and choose the interviewers. Interviewers can always mark their own interviews" },
@@ -185,6 +185,7 @@ const PERMISSION_CATEGORIES = {
       { key: "convert", label: "Convert to Staff", description: "Can create a staff login from a hired candidate" },
       { key: "manageInterns", label: "Manage Interns", description: "Can extend internships and make interns permanent staff" },
       { key: "manageExits", label: "Manage Exits", description: "Can record resignations and terminations, run the exit checklist and finish the exit" },
+      { key: "managePolicies", label: "Manage Policies & Notices", description: "Can upload policies and notices (privacy policy, office notices…), publish them to staff, send reminders and archive them. View HR shows who has acknowledged. Every staff member can always read and acknowledge the ones meant for them" },
     ],
   },
   support: {
@@ -268,6 +269,7 @@ const MODULES = [
   { id: "sticky-notes", type: "route", label: "Sticky Notes", path: "/sticky-notes", icon: <FiFileText />, desc: "Sticky Notes page: personal notes.", permissionKey: null },
   { id: "meetings", type: "system", label: "Meetings", path: "/meetings", icon: <FiVideo />, desc: "Meetings page. Always visible; the option below controls who can schedule meetings.", permissionKey: "meetings" },
   { id: "timer", type: "route", label: "Timer", path: "/timer", icon: <FiClock />, desc: "Timer page: task time logging.", permissionKey: null },
+  { id: "policies", type: "system", label: "Policies", path: "/policies", icon: <FiFileText />, desc: "Policies page: the HR policies and notices meant for this person, to read and acknowledge. Always visible to staff. HR manages them under HR › Policies.", permissionKey: null },
   { id: "support", type: "system", label: "Support", path: "/support", icon: <FiLifeBuoy />, desc: "Support page (the Support button in the sidebar). Always visible: everyone can report CRM bugs, request features, vote and reply. The option below makes this role part of the support team.", permissionKey: "support" },
   { id: "settings", type: "system", label: "Settings", path: "/settings", icon: <FiSettings />, desc: "Settings page. Always visible; the options below control which settings sections the person can open.", permissionKey: "settings" },
 ];

@@ -19,6 +19,7 @@ import CompletionTrendChart from "../../components/dashboard/performanceChart";
 import ActionRequiredBanner from "../../components/dashboard/ActionRequiredBanner";
 import MedicalDocumentReminder from "../../components/dashboard/MedicalDocumentReminder";
 import SupportDoneNotice from "../../components/dashboard/SupportDoneNotice";
+import PolicyPendingNotice from "../../components/dashboard/PolicyPendingNotice";
 import AIAssistant from "../../components/dashboard/AIAssistant";
 import VirtualOfficeButton from "../../components/dashboard/virtualOffice/VirtualOfficeButton";
 
@@ -191,6 +192,7 @@ const Dashboard = () => {
       <MedicalDocumentReminder />
 
       {/* Bug reports and feature requests of theirs that are now Done */}
+      <PolicyPendingNotice />
       <SupportDoneNotice />
 
       {/* Progress Stats Section - Show different components based on user role and permissions */}

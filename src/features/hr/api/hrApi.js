@@ -87,7 +87,28 @@ export const hrApi = {
   cancelExit: ({ id, reason }) => post(`/exits/${id}/cancel`, { reason }),
   completeExit: (id) => post(`/exits/${id}/complete`),
   person: (userId) => get(`/people/${userId}`),
+
+  // Policies and notices (HR side)
+  policies: (params) => get("/policies", params),
+  policy: (id) => get(`/policies/${id}`),
+  createPolicy: (body) => post("/policies", body),
+  updatePolicy: ({ id, ...body }) => put(`/policies/${id}`, body),
+  deletePolicy: (id) => del(`/policies/${id}`),
+  uploadPolicyFile: ({ id, file }) => upload(`/policies/${id}/file`, { file }),
+  removePolicyFile: (id) => del(`/policies/${id}/file`),
+  publishPolicy: (id) => post(`/policies/${id}/publish`),
+  remindPolicy: ({ id, userIds }) => post(`/policies/${id}/remind`, { userIds }),
+  archivePolicy: (id) => post(`/policies/${id}/archive`),
+  restorePolicy: (id) => post(`/policies/${id}/restore`),
+
+  // Policies and notices (every staff member)
+  myPolicies: () => get("/my/policies"),
+  myPolicy: (id) => get(`/my/policies/${id}`),
+  acknowledgePolicy: (id) => post(`/my/policies/${id}/acknowledge`),
 };
+
+/** The policy file as a blob, to show it inside the page. */
+export const fetchPolicyBlob = async (url) => (await apiClient.get(`/hr${url}`, { responseType: "blob" })).data;
 
 // The candidate's details form is opened without signing in, so it never
 // uses the signed-in client (no token is sent).

@@ -10,6 +10,7 @@ import Interviews from "./pages/Interviews";
 import Interns from "./pages/Interns";
 import Exits from "./pages/Exits";
 import Report from "./pages/Report";
+import Policies from "./pages/Policies";
 
 const HR = () => {
   const { data, isLoading, isError, error, refetch } = useHrMeta();
@@ -33,6 +34,7 @@ const HR = () => {
     { to: "/hr/jobs", label: "Jobs", show: p.view },
     { to: "/hr/interns", label: "Interns", show: p.view },
     { to: "/hr/exits", label: "Exits", show: p.view },
+    { to: "/hr/policies", label: "Policies", show: p.view },
     { to: "/hr/report", label: "Report", show: p.view },
   ].filter((t) => t.show);
   const home = tabs[0]?.to || "/hr/hiring";
@@ -70,6 +72,7 @@ const HR = () => {
             {p.view && <Route path="jobs" element={<Jobs />} />}
             {p.view && <Route path="interns" element={<Interns />} />}
             {p.view && <Route path="exits" element={<Exits />} />}
+            {p.view && <Route path="policies" element={<Policies />} />}
             {p.view && <Route path="report" element={<Report />} />}
             <Route path="*" element={<Navigate to={home} replace />} />
           </Routes>

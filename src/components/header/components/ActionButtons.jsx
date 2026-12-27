@@ -112,6 +112,7 @@ const ActionButtons = ({
       {/* Notifications */}
       <button
         onClick={onNotifyClick}
+        aria-label="Notifications"
         className="flexCenter cursor-pointer w-11 h-11 sm:w-12 sm:h-12 rounded-[14px] bg-white relative shrink-0"
       >
         <img src={"/icons/alert.svg"} alt="" className="w-5" />

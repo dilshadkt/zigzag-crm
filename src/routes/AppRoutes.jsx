@@ -29,6 +29,7 @@ const SharedDocument = lazy(() => import("../features/accounts/SharedDocument"))
 const Academy = lazy(() => import("../features/academy"));
 const HR = lazy(() => import("../features/hr"));
 const MyInterviews = lazy(() => import("../features/hr/interviewer/MyInterviews"));
+const MyPolicies = lazy(() => import("../features/hr/policies/MyPolicies"));
 const CandidateDetailsForm = lazy(() => import("../features/hr/public/CandidateDetailsForm"));
 const Website = lazy(() => import("../features/website"));
 const StudentLogin = lazy(() => import("../features/academy/portal/StudentLogin"));
@@ -288,14 +289,8 @@ const AppRoutes = () => {
               </RouteAccess>
             }
           />
-          <Route
-            path="notifications"
-            element={
-              <RouteAccess>
-                <NotificationsPage />
-              </RouteAccess>
-            }
-          />
+          {/* Every staff member: their own notifications (the bell's "Open full page") */}
+          <Route path="notifications" element={<NotificationsPage />} />
           <Route
             path="activity-stream"
             element={
@@ -364,6 +359,8 @@ const AppRoutes = () => {
           {/* Any staff member: interviews they sit on (opened from notifications) */}
           <Route path="interviews" element={<MyInterviews />} />
           <Route path="interviews/:id" element={<MyInterviews />} />
+          {/* Every staff member: HR policies and notices to read and acknowledge */}
+          <Route path="policies" element={<MyPolicies />} />
           <Route path="website/*" element={<RouteAccess><Website /></RouteAccess>} />
           <Route path="my-payslips" element={<RouteAccess><MyPayslips /></RouteAccess>} />
           <Route path="employees" element={<RouteAccess><Employees /></RouteAccess>} />

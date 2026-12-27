@@ -277,6 +277,11 @@ const DashboardHeader = () => {
       return true;
     }
 
+    // HR policies and notices: every staff member
+    if (item.routeKey === "policies") {
+      return user?.role !== "client";
+    }
+
     // Company Dashboard is ONLY accessible if user has the permission (and is NOT an admin)
     if (item.routeKey === "company-dashboard") {
       return canAccessAdminDashboard;

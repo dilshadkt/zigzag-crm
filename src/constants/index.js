@@ -30,6 +30,7 @@ import {
   FiBookOpen,
   FiGlobe,
   FiUserPlus,
+  FiFileText,
 } from "react-icons/fi";
 import { MdOutlineLeaderboard, MdPayments } from "react-icons/md";
 
@@ -219,6 +220,13 @@ export const SIDE_MENU = [
     icon: FiGlobe,
     path: "/website",
     routeKey: "website",
+  },
+  {
+    id: 24,
+    title: "Policies",
+    icon: FiFileText,
+    path: "/policies",
+    routeKey: "policies",
   },
   {
     id: 20,

@@ -18,11 +18,14 @@ import {
 import { useIsReporter } from "../../api/hooks/dashboard";
 import { useTicketCounts } from "../../features/tickets/hooks/useTickets";
 import SupportSection from "./SupportSection";
+import { useMyPolicies } from "../../features/hr/hooks/useHr";
 import { signOutOfApp } from "../../pwa/closeGuard";
 import SidebarMenuItem from "./SidebarMenuItem";
 import logo from "../../assets/icons/logo.svg";
 
 const ALWAYS_ACCESSIBLE_ROUTES = ["dashboard", "board", "settings", "tickets"];
+// Staff only (clients never see these)
+const STAFF_ROUTES = ["policies"];
 
 const Sidebar = () => {
   const { user, companyId } = useAuth();
@@ -55,6 +58,9 @@ const Sidebar = () => {
   const attentionCount = attentionData?.total || 0;
   const { data: ticketCounts } = useTicketCounts(!!user);
   const issueCount = ticketCounts?.active || 0;
+  // Policies and notices this person still has to acknowledge
+  const { data: myPolicies } = useMyPolicies(!!user && user.role !== "client");
+  const policyCount = myPolicies?.pending || 0;
 
   // Check if user has admin dashboard access permission
   const isCompanyAdmin = user?.role === "company-admin";
@@ -228,6 +234,10 @@ const Sidebar = () => {
       return true;
     }
 
+    if (STAFF_ROUTES.includes(item.routeKey)) {
+      return user?.role !== "client";
+    }
+
     // For other menu items, check if the routeKey is in their allowed routes
     const allowedRoutes = userPosition?.allowedRoutes || [];
     return allowedRoutes.includes(item.routeKey);
@@ -329,6 +339,9 @@ const Sidebar = () => {
                 }
                 if (menuItem.routeKey === "messenger" && unreadMessageCount > 0) {
                   return unreadMessageCount;
+                }
+                if (menuItem.routeKey === "policies" && policyCount > 0) {
+                  return policyCount;
                 }
                 if (menuItem.routeKey === "tickets" && issueCount > 0) {
                   return issueCount;

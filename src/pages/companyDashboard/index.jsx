@@ -23,6 +23,7 @@ import TeamTodayOverview from "../../components/dashboard/TeamTodayOverview";
 import DashboardRanking from "../../components/dashboard/DashboardRanking";
 import ActionRequiredBanner from "../../components/dashboard/ActionRequiredBanner";
 import SupportDoneNotice from "../../components/dashboard/SupportDoneNotice";
+import PolicyPendingNotice from "../../components/dashboard/PolicyPendingNotice";
 import AttentionPanel from "../../components/dashboard/attention/AttentionPanel";
 import { useCanSeeAttention } from "../../components/dashboard/attention/api";
 import AIAssistant from "../../components/dashboard/AIAssistant";
@@ -222,6 +223,7 @@ const CompanyDashboard = () => {
       {canSeeAttention ? <AttentionPanel /> : <ActionRequiredBanner />}
 
       {/* Bug reports and feature requests of theirs that are now Done */}
+      <PolicyPendingNotice />
       <SupportDoneNotice />
 
       {/* Company Progress Stats Section */}
