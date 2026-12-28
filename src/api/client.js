@@ -1,6 +1,7 @@
 import axios from "axios";
 import { isPublicAppPath } from "../pages/public/publicSite";
 import { isNetworkError, reportNetworkIssue } from "../utils/networkMonitor";
+import { askTeamQuestion, isTeamQuestion, teamAnswerSaved, withTeamAnswer } from "../features/projectTeam/teamQuestion";
 
 const getBaseURL = () => {
   if (import.meta.env.DEV) {
@@ -90,7 +91,17 @@ apiClient.interceptors.response.use(
         redirectToSignIn();
       }
     }
-    return Promise.reject(error?.response?.data || error?.message || "Something went wrong");
+    const body = error?.response?.data;
+    if (error.response?.status === 409 && isTeamQuestion(body)) {
+      return askTeamQuestion(body).then((answer) => {
+        if (!answer) return Promise.reject(body);
+        return apiClient({ ...error.config, data: withTeamAnswer(error.config.data, answer) }).then((response) => {
+          teamAnswerSaved();
+          return response;
+        });
+      });
+    }
+    return Promise.reject(body || error?.message || "Something went wrong");
   }
 );
 

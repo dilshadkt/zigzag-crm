@@ -16,6 +16,7 @@ import RealtimeAlertsProvider from "./components/shared/RealtimeAlertsProvider";
 import BrowserNotificationPrompt from "./components/shared/BrowserNotificationPrompt";
 import PwaInstallBanner from "./components/shared/PwaInstallBanner";
 import NetworkReconnectToast from "./components/shared/NetworkReconnectToast";
+import TeamQuestionDialog from "./features/projectTeam/TeamQuestionDialog";
 
 const isDesktop = typeof window !== "undefined" && window.desktop;
 const Router = isDesktop ? HashRouter : BrowserRouter;
@@ -180,6 +181,7 @@ function App() {
           </Router>
 
           {!publicPath && <RealtimeAlertsProvider />}
+          {!publicPath && user && <TeamQuestionDialog />}
 
           {showFixProfileModal && (
             <FixProfileImageModal

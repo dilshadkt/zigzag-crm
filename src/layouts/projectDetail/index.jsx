@@ -20,6 +20,8 @@ import { usePermissions } from "../../hooks/usePermissions";
 import MonthSelector from "../../components/shared/MonthSelector";
 import { getCurrentMonthKey } from "../../lib/dateUtils";
 import PageSuspense from "../../components/shared/PageSuspense";
+import { toast } from "react-hot-toast";
+import { isTeamQuestion } from "../../features/projectTeam/teamQuestion";
 
 const ProjectDetailLayout = () => {
   // const { activeProject } = useProject();
@@ -83,8 +85,13 @@ const ProjectDetailLayout = () => {
         uploadSingleFile
       );
       updatedValues.attachments = proccesedValue;
-      mutate(updatedValues);
-      resetForm();
+      // Cleared only once saved, so a refused task keeps what was typed
+      mutate(updatedValues, {
+        onSuccess: () => resetForm(),
+        onError: (error) => {
+          if (!isTeamQuestion(error)) toast.error(error?.message || "Could not create task");
+        },
+      });
     } catch (error) {
       console.error(error);
     }
@@ -154,13 +161,16 @@ const ProjectDetailLayout = () => {
         </div>
       </div>
       <div className="w-full h-full  gap-y-6 md:gap-y-0 overflow-y-auto md:overflow-hidden md:gap-x-3  grid grid-cols-1 md:grid-cols-5">
-        {/* current project section  */}
-        <SelectedProject
-          currentProject={projectData}
-          isLoading={projectLoading}
-          selectedMonth={selectedMonth}
-          className={taskId ? 'hidden md:block' : ''}
-        />
+        {/* current project section. Someone given a task here without being in the
+            team can open the task, but not the project, so there is nothing to show. */}
+        {(projectLoading || projectData || !taskId) && (
+          <SelectedProject
+            currentProject={projectData}
+            isLoading={projectLoading}
+            selectedMonth={selectedMonth}
+            className={taskId ? 'hidden md:block' : ''}
+          />
+        )}
         {/* project overview page  */}
         <PageSuspense
           fallback={

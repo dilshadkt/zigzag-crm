@@ -30,6 +30,7 @@ import MoveTaskModal from "../MoveTaskModal";
 import { CommentsButton, useTaskCommentsPanel } from "../../../features/taskComments";
 import { FiActivity, FiClock, FiTarget, FiFlag, FiLink, FiFileText, FiExternalLink } from "react-icons/fi";
 import { toast } from "react-hot-toast";
+import { isTeamQuestion } from "../../../features/projectTeam/teamQuestion";
 import { useNavigate } from "react-router-dom";
 
 const TaskDetails = ({ taskDetails, setShowModalTask, teams, computedProgress }) => {
@@ -147,7 +148,8 @@ const TaskDetails = ({ taskDetails, setShowModalTask, teams, computedProgress })
     try {
       await moveTaskMutation(moveData);
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to move task");
+      if (isTeamQuestion(error)) return; // they chose to go back to the form
+      toast.error(error?.message || "Failed to move task");
     }
   };
 
@@ -155,7 +157,7 @@ const TaskDetails = ({ taskDetails, setShowModalTask, teams, computedProgress })
     try {
       await moveTaskToMonthMutation(moveData);
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to move task");
+      toast.error(error?.message || "Failed to move task");
     }
   };
 
@@ -289,6 +291,8 @@ const TaskDetails = ({ taskDetails, setShowModalTask, teams, computedProgress })
       handleCloseSubTaskModal();
     } catch (error) {
       console.error("Error saving subtask:", error);
+      if (!isTeamQuestion(error)) toast.error(error?.message || "Could not save the subtask");
+      throw error; // the form keeps what was typed
     }
   };
 

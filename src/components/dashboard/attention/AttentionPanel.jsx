@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { FiAlertTriangle, FiAward, FiCalendar, FiCheckSquare, FiChevronDown, FiChevronUp, FiClipboard, FiFileText, FiLogOut, FiRotateCcw, FiShuffle, FiUserMinus, FiUserX, FiUsers, FiX } from "react-icons/fi";
+import { FiAlertTriangle, FiAward, FiCalendar, FiCheckSquare, FiChevronDown, FiChevronUp, FiClipboard, FiFileText, FiLogOut, FiRotateCcw, FiShuffle, FiUserMinus, FiUserPlus, FiUserX, FiUsers, FiX } from "react-icons/fi";
 import { useAttention, useCanSeeAttention } from "./api";
 import { formatHoursShort } from "../../../utils/workHours";
 import RebalancePanel from "../../../features/calender/components/rebalance/RebalancePanel";
@@ -10,6 +10,7 @@ import MonthPlannerPanel from "../../../features/monthPlanner/MonthPlannerPanel"
 import HandoverPanel from "../../../features/handover/HandoverPanel";
 import MedicalReviewWindow from "../../../features/vacations/components/MedicalReviewWindow";
 import ExitDrawer from "../../../features/hr/components/ExitDrawer";
+import TeamGapWindow from "../../../features/projectTeam/TeamGapWindow";
 
 // "Needs your attention" on the dashboard: each row says what is wrong and
 // opens the tool that fixes it, here on the dashboard.
@@ -123,6 +124,16 @@ const describe = (item) => {
       detail: parts.join(" · "),
       action: "Hand over",
       ActionIcon: FiUsers,
+    };
+  }
+  if (item.kind === "team_gap") {
+    return {
+      tone: "red",
+      Icon: FiUserPlus,
+      title: `${item.name} has work in ${item.projectName} but is not in its team`,
+      detail: `${plural(item.total, "open item")}${item.firstDue ? ` · first due ${dayLabel(isoDay(item.firstDue))}` : ""}`,
+      action: "Fix",
+      ActionIcon: FiUserPlus,
     };
   }
   if (item.kind === "leave_clash") {
@@ -304,7 +315,7 @@ const AttentionPanel = () => {
   const items = data.items;
   const visible = showAll ? items : items.slice(0, SHOWN);
   const urgent = items.filter(
-    (i) => ["leave_clash", "overload", "former_employee"].includes(i.kind) || (i.kind === "exit_due" && i.level !== "soon")
+    (i) => ["leave_clash", "overload", "former_employee", "team_gap"].includes(i.kind) || (i.kind === "exit_due" && i.level !== "soon")
   ).length;
 
   return (
@@ -367,6 +378,7 @@ const Opened = ({ open, onClose }) => {
   if (open.kind === "month_plan") return <MonthPlannerPanel month={open.month} onClose={onClose} />;
   if (open.kind === "former_employee") return <HandoverPanel employeeId={open.userId} name={open.name} onClose={onClose} />;
   if (open.kind === "medical_document") return <MedicalReviewWindow item={open} onClose={onClose} />;
+  if (open.kind === "team_gap") return <TeamGapWindow item={open} onClose={onClose} />;
   if (open.kind === "exit_due") return <ExitDrawer exitId={open.exitId} onClose={onClose} canManage />;
   return <CoverWindow item={open} onClose={onClose} />;
 };

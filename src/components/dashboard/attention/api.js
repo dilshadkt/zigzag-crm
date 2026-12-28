@@ -5,7 +5,7 @@ import { usePermissions } from "../../../hooks/usePermissions";
 
 // What needs someone to act (crm-api attentionController): people over their
 // hours, leaves with work due, cancelled leaves with cover to undo, client
-// work not created yet, and work still assigned to people who left. The server limits each part to who may fix it.
+// work not created yet, and work still assigned to people who left or who are not in the project's team. The server limits each part to who may fix it.
 
 /** Whether this user can fix any of it: planners, HR / leave approvers, department heads. */
 export const useCanSeeAttention = () => {
@@ -21,6 +21,8 @@ export const useCanSeeAttention = () => {
       (route) => route === "hr-dashboard" || route === "/hr-dashboard" || route === "*"
     ) ||
     hasPermission("employees", "delete") ||
+    // work given to people outside a project's team
+    hasPermission("projects", "edit") ||
     // HR: candidate details to check, internships ending, people leaving
     hasPermission("hr", "manageCandidates") ||
     hasPermission("hr", "manageInterns") ||

@@ -1,3 +1,4 @@
+import { isTeamQuestion } from "../../features/projectTeam/teamQuestion";
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
@@ -99,7 +100,8 @@ const GlobalCreateFab = () => {
       await createTask.mutateAsync(updatedValues);
       resetForm();
     } catch (error) {
-      toast.error(error?.response?.data?.message || "Could not create task");
+      if (isTeamQuestion(error)) return; // they chose to go back to the form
+      toast.error(error?.message || "Could not create task");
     }
   };
 
