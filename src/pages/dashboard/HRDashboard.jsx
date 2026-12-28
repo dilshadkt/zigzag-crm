@@ -42,6 +42,10 @@ const LEAVE_TYPE_LABELS = {
 const leaveTypeLabel = (type) =>
     LEAVE_TYPE_LABELS[type] || (type ? type.replace(/_/g, " ") : "Leave");
 
+// Hour-based staff are measured against their daily hours, others against office end
+const earlyOutText = (log) =>
+    log.earlyOutBasis === "hours" ? `Short by ${log.earlyOutBy}m` : `Left early ${log.earlyOutBy}m`;
+
 const toYmd = (date) => {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -347,6 +351,7 @@ const HRDashboardPage = () => {
                     lateBy: log.lateBy || 0,
                     isEarlyOut: !!log.isEarlyOut,
                     earlyOutBy: log.earlyOutBy || 0,
+                    earlyOutBasis: log.earlyOutBasis,
                     overtimeHours: Number(log.overtimeHours || 0),
                     isActive: !log.clockOutTime,
                     // The original records behind this day, so each can be edited
@@ -377,6 +382,7 @@ const HRDashboardPage = () => {
                 current.overtimeHours += Number(log.overtimeHours || 0);
                 if (log.isEarlyOut) {
                     current.isEarlyOut = true;
+                    current.earlyOutBasis = log.earlyOutBasis;
                     current.earlyOutBy = Math.max(current.earlyOutBy, log.earlyOutBy || 0);
                 }
 
@@ -777,7 +783,7 @@ const HRDashboardPage = () => {
                 <div className={`grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-3 ${isLoadingSingle ? "opacity-50 transition-opacity" : ""}`}>
                     {[
                         { title: "Late Arrivals", dot: "bg-amber-400", badge: "bg-amber-50 text-amber-600 border-amber-100", rows: memberDetails.lateDays, empty: "No late arrivals in this period.", text: (l) => `Late by ${l.lateBy}m` },
-                        { title: "Early Checkouts", dot: "bg-blue-400", badge: "bg-blue-50 text-blue-600 border-blue-100", rows: memberDetails.earlyDays, empty: "No early checkouts in this period.", text: (l) => `Left early ${l.earlyOutBy}m` },
+                        { title: "Early Checkouts", dot: "bg-blue-400", badge: "bg-blue-50 text-blue-600 border-blue-100", rows: memberDetails.earlyDays, empty: "No early checkouts in this period.", text: earlyOutText },
                         { title: "Overtime Days", dot: "bg-indigo-500", badge: "bg-indigo-50 text-indigo-600 border-indigo-100", rows: memberDetails.overtimeDays, empty: "No overtime in this period.", text: (l) => `${l.overtimeHours.toFixed(2)} hrs` },
                         { title: "Absent Days", dot: "bg-orange-400", badge: "bg-orange-50 text-orange-600 border-orange-100", rows: memberDetails.absentDays, empty: "No absent days in this period.", text: () => "Absent" },
                         { title: "No Break Days", dot: "bg-rose-400", badge: "bg-rose-50 text-rose-600 border-rose-100", rows: memberDetails.noBreakDays, empty: "A break was logged on every full working day.", text: (l) => `${l.workedHours.toFixed(1)}h, no break` },
@@ -872,7 +878,7 @@ const HRDashboardPage = () => {
                                 todayHighlights.earlyCheckouts.map((ec, i) => (
                                     <div key={i} className="flex justify-between bg-slate-50 p-2 rounded-lg border border-slate-100/60">
                                         <span className="font-bold text-slate-800 truncate max-w-[120px]">{ec.employeeName}</span>
-                                        <span className="px-2 py-0.5 text-xs font-semibold bg-blue-50 text-blue-600 rounded-md border border-blue-100">Left early {ec.earlyOutBy}m</span>
+                                        <span className="px-2 py-0.5 text-xs font-semibold bg-blue-50 text-blue-600 rounded-md border border-blue-100">{earlyOutText(ec)}</span>
                                     </div>
                                 ))
                             ) : (

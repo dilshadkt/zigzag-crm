@@ -160,7 +160,7 @@ const AttendanceDayModal = ({
                     }
                     warning={
                       record.isEarlyOut
-                        ? `Early by ${record.earlyOutBy || 0} min`
+                        ? `${record.earlyOutBasis === "hours" ? "Short by" : "Early by"} ${record.earlyOutBy || 0} min`
                         : null
                     }
                   />
