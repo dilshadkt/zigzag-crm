@@ -103,6 +103,12 @@ const TeamTodayOverview = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groups, department, employeeId, deptByEmployee]);
 
+  // Moved from today to a later date during today. Listed for information only,
+  // never part of the counts or the percentage.
+  const movedOff = (taskData?.movedOff || []).filter(
+    (item) => matchesDepartment(item, department) && matchesEmployee(item)
+  );
+
   // Per-department totals, ignoring the department/employee filter so the side
   // panel always shows the whole company.
   const deptStats = useMemo(() => {
@@ -299,6 +305,16 @@ const TeamTodayOverview = () => {
                 </div>
               ) : (
                 list.map((item) => <TaskCard key={`${tab}-${item._id}`} item={item} kind={tab} />)
+              )}
+              {!isLoading && tab === "carried" && movedOff.length > 0 && (
+                <>
+                  <p className="px-1 pt-2 text-[11px] font-semibold text-gray-500">
+                    Moved to a later date today ({movedOff.length}) · not counted in today&apos;s work
+                  </p>
+                  {movedOff.map((item) => (
+                    <TaskCard key={`moved-${item._id}`} item={item} kind="moved" />
+                  ))}
+                </>
               )}
             </div>
           </div>

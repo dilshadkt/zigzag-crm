@@ -886,12 +886,13 @@ const EmployeeCalendar = ({ employee, onDayClick }) => {
     const { subTasks = [] } = workloadData;
     const isToday = dateStr === format(new Date(), "yyyy-MM-dd");
     // Same rule as the employee list: open work due that day, plus (for today)
-    // late work that was given a reason today, which moves it into today's list.
+    // late work that was given a reason today, unless it has since been moved to a later date.
     return subTasks.filter((st) => {
       if (["completed", "approved", "client-approved", "on-review"].includes(st.status)) return false;
       if (st.dueDate && format(new Date(st.dueDate), "yyyy-MM-dd") === dateStr) return true;
       return (
         isToday &&
+        !(st.dueDate && format(new Date(st.dueDate), "yyyy-MM-dd") > dateStr) &&
         (st.pendingReasons || []).some(
           (r) => r?.date && format(new Date(r.date), "yyyy-MM-dd") === dateStr
         )

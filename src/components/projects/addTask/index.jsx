@@ -769,6 +769,11 @@ const ConflictDetails = ({ conflicts, title, emptyText, weeklyOffs = [], holiday
 
 const NO_STAGES = [];
 
+// Shared fallback while a list is loading. A fresh [] on every render would
+// count as a changed dependency and re-run the effects below without end.
+const EMPTY_LIST = [];
+const clearList = (prev) => (prev.length ? EMPTY_LIST : prev);
+
 const MONTHS_AHEAD = 12;
 
 const monthKeyOf = (date) =>
@@ -825,17 +830,17 @@ const AddTask = ({
 
   // Fetch task flows for the company
   const { data: taskFlowsData } = useGetTaskFlows(companyId);
-  const taskFlows = taskFlowsData || [];
+  const taskFlows = taskFlowsData || EMPTY_LIST;
 
   // Fetch company work schedule (weekly-off rules)
   const { data: workSchedule } = useGetWorkSchedule(companyId);
-  const weeklyOffs = workSchedule?.weeklyOffs || [];
+  const weeklyOffs = workSchedule?.weeklyOffs || EMPTY_LIST;
 
   // Fetch company holidays
-  const { data: holidays = [] } = useGetHolidays(companyId);
+  const { data: holidays = EMPTY_LIST } = useGetHolidays(companyId);
 
   // Fetch company task categories
-  const { data: taskCategories = [], isLoading: isLoadingTaskCategories } =
+  const { data: taskCategories = EMPTY_LIST, isLoading: isLoadingTaskCategories } =
     useGetTaskCategories(companyId);
 
   const skipCategoryWarningRef = useRef(false);
@@ -1073,7 +1078,7 @@ const AddTask = ({
     const hasSubtasks = values.subtasks?.length > 0;
 
     if (!values.startDate || !values.dueDate || (!hasMainAssignees && !hasSubtasks)) {
-      setAvailabilityConflicts([]);
+      setAvailabilityConflicts(clearList);
       return;
     }
 
@@ -1126,7 +1131,7 @@ const AddTask = ({
       }, 500);
       return () => clearTimeout(timeoutId);
     } else {
-      setAvailabilityConflicts([]);
+      setAvailabilityConflicts(clearList);
     }
   }, [
     values.assignedTo,
