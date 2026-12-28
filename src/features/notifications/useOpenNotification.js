@@ -3,7 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { useScheduleLink } from "../../hooks/useScheduleLink";
 import { useMarkRead } from "./api";
 
-const taskPath = (data) => (data?.taskId ? `/projects/${data.projectId}/${data.taskId}` : null);
+// Work with no project opens on /tasks/:id
+const taskPath = (data) => {
+  if (!data?.taskId) return null;
+  return data.projectId ? `/projects/${data.projectId}/${data.taskId}` : `/tasks/${data.taskId}`;
+};
 
 /** Where a notification leads. Returns a path, or null when it opens something in place. */
 export function destinationOf(notification, { scheduleLink = "/calender" } = {}) {
