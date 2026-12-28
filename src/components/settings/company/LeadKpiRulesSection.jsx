@@ -282,6 +282,8 @@ const LeadKpiRulesSection = () => {
       workEnd: config.workEnd,
       utcOffsetMinutes: Number(config.utcOffsetMinutes),
       workDays: config.workDays,
+      countInLeaderboard: config.countInLeaderboard,
+      leaderboardFrom: config.leaderboardFrom,
       rules: config.rules.map((rule) => ({
         key: rule.key,
         enabled: rule.enabled,
@@ -294,7 +296,7 @@ const LeadKpiRulesSection = () => {
     };
     save.mutate(body, {
       onSuccess: () => toast.success("Lead team rules saved"),
-      onError: (error) => toast.error(error?.response?.data?.message || "Could not save the rules"),
+      onError: (error) => toast.error(error?.message || "Could not save the rules"),
     });
   };
 
@@ -347,7 +349,7 @@ const LeadKpiRulesSection = () => {
           </label>
         </div>
         <div className="mt-4">
-          <p className="text-xs text-gray-500">Working days (penalties are skipped on other days)</p>
+          <p className="text-xs text-gray-500">Working days (penalties are skipped on other days, on company holidays and on approved leave)</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {WEEKDAYS.map((label, day) => (
               <button
@@ -360,6 +362,31 @@ const LeadKpiRulesSection = () => {
               </button>
             ))}
           </div>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-gray-100 pt-4">
+          <label className="flex items-center gap-2 text-xs font-semibold text-gray-600">
+            <Toggle
+              checked={Boolean(config.countInLeaderboard)}
+              onChange={(countInLeaderboard) => set({ countInLeaderboard })}
+              label="Count lead points in the main leaderboard"
+            />
+            Count in the main leaderboard
+          </label>
+          {config.countInLeaderboard && (
+            <label className="flex items-center gap-2 text-xs text-gray-500">
+              from
+              <input
+                type="date"
+                required
+                value={config.leaderboardFrom || ""}
+                onChange={(e) => set({ leaderboardFrom: e.target.value })}
+                className={input}
+              />
+            </label>
+          )}
+          <p className="w-full text-xs text-gray-500">
+            Points and penalties from this day on are added to each person&apos;s daily, weekly and monthly ranking. Earlier days are not changed.
+          </p>
         </div>
       </div>
 

@@ -14,9 +14,11 @@ import {
   Shield,
   UserCheck,
   Megaphone,
+  Phone,
 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { useGetCompany } from "../../api/hooks";
+import { useLeadKpiConfig } from "../../features/leads/api";
 import { splitPerformanceBuckets } from "../../utils/splitPerformanceBuckets";
 
 const DEFAULTS = {
@@ -93,6 +95,12 @@ const ScoringGuideDrawer = ({ isOpen, onClose, performance }) => {
     ...DEFAULTS,
     ...(data?.company?.gamificationSettings || {}),
   };
+
+  const { data: leadConfig } = useLeadKpiConfig(isOpen);
+  const leadRules =
+    leadConfig?.data?.enabled && leadConfig.data.countInLeaderboard
+      ? leadConfig.data.rules.filter((rule) => rule.enabled && rule.points > 0)
+      : [];
 
   if (!isOpen) return null;
 
@@ -288,6 +296,20 @@ const ScoringGuideDrawer = ({ isOpen, onClose, performance }) => {
               loss
             />
           </Section>
+
+          {leadRules.length > 0 && (
+            <Section icon={Phone} tone="text-teal-600 bg-teal-50 border-teal-100" title="If you work on leads (My Calls)">
+              {leadRules.map((rule) => (
+                <RuleRow
+                  key={rule.key}
+                  title={rule.label}
+                  detail={`${rule.description}${rule.dailyCap ? ` Up to ${rule.dailyCap} pts a day.` : ""}`}
+                  value={rule.points}
+                  loss={rule.kind === "debit"}
+                />
+              ))}
+            </Section>
+          )}
 
           {settings.campaignKpiBonusEnabled && (
             <Section

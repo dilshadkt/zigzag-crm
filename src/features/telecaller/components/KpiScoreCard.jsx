@@ -53,6 +53,11 @@ const KpiScoreCard = ({ userId }) => {
                 <span className="font-semibold text-emerald-600">{sign(line.points)}</span>
               </p>
             ))}
+            {missing.filter((line) => line.note).map((line) => (
+              <p key={line.key} className="mt-2 text-amber-700">
+                {line.label}: {line.note}
+              </p>
+            ))}
             {missing.length > 0 && (
               <p className="mt-2 text-slate-400">
                 Still available: {missing.map((line) => line.label.toLowerCase()).join(", ")}.
@@ -61,7 +66,15 @@ const KpiScoreCard = ({ userId }) => {
           </div>
           <div>
             <p className="mb-1.5 font-bold text-rose-600">Lost</p>
-            {day.penalties.length === 0 && <p className="text-slate-400">No penalties today.</p>}
+            {day.penalties.length === 0 && (
+              <p className="text-slate-400">
+                {day.offReason === "leave"
+                  ? "On approved leave, so no penalties."
+                  : day.offReason === "off_day"
+                    ? "Day off, so no penalties."
+                    : "No penalties today."}
+              </p>
+            )}
             {day.penalties.map((line) => (
               <div key={line.key} className="py-0.5">
                 <p className="flex justify-between gap-3 text-slate-700">

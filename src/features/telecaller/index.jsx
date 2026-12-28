@@ -34,7 +34,9 @@ import KpiScoreCard from "./components/KpiScoreCard";
 import CreateLeadTaskModal from "../leadDetails/components/CreateLeadTaskModal";
 import AddLeadModal from "../leads/components/AddLeadModal";
 import LeadInteractionModal from "../leadDetails/components/LeadInteractionModal";
-import ClosingFields from "../leadDetails/components/ClosingFields";
+import CloseLeadModal from "../leads/components/CloseLeadModal";
+import { apiMessage, closingStatusFor } from "../leads/utils/leadClosing";
+import { callLead } from "../dialer/dialerStore";
 import TodaySummary from "./components/TodaySummary";
 import WhatsAppMenu from "./components/WhatsAppMenu";
 import CallQueue from "./components/CallQueue";
@@ -57,11 +59,6 @@ const LEAD_FILTERS = [
   { id: "new", label: "Not contacted" },
   { id: "hot", label: "Hot" },
 ];
-
-const dialHref = (phone) => {
-  if (!phone) return "";
-  return `tel:${String(phone).replace(/[^\d+]/g, "")}`;
-};
 
 const followUpWhen = (value) => {
   if (!value) return "No follow-up set";
@@ -159,79 +156,6 @@ const QuickOutcomes = ({ lead, onQuick, onClose, onTask, disabled, extra }) => (
   </div>
 );
 
-const CloseLeadModal = ({ target, saving, onCancel, onConfirm }) => {
-  const [values, setValues] = useState({});
-  const [note, setNote] = useState("");
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    setValues({});
-    setNote("");
-    setError("");
-  }, [target]);
-
-  if (!target) return null;
-  const won = target.kind === "won";
-
-  const submit = () => {
-    if (!won && !values.lostReason) {
-      setError("Select a reason");
-      return;
-    }
-    if (won && values.dealValue && Number(values.dealValue) < 0) {
-      setError("Deal value cannot be negative");
-      return;
-    }
-    setError("");
-    onConfirm({ ...values, note });
-  };
-
-  return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-900/60 p-0 sm:items-center sm:p-4">
-      <div className="w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl">
-        <h3 className="text-base font-bold text-slate-800">
-          {won ? "Mark as won" : "Mark as lost"} · {target.lead.name || "Lead"}
-        </h3>
-        <div className="mt-4 space-y-3">
-          <ClosingFields
-            kind={target.kind}
-            values={values}
-            onChange={setValues}
-            errors={{ lostReason: error && !won ? error : "", dealValue: error && won ? error : "" }}
-          />
-          <textarea
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder="Note (optional)"
-            className="h-20 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/50 px-4 py-3 text-sm text-slate-700 outline-none focus:border-[#3f8cff]"
-          />
-        </div>
-        <div className="mt-4 flex gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={saving}
-            className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={submit}
-            disabled={saving}
-            className={`flex-1 rounded-xl py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${
-              won ? "bg-emerald-600 hover:bg-emerald-700" : "bg-rose-600 hover:bg-rose-700"
-            }`}
-          >
-            {saving ? "Saving…" : won ? "Confirm won" : "Confirm lost"}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body
-  );
-};
-
 const FollowUpCard = ({ lead, overdue, onOpen, onLog, onQuick, onClose, onTask, busy, agent, conversion, onConvert }) => {
   const phone = lead.phone || lead.contact?.phone;
   return (
@@ -273,13 +197,14 @@ const FollowUpCard = ({ lead, overdue, onOpen, onLog, onQuick, onClose, onTask, 
 
       <div className="mt-2 flex gap-1.5 lg:mt-3 lg:gap-2">
         {phone && (
-          <a
-            href={dialHref(phone)}
+          <button
+            type="button"
+            onClick={() => callLead(lead, phone)}
             className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600 px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700 lg:gap-1.5 lg:px-3 lg:py-2 lg:text-xs"
           >
             <FiPhone className="h-3.5 w-3.5" />
             Call
-          </a>
+          </button>
         )}
         <WhatsAppMenu phone={phone} name={lead.name} agent={agent} />
         <button
@@ -562,7 +487,7 @@ const TelecallerDesk = ({ view = "today" }) => {
           toast.success(`Moved to ${stage.name}`);
           queryClient.invalidateQueries({ queryKey: ["telecallerDesk"] });
         },
-        onError: (error) => toast.error(error?.response?.data?.message || "Could not move the lead"),
+        onError: (error) => toast.error(apiMessage(error, "Could not move the lead")),
       }
     );
   };
@@ -617,35 +542,30 @@ const TelecallerDesk = ({ view = "today" }) => {
       },
       {
         onSuccess: () => toast.success(`Next call: ${format(when, "EEE h:mm a")}`),
-        onError: (error) => toast.error(error?.response?.data?.message || "Could not save"),
+        onError: (error) => toast.error(apiMessage(error, "Could not save")),
       }
     );
   };
 
   const handleCloseRequest = (lead, kind) => {
-    if (!findByCategory(kind === "won" ? "Won" : "Lost")) {
+    if (!closingStatusFor(statuses, kind)) {
       toast.error(`No "${kind === "won" ? "Won" : "Lost"}" status is configured. Add one in Lead Settings.`);
       return;
     }
     setCloseTarget({ lead, kind });
   };
 
-  const confirmClose = ({ dealValue, lostReason, reengageOn, note }) => {
-    const { lead, kind } = closeTarget;
-    const status = findByCategory(kind === "won" ? "Won" : "Lost");
+  const confirmClose = (kind, closing) => {
+    const { lead } = closeTarget;
+    const status = closingStatusFor(statuses, kind);
     logInteraction(
       {
         leadId: lead._id,
         interactionData: {
-          note,
+          ...closing,
+          note: closing.closureNotes,
           statusId: idOf(status),
           isFollowUp: false,
-          ...(kind === "won"
-            ? { dealValue: dealValue ? Number(dealValue) : undefined }
-            : {
-                lostReason,
-                reengageOn: reengageOn ? new Date(reengageOn).toISOString() : null,
-              }),
         },
       },
       {
@@ -671,10 +591,10 @@ const TelecallerDesk = ({ view = "today" }) => {
               { duration: 8000 }
             );
           } else {
-            toast.success("Lead marked as lost");
+            toast.success(kind === "junk" ? "Lead marked as junk" : "Lead marked as lost");
           }
         },
-        onError: (error) => toast.error(error?.response?.data?.message || "Could not save"),
+        onError: (error) => toast.error(apiMessage(error, "Could not save")),
       }
     );
   };
@@ -931,13 +851,14 @@ const TelecallerDesk = ({ view = "today" }) => {
                   </button>
                   <div className="flex shrink-0 items-center gap-1">
                     {lead.phone && (
-                      <a
-                        href={dialHref(lead.phone)}
+                      <button
+                        type="button"
+                        onClick={() => callLead(lead)}
                         aria-label={`Call ${lead.name || "lead"}`}
                         className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white"
                       >
                         <FiPhone className="h-4 w-4" />
-                      </a>
+                      </button>
                     )}
                     <WhatsAppMenu iconOnly phone={lead.phone} name={lead.name} agent={user?.firstName} />
                     <button
@@ -1004,7 +925,7 @@ const TelecallerDesk = ({ view = "today" }) => {
                       </td>
                       <td className="px-5 py-3.5 font-medium text-slate-700" onClick={(event) => event.stopPropagation()}>
                         {lead.phone ? (
-                          <a href={dialHref(lead.phone)} className="text-[#3F8CFF] hover:underline">{lead.phone}</a>
+                          <button type="button" onClick={() => callLead(lead)} aria-label={`Call ${lead.name || "lead"}`} className="text-[#3F8CFF] hover:underline">{lead.phone}</button>
                         ) : "—"}
                       </td>
                       <td className="px-5 py-3.5 text-slate-600">{lead.project?.name || "—"}</td>

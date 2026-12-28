@@ -2,6 +2,7 @@ import CustomSelect from "./CustomSelect";
 import { FIELD_TYPES, RULE_OPERATORS, isMandatoryField } from "../constants";
 import { FiPlus, FiTrash2, FiLock, FiMenu, FiGitBranch, FiX, FiChevronDown, FiChevronUp } from "react-icons/fi";
 import { useState } from "react";
+import { LEAD_SECTIONS, sectionOf } from "../../leads/utils/leadSections";
 import {
   DndContext,
   closestCenter,
@@ -331,6 +332,21 @@ const SortableFieldItem = ({
                   </span>
                 )}
               </span>
+            </label>
+            <label className="ml-auto flex items-center gap-1.5 text-[11px] font-bold text-slate-500">
+              Section
+              <select
+                value={sectionOf(field)}
+                disabled={isMandatory}
+                onChange={(event) => onUpdateField(field.id, { section: event.target.value })}
+                className="h-7 rounded-lg border border-slate-200 bg-white px-1.5 text-[11px] font-semibold text-slate-700 disabled:opacity-60"
+              >
+                {LEAD_SECTIONS.map((section) => (
+                  <option key={section.id} value={section.id}>
+                    {section.title}
+                  </option>
+                ))}
+              </select>
             </label>
             <div className="flex items-center gap-1">
               <button

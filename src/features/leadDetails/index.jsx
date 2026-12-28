@@ -10,6 +10,8 @@ import LeadFollowUpHistory from "./components/LeadFollowUpHistory";
 import LeadActivityPanel from "./components/LeadActivityPanel";
 import LeadQuickActions from "./components/LeadQuickActions";
 import { useUploadLeadAttachment, useGetLeadActivities, useLogLeadActivity, useLogLeadInteraction, useAddLeadNote, useUpdateLead, useGetLeadStatuses, useUpdateLeadNote, useDeleteLeadNote, useGetLeadNotes } from "../leads/api";
+import { callLead } from "../dialer/dialerStore";
+import { apiMessage } from "../leads/utils/leadClosing";
 import LeadInteractionModal from "./components/LeadInteractionModal";
 import CreateLeadTaskModal from "./components/CreateLeadTaskModal";
 import LeadTasks from "./components/LeadTasks";
@@ -159,32 +161,8 @@ const LeadDetailsFeature = ({ lead, onBack, isClient = false }) => {
     }
   };
 
-  const handleCallClick = () => {
-    if (!leadId) return;
-
-    setInteractionType("call");
-    setHasPendingInteraction(true);
-    // Persist immediately in case of refresh during the call
-    localStorage.setItem(`pending_interaction_${leadId}`, JSON.stringify({ type: 'call' }));
-
-    logActivity(
-      {
-        leadId,
-        type: "call_made",
-        title: "Call Initiated",
-        description: `Call initiated to ${phoneNumber}`,
-        metadata: { phoneNumber },
-      },
-      {
-        onSuccess: () => {
-          console.log("Call activity logged");
-        },
-        onError: (err) => {
-          console.error("Failed to log call activity", err);
-        },
-      }
-    );
-  };
+  // The dial pad times the call and asks for the remark afterwards
+  const handleCallClick = () => callLead(lead, phoneNumber);
 
   const handleWhatsappClick = () => {
     if (!leadId) return;
@@ -234,7 +212,7 @@ const LeadDetailsFeature = ({ lead, onBack, isClient = false }) => {
           localStorage.removeItem(`pending_interaction_${leadId}`);
         },
         onError: (err) => {
-          toast.error(err.response?.data?.message || "Failed to save interaction");
+          toast.error(apiMessage(err, "Failed to save interaction"));
         }
       }
     );
@@ -381,15 +359,15 @@ const LeadDetailsFeature = ({ lead, onBack, isClient = false }) => {
           </a>
 
           {/* Call Button */}
-          <a
-            href={`tel:${phoneNumber}`}
+          <button
+            type="button"
             onClick={handleCallClick}
             className="w-14 h-14 bg-[#3f8cff] text-white rounded-full 
             shadow-lg flex items-center justify-center hover:bg-[#2f6bff] transition-colors"
             aria-label="Call Lead"
           >
             <FiPhone size={24} />
-          </a>
+          </button>
 
           {/* Follow-up Button */}
           <button

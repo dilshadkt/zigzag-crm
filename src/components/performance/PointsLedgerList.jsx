@@ -12,6 +12,7 @@ import {
   CalendarCheck,
   Zap,
   Pencil,
+  Phone,
   Trash2,
 } from "lucide-react";
 
@@ -45,6 +46,18 @@ const CATEGORY_META = {
     icon: AlertCircle,
     earnedClass: "bg-orange-50 border-orange-200 text-orange-600",
     lostClass: "bg-orange-50 border-orange-200 text-orange-600",
+  },
+  lead: {
+    label: "Leads & Calls",
+    icon: Phone,
+    earnedClass: "bg-teal-50 border-teal-200 text-teal-600",
+    lostClass: "bg-teal-50 border-teal-200 text-teal-600",
+  },
+  lead_penalty: {
+    label: "Leads & Calls",
+    icon: Phone,
+    earnedClass: "bg-red-50 border-red-200 text-red-600",
+    lostClass: "bg-red-50 border-red-200 text-red-600",
   },
   bonus: {
     label: "Bonus",

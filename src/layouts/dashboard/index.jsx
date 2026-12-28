@@ -8,6 +8,7 @@ import AttendanceModal from "../../components/header/components/AttendanceModal"
 import GlobalNudges from "../../components/shared/GlobalNudges";
 import GlobalCreateFab from "../../components/shared/GlobalCreateFab";
 import PageSuspense from "../../components/shared/PageSuspense";
+import Dialer from "../../features/dialer/Dialer";
 import { SupportReporterProvider } from "../../features/support/ReporterContext";
 
 const DashboardLayout = () => {
@@ -73,6 +74,8 @@ const DashboardLayout = () => {
       <GlobalNudges />
       {/* Global mobile create hub */}
       {!isClient && <GlobalCreateFab />}
+      {/* Dial pad on the lead screens; an open call follows the user everywhere */}
+      {!isClient && <Dialer />}
     </main>
     </SupportReporterProvider>
   );

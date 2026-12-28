@@ -1,3 +1,4 @@
+import { callLead } from "../../features/dialer/dialerStore";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import {
     useGetLeadStats,
@@ -221,9 +222,10 @@ const LeadDashboardPage = ({ viewMode = 'all', onNavigateToLeads, branchFilter, 
         handleNavigate(`/leads/${leadId}`);
     };
 
-    const handleCall = (e, phone) => {
+    const handleCall = (e, lead) => {
+        const phone = lead.contact?.phone;
         e.stopPropagation();
-        if (phone) window.location.href = `tel:${phone}`;
+        if (phone) callLead(lead, phone);
         else toast.error("Phone number not available");
     };
 
@@ -1074,7 +1076,7 @@ const ActionableListsContent = ({ stats, navigate, onLeadClick, handleCall, hand
                                 key={lead._id}
                                 lead={lead}
                                 onClick={() => onLeadClick(lead._id)}
-                                onCall={(e) => handleCall(e, lead.contact?.phone)}
+                                onCall={(e) => handleCall(e, lead)}
                                 onMail={(e) => handleEmail(e, lead.contact?.email)}
                                 tag="Hot"
                                 tagColor="bg-orange-50 text-orange-600"
@@ -1107,7 +1109,7 @@ const ActionableListsContent = ({ stats, navigate, onLeadClick, handleCall, hand
                                 key={lead._id}
                                 lead={lead}
                                 onClick={() => onLeadClick(lead._id)}
-                                onCall={(e) => handleCall(e, lead.contact?.phone)}
+                                onCall={(e) => handleCall(e, lead)}
                                 onMail={(e) => handleEmail(e, lead.contact?.email)}
                                 time={new Date(lead.scheduled).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                             />
@@ -1133,7 +1135,7 @@ const ActionableListsContent = ({ stats, navigate, onLeadClick, handleCall, hand
                                 key={lead._id}
                                 lead={lead}
                                 onClick={() => onLeadClick(lead._id)}
-                                onCall={(e) => handleCall(e, lead.contact?.phone)}
+                                onCall={(e) => handleCall(e, lead)}
                                 onMail={(e) => handleEmail(e, lead.contact?.email)}
                                 time={new Date(lead.scheduled).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                             />
@@ -1165,7 +1167,7 @@ const ActionableListsContent = ({ stats, navigate, onLeadClick, handleCall, hand
                                 key={lead._id}
                                 lead={lead}
                                 onClick={() => onLeadClick(lead._id)}
-                                onCall={(e) => handleCall(e, lead.contact?.phone)}
+                                onCall={(e) => handleCall(e, lead)}
                                 onMail={(e) => handleEmail(e, lead.contact?.email)}
                                 tag="Cold"
                                 tagColor="bg-slate-50 text-slate-500"
@@ -1195,7 +1197,7 @@ const ActionableListsContent = ({ stats, navigate, onLeadClick, handleCall, hand
                                 key={lead._id}
                                 lead={lead}
                                 onClick={() => onLeadClick(lead._id)}
-                                onCall={(e) => handleCall(e, lead.contact?.phone)}
+                                onCall={(e) => handleCall(e, lead)}
                                 onMail={(e) => handleEmail(e, lead.contact?.email)}
                             />
                         ))}

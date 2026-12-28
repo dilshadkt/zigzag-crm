@@ -1,6 +1,6 @@
 import React from "react";
 import { format } from "date-fns";
-import { FiMessageCircle, FiCalendar, FiCheckCircle } from "react-icons/fi";
+import { FiMessageCircle, FiCalendar, FiCheckCircle, FiPhone } from "react-icons/fi";
 
 const LeadFollowUpHistory = ({ activities, isLoading, followUpCount }) => {
   const followUpLogs = (activities || []).filter(
@@ -80,6 +80,18 @@ const LeadFollowUpHistory = ({ activities, isLoading, followUpCount }) => {
                       </div>
                     )}
                     
+                    {meta.talkSeconds !== undefined && (
+                      <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
+                        <FiPhone className="w-2.5 h-2.5" />
+                        {meta.outcome === "no_answer"
+                          ? "No answer"
+                          : `${meta.callSource === "dialpad" ? "" : "About "}${Math.floor(meta.talkSeconds / 60)}m ${meta.talkSeconds % 60}s`}
+                      </div>
+                    )}
+                    {meta.lostReason && (
+                      <span className="text-[10px] font-semibold text-rose-600">{meta.lostReason}</span>
+                    )}
+
                     {meta.nextFollowUp && (
                       <div className="flex items-center gap-1.5 text-[10px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded border border-amber-100">
                         <FiCalendar className="w-2.5 h-2.5" />

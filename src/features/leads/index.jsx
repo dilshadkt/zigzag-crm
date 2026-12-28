@@ -19,6 +19,8 @@ import LeadsFilterDrawer from "./components/LeadsFilterDrawer";
 import LeadsDashboard from "./components/LeadsDashboard";
 import SearchableDropdown from "../../components/shared/dropdown/SearchableDropdown";
 import { useLeadsData } from "./hooks/useLeadsData";
+import CloseLeadModal from "./components/CloseLeadModal";
+import { apiMessage, closeKindOf, closingStatusFor, isClosingStatus, statusIdOf } from "./utils/leadClosing";
 import { useCreateLead, useUpdateLead, useDeleteLead, useGetLeadStats, useGetLeads, useBulkUpdateLeads, useBulkDeleteLeads } from "./api";
 import { useSyncAllCampaignLeads } from "../../api/campaignDetails";
 import { useCompanyActiveProjects, useGetAllEmployees } from "../../api/hooks";
@@ -292,6 +294,7 @@ const LeadsFeature = ({
 
   // Mutations
   const updateLeadMutation = useUpdateLead();
+  const [closeTarget, setCloseTarget] = useState(null);
   const deleteLeadMutation = useDeleteLead();
   const bulkUpdateMutation = useBulkUpdateLeads();
   const bulkDeleteMutation = useBulkDeleteLeads();
@@ -919,7 +922,12 @@ const LeadsFeature = ({
     toast.success("Lead URL copied to clipboard");
   };
 
-  const handleStatusChange = async (lead, statusId) => {
+  const handleStatusChange = async (lead, statusId, rowStatuses = statuses) => {
+    const nextStatus = (rowStatuses || []).find((status) => statusIdOf(status) === String(statusId));
+    if (isClosingStatus(nextStatus) && statusIdOf(lead.status) !== String(statusId)) {
+      setCloseTarget({ lead, kind: closeKindOf(null, nextStatus), status: nextStatus, statuses: rowStatuses });
+      return;
+    }
     try {
       const leadId = lead._id || lead.id;
       await updateLeadMutation.mutateAsync({
@@ -930,7 +938,24 @@ const LeadsFeature = ({
       refetchLeads();
       queryClient.invalidateQueries(["leads"]);
     } catch (error) {
-      toast.error(error?.response?.data?.message || "Failed to update status");
+      toast.error(apiMessage(error, "Failed to update status"));
+    }
+  };
+
+  const handleCloseConfirm = async (kind, closing) => {
+    const { lead, kind: asked, status, statuses: choices } = closeTarget;
+    // Keep the stage that was picked unless Lost was switched to Junk (or back) in the form
+    const target = kind === asked ? status : closingStatusFor(choices, kind) || status;
+    try {
+      await updateLeadMutation.mutateAsync({
+        leadId: lead._id || lead.id,
+        leadData: { status: statusIdOf(target), ...closing },
+      });
+      toast.success("Lead closed");
+      setCloseTarget(null);
+      refetchLeads();
+    } catch (error) {
+      toast.error(apiMessage(error, "Failed to close the lead"));
     }
   };
 
@@ -1659,6 +1684,13 @@ const LeadsFeature = ({
         projectId={projectId}
         branches={actualBranches}
         defaultBranch={branchFilter}
+      />
+
+      <CloseLeadModal
+        target={closeTarget}
+        saving={updateLeadMutation.isPending}
+        onCancel={() => setCloseTarget(null)}
+        onConfirm={handleCloseConfirm}
       />
 
       <AssignLeadModal

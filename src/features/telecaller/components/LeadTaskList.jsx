@@ -1,3 +1,4 @@
+import { callLead } from "../../dialer/dialerStore";
 import { format } from "date-fns";
 import { toast } from "react-hot-toast";
 import { FiCheckCircle, FiCircle, FiExternalLink, FiPhone } from "react-icons/fi";
@@ -106,10 +107,10 @@ const LeadTaskList = ({ tasks, showDone, onToggleDone, loading, onOpenLead, onOp
                     {task.leadName}
                   </button>
                   {task.leadPhone && (
-                    <a href={`tel:${String(task.leadPhone).replace(/[^\d+]/g, "")}`} className="ml-2 inline-flex items-center gap-1 text-emerald-700">
+                    <button type="button" onClick={() => callLead({ _id: task.leadId, name: task.leadName, phone: task.leadPhone })} className="ml-2 inline-flex items-center gap-1 text-emerald-700">
                       <FiPhone className="h-3 w-3" />
                       {task.leadPhone}
-                    </a>
+                    </button>
                   )}
                 </p>
               </div>

@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { FiX } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
-import DynamicLeadForm from "./DynamicLeadForm";
+import LeadSectionedForm, { firstSectionWithError, validateLeadForm } from "./LeadSectionedForm";
+import { LEAD_SECTIONS, buildSections, standardPayload } from "../utils/leadSections";
+import { apiMessage, closingPayload, closingStatusFor, statusIdOf } from "../utils/leadClosing";
 import apiClient from "../../../api/client";
 import {
   useGetLeadFormConfig,
@@ -15,6 +17,10 @@ const AddLeadModal = ({ isOpen, onClose, onSuccess, projectId, branches = [], de
   const [formValues, setFormValues] = useState({});
   const [errors, setErrors] = useState({});
   const [duplicateLead, setDuplicateLead] = useState(null);
+  const [section, setSection] = useState("basic");
+  const [stage, setStage] = useState("");
+  const [closeKind, setCloseKind] = useState("");
+  const [closing, setClosing] = useState({});
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -37,7 +43,7 @@ const AddLeadModal = ({ isOpen, onClose, onSuccess, projectId, branches = [], de
   const { data: formConfigData, isLoading: formConfigLoading } =
     useGetLeadFormConfig(activeProjectId);
   const { data: statusesData } = useGetLeadStatuses(activeProjectId);
-  const { mutate: createLead, isLoading: isSubmitting } = useCreateLead();
+  const { mutate: createLead, isPending: isSubmitting } = useCreateLead();
 
   useEffect(() => {
     if (isOpen) {
@@ -47,6 +53,10 @@ const AddLeadModal = ({ isOpen, onClose, onSuccess, projectId, branches = [], de
       });
       setErrors({});
       setDuplicateLead(null);
+      setSection("basic");
+      setStage("");
+      setCloseKind("");
+      setClosing({});
     }
   }, [isOpen, projectId, defaultBranch, user?.branchName]);
 
@@ -101,72 +111,55 @@ const AddLeadModal = ({ isOpen, onClose, onSuccess, projectId, branches = [], de
     });
   }, [formConfigData?.data?.fields]);
 
-  // Check for duplicate phone number
-  useEffect(() => {
-    const phoneField = formFields.find(f => 
-      String(f.key).toLowerCase().includes("phone") || 
+  // Warn early about a number this client already has. The API makes the same check on save.
+  const phoneField = formFields.find(
+    (f) =>
+      String(f.key).toLowerCase().includes("phone") ||
       String(f.label).toLowerCase().includes("phone") ||
       f.type === "tel"
-    );
-    const phone = phoneField ? formValues[phoneField.id] : formValues.system_phone;
-
-    if (phone && String(phone).trim().length >= 4) {
-      const timer = setTimeout(async () => {
-        try {
-          const res = await apiClient.get("/leads", { params: { search: phone, limit: 100 } });
-          const matches = res.data?.data || [];
-          const exactMatch = matches.find(lead => 
-            lead.contact?.phone === phone || lead.phone === phone ||
-            String(lead.contact?.phone || "").includes(phone) || String(lead.phone || "").includes(phone)
-          );
-          if (exactMatch) {
-            setDuplicateLead(exactMatch);
-          } else {
-            setDuplicateLead(null);
-          }
-        } catch (err) {
-          console.error("Error checking for duplicate lead:", err);
-        }
-      }, 500);
-      return () => clearTimeout(timer);
-    } else {
-      setDuplicateLead(null);
-    }
-  }, [formValues, formFields]);
+  );
+  const phoneDigits = String(formValues[phoneField?.id || "system_phone"] || "")
+    .replace(/\D/g, "")
+    .slice(-10);
+  useEffect(() => {
+    setDuplicateLead(null);
+    if (!isOpen || phoneDigits.length < 7) return undefined;
+    let current = true;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await apiClient.get("/leads", { params: { search: phoneDigits, limit: 100 } });
+        const match = (res.data?.data || []).find(
+          (lead) =>
+            String(lead.contact?.phone || lead.phone || "").replace(/\D/g, "").slice(-10) === phoneDigits &&
+            String(lead.project?._id || lead.project || "") === String(activeProjectId || "")
+        );
+        if (current && match) setDuplicateLead(match);
+      } catch (err) {
+        console.error("Error checking for duplicate lead:", err);
+      }
+    }, 500);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [phoneDigits, activeProjectId, isOpen]);
 
   const statuses = statusesData?.data || [];
   const isLoading = formConfigLoading;
 
+  const sections = useMemo(() => buildSections(formFields), [formFields]);
+  // The API refuses a number this client already has, unless the person chooses to add it anyway
+  const [allowDuplicate, setAllowDuplicate] = useState(false);
+  useEffect(() => setAllowDuplicate(false), [duplicateLead?._id, isOpen]);
+
   const validateForm = () => {
-    const newErrors = {};
-
-    formFields.forEach((field) => {
-      const value = formValues[field.id]; // Values keyed by ID in frontend state
-
-      // Check required fields
-      if (field.required) {
-        if (value === undefined || value === null || value === "" || (field.type === "checkbox" && !value)) {
-          newErrors[field.id] = `${field.label} is required`;
-          return;
-        }
-      }
-
-      // Validate email format
-      if (value && field.type === "email") {
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-          newErrors[field.id] = "Enter a valid email address";
-        }
-      }
-
-      // Validate number format
-      if (value && field.type === "number") {
-        if (isNaN(Number(value))) {
-          newErrors[field.id] = "Must be a valid number";
-        }
-      }
-    });
-
+    const newErrors = validateLeadForm(sections, formValues, closeKind, closing);
+    if (closeKind && !closingStatusFor(statuses, closeKind)) {
+      newErrors.submit = `No "${closeKind === "won" ? "Won" : "Lost"}" stage is set up. Add one in Lead Settings.`;
+    }
     setErrors(newErrors);
+    const problem = firstSectionWithError(sections, newErrors);
+    if (problem) setSection(problem);
     return Object.keys(newErrors).length === 0;
   };
 
@@ -186,6 +179,9 @@ const AddLeadModal = ({ isOpen, onClose, onSuccess, projectId, branches = [], de
     };
 
     const customFields = {};
+
+    const { address, scheduled, ...standard } = standardPayload(sections, formValues);
+    if (address) contact.address = address;
 
     formFields.forEach((field) => {
       const fieldId = String(field.id); // Frontend ID
@@ -227,7 +223,7 @@ const AddLeadModal = ({ isOpen, onClose, onSuccess, projectId, branches = [], de
     });
 
     // Get default status if status not provided
-    let statusId = formValues.status;
+    let statusId = closeKind ? statusIdOf(closingStatusFor(statuses, closeKind)) : stage;
     if (!statusId && statuses.length > 0) {
       const defaultStatus = statuses.find((s) => s.isDefault);
       statusId = defaultStatus?._id || statuses[0]?._id;
@@ -236,11 +232,12 @@ const AddLeadModal = ({ isOpen, onClose, onSuccess, projectId, branches = [], de
     const leadData = {
       contact,
       status: statusId,
-      source: formValues.source || "Manual Entry",
+      source: "Manual Entry",
+      ...standard,
+      scheduled: closeKind ? null : scheduled,
+      ...(closeKind ? closingPayload(closeKind, closing) : {}),
+      ...(allowDuplicate ? { allowDuplicate: true } : {}),
       customFields: { ...customFields, branch: formValues.branch || "" },
-      services: formValues.services || "",
-      budget: formValues.budget ? Number(formValues.budget) : undefined,
-      notes: formValues.notes || "",
       project: formValues.project || null,
       branch: formValues.branch || "",
     };
@@ -254,11 +251,8 @@ const AddLeadModal = ({ isOpen, onClose, onSuccess, projectId, branches = [], de
       },
       onError: (error) => {
         console.error("Error creating lead:", error);
-        setErrors({
-          submit:
-            error.response?.data?.message ||
-            "Failed to create lead. Please try again.",
-        });
+        if (error?.code === "DUPLICATE_LEAD") setDuplicateLead(error.duplicate);
+        setErrors({ submit: apiMessage(error, "Failed to create lead. Please try again.") });
       },
     });
   };
@@ -315,67 +309,78 @@ const AddLeadModal = ({ isOpen, onClose, onSuccess, projectId, branches = [], de
             <div className="text-sm text-slate-500">Loading form...</div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {!projectId && (
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Client (Project)
-                </label>
-                <select
-                  value={formValues.project}
-                  onChange={(e) => handleFormValueChange(prev => ({ ...prev, project: e.target.value }))}
-                  className="w-full h-11 px-4 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#3f8cff]/10 focus:border-[#3f8cff] transition-all text-sm appearance-none bg-no-repeat bg-[right_1rem_center] bg-[length:1rem]"
-                  style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")` }}
-                >
-                  <option value="">Select a client</option>
-                  {projects?.map((project) => (
-                    <option key={project._id} value={project._id}>
-                      {project.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {(user?.branchName || defaultBranch) ? (
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Branch
-                </label>
-                <input
-                  type="text"
-                  value={formValues.branch || user?.branchName || defaultBranch}
-                  readOnly
-                  className="w-full h-11 px-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 text-sm cursor-not-allowed focus:outline-none"
-                />
-              </div>
-            ) : activeBranches && activeBranches.length > 0 && (
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Branch
-                </label>
-                <select
-                  value={formValues.branch || ""}
-                  onChange={(e) => handleFormValueChange(prev => ({ ...prev, branch: e.target.value }))}
-                  className="w-full h-11 px-4 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#3f8cff]/10 focus:border-[#3f8cff] transition-all text-sm appearance-none bg-no-repeat bg-[right_1rem_center] bg-[length:1rem] bg-white"
-                  style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")` }}
-                >
-                  <option value="">Select a branch (All Branches)</option>
-                  {activeBranches.map((b) => (
-                    <option key={b.id || b.name} value={b.name}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            <DynamicLeadForm
-              fields={formFields}
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <LeadSectionedForm
+              sections={sections}
+              active={section}
+              onActiveChange={setSection}
               values={formValues}
               onChange={handleFormValueChange}
               errors={errors}
               statuses={statuses}
+              stage={stage || statusIdOf(statuses.find((s) => s.isDefault) || statuses[0])}
+              onStageChange={setStage}
+              closeKind={closeKind}
+              onCloseKindChange={setCloseKind}
+              closing={closing}
+              onClosingChange={setClosing}
+              basicExtra={
+                <>
+                  {!projectId && (
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                        Client (Project)
+                      </label>
+                      <select
+                        value={formValues.project}
+                        onChange={(e) => handleFormValueChange(prev => ({ ...prev, project: e.target.value }))}
+                        className="w-full h-11 px-4 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#3f8cff]/10 focus:border-[#3f8cff] transition-all text-sm appearance-none bg-no-repeat bg-[right_1rem_center] bg-[length:1rem]"
+                        style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")` }}
+                      >
+                        <option value="">Select a client</option>
+                        {projects?.map((project) => (
+                          <option key={project._id} value={project._id}>
+                            {project.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {(user?.branchName || defaultBranch) ? (
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                        Branch
+                      </label>
+                      <input
+                        type="text"
+                        value={formValues.branch || user?.branchName || defaultBranch}
+                        readOnly
+                        className="w-full h-11 px-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 text-sm cursor-not-allowed focus:outline-none"
+                      />
+                    </div>
+                  ) : activeBranches && activeBranches.length > 0 && (
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                        Branch
+                      </label>
+                      <select
+                        value={formValues.branch || ""}
+                        onChange={(e) => handleFormValueChange(prev => ({ ...prev, branch: e.target.value }))}
+                        className="w-full h-11 px-4 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#3f8cff]/10 focus:border-[#3f8cff] transition-all text-sm appearance-none bg-no-repeat bg-[right_1rem_center] bg-[length:1rem] bg-white"
+                        style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")` }}
+                      >
+                        <option value="">Select a branch (All Branches)</option>
+                        {activeBranches.map((b) => (
+                          <option key={b.id || b.name} value={b.name}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </>
+              }
             />
 
             {duplicateLead && (
@@ -399,6 +404,14 @@ const AddLeadModal = ({ isOpen, onClose, onSuccess, projectId, branches = [], de
                   <p><strong>Status:</strong> {duplicateLead.status?.name || duplicateLead.statusName || "New"}</p>
                   <p><strong>Company:</strong> {duplicateLead.contact?.company || duplicateLead.companyName || "N/A"}</p>
                 </div>
+                <label className="mt-2 flex items-center gap-2 font-semibold text-amber-800">
+                  <input
+                    type="checkbox"
+                    checked={allowDuplicate}
+                    onChange={(e) => setAllowDuplicate(e.target.checked)}
+                  />
+                  This is a different enquiry, add it anyway
+                </label>
               </div>
             )}
 
@@ -417,6 +430,15 @@ const AddLeadModal = ({ isOpen, onClose, onSuccess, projectId, branches = [], de
               >
                 Cancel
               </button>
+              {section !== "closing" && (
+                <button
+                  type="button"
+                  onClick={() => setSection(LEAD_SECTIONS[LEAD_SECTIONS.findIndex((s) => s.id === section) + 1].id)}
+                  className="flex-1 h-11 rounded-full border border-[#3f8cff] text-sm font-semibold text-[#3f8cff] hover:bg-blue-50 transition-colors"
+                >
+                  Next
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={isSubmitting}

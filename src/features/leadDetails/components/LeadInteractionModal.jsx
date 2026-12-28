@@ -159,6 +159,7 @@ const LeadInteractionModal = ({
       interactionIssues.scheduledDate = "Pick a date and time for the next follow-up";
     }
     if (lost && !closing.lostReason) interactionIssues.lostReason = "Select a reason";
+    if ((won || lost) && !note.trim()) interactionIssues.note = "Closure notes are required to close a lead";
     if (won && closing.dealValue && Number(closing.dealValue) < 0) {
       interactionIssues.dealValue = "Deal value cannot be negative";
     }
@@ -292,13 +293,16 @@ const LeadInteractionModal = ({
               <h4 className="font-semibold text-slate-800 pb-2 border-b border-slate-100">Interaction Log</h4>
               
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-3">Add Note</label>
+                <label className="block text-sm font-bold text-slate-700 mb-3">
+                  {closingKind ? "Closure notes *" : "Add Note"}
+                </label>
                 <textarea
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder={getPlaceholder()}
                   className="w-full px-4 py-4 rounded-2xl border border-slate-200 focus:ring-4 focus:ring-[#3f8cff]/10 focus:border-[#3f8cff] outline-none transition-all resize-none h-32 text-slate-600 bg-slate-50/50"
                 />
+                {interactionErrors.note && <p className="mt-1 text-xs text-red-500">{interactionErrors.note}</p>}
               </div>
 
               <div>
@@ -366,6 +370,7 @@ const LeadInteractionModal = ({
                   values={closing}
                   onChange={setClosing}
                   errors={interactionErrors}
+                  showNotes={false}
                 />
               )}
 

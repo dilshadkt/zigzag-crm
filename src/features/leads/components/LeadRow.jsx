@@ -1,3 +1,4 @@
+import { callLead } from "../../dialer/dialerStore";
 import React, { useState, useRef, useEffect, memo } from "react";
 import { FiMoreVertical, FiClock } from "react-icons/fi";
 import { FaFacebook, FaWhatsapp, FaInstagram } from "react-icons/fa";
@@ -231,7 +232,7 @@ const columnRenderers = {
         <StatusDropdown
           status={lead.status || "Unknown"}
           statuses={statuses}
-          onStatusChange={(statusId) => onStatusChange(lead, statusId)}
+          onStatusChange={(statusId) => onStatusChange(lead, statusId, statuses)}
         />
       );
     }
@@ -249,12 +250,40 @@ const columnRenderers = {
   ),
   phone: (lead) => (
     <div className="text-[13px] text-slate-600">
-      {lead.phone || lead.contact?.phone || "—"}
+      {lead.phone || lead.contact?.phone ? (
+        <button
+          type="button"
+          title="Call"
+          onClick={(event) => {
+            event.stopPropagation();
+            callLead(lead);
+          }}
+          className="hover:text-[#3f8cff] hover:underline"
+        >
+          {lead.phone || lead.contact?.phone}
+        </button>
+      ) : (
+        "—"
+      )}
     </div>
   ),
   "contact.phone": (lead) => (
     <div className="text-[13px] text-slate-600">
-      {lead.phone || lead.contact?.phone || "—"}
+      {lead.phone || lead.contact?.phone ? (
+        <button
+          type="button"
+          title="Call"
+          onClick={(event) => {
+            event.stopPropagation();
+            callLead(lead);
+          }}
+          className="hover:text-[#3f8cff] hover:underline"
+        >
+          {lead.phone || lead.contact?.phone}
+        </button>
+      ) : (
+        "—"
+      )}
     </div>
   ),
   owner: (lead) => <OwnerCell owner={lead.owner} clientOwner={lead.clientOwner} />,

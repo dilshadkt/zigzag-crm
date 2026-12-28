@@ -25,9 +25,6 @@ const LeadQuickActions = ({ onCall, onWhatsapp, onEmail, onNotes, onFollowup, on
       icon: FiPhone,
       onClick: () => {
         if (onCall) onCall();
-        if (phoneNumber) {
-          window.location.href = `tel:${phoneNumber}`;
-        }
       }
     },
     { 

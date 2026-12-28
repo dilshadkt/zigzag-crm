@@ -4,7 +4,10 @@ import { FiEdit2, FiSave, FiX, FiLink } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
 import LeadFieldMapModal from "./LeadFieldMapModal";
 import LeadStatusBadge from "../../leads/components/LeadStatusBadge";
-import DynamicLeadForm from "../../leads/components/DynamicLeadForm";
+import LeadSectionedForm, { firstSectionWithError, validateLeadForm } from "../../leads/components/LeadSectionedForm";
+import CloseLeadModal from "../../leads/components/CloseLeadModal";
+import { buildSections, standardPayload, standardValues, toLocalInput } from "../../leads/utils/leadSections";
+import { apiMessage, closeKindOf, closingPayload, closingStatusFor, isClosingStatus, statusIdOf } from "../../leads/utils/leadClosing";
 import { mapLeadDataToFormValue } from "../../../utils/leadFormUtils";
 import StatusDropdown from "../../leads/components/StatusDropdown";
 import { toast } from "react-hot-toast";
@@ -58,6 +61,11 @@ const LeadOverviewSection = ({ lead, isClient = false }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [formValues, setFormValues] = useState({});
   const [errors, setErrors] = useState({});
+  const [section, setSection] = useState("basic");
+  const [stage, setStage] = useState("");
+  const [closeKind, setCloseKind] = useState("");
+  const [closing, setClosing] = useState({});
+  const [closeTarget, setCloseTarget] = useState(null);
   const [quickNoteText, setQuickNoteText] = useState("");
   const [mappingModal, setMappingModal] = useState({
     isOpen: false,
@@ -133,30 +141,40 @@ const LeadOverviewSection = ({ lead, isClient = false }) => {
   const { data: statusesData, isLoading: isLoadingStatuses } =
     useGetLeadStatuses(projectId);
 
-  const { mutate: updateLead, isLoading: isUpdating } = useUpdateLead();
+  const { mutate: updateLead, isPending: isUpdating } = useUpdateLead();
 
   // Handle status change from dropdown
   const handleStatusChange = useCallback(
-    (statusId) => {
+    (statusId, closingDetails) => {
+      const nextStatus = (statusesData?.data || []).find((status) => statusIdOf(status) === String(statusId));
+      if (!closingDetails && isClosingStatus(nextStatus) && statusIdOf(lead.status) !== String(statusId)) {
+        setCloseTarget({ lead, kind: closeKindOf(null, nextStatus), status: nextStatus });
+        return;
+      }
       updateLead(
         {
           leadId: lead.id || lead._id,
-          leadData: { status: statusId },
+          leadData: { status: statusId, ...closingDetails },
         },
         {
           onSuccess: () => {
             toast.success("Lead status updated successfully");
+            setCloseTarget(null);
           },
           onError: (error) => {
-            toast.error(
-              error?.response?.data?.message || "Failed to update status"
-            );
+            toast.error(apiMessage(error, "Failed to update status"));
           },
         }
       );
     },
-    [lead, updateLead]
+    [lead, updateLead, statusesData]
   );
+
+  const handleCloseConfirm = (kind, details) => {
+    const { kind: asked, status } = closeTarget;
+    const target = kind === asked ? status : closingStatusFor(statusesData?.data, kind) || status;
+    handleStatusChange(statusIdOf(target), details);
+  };
 
   // Stable handler for form value changes (same pattern as AddLeadModal)
   const handleFormValueChange = useCallback((updater) => {
@@ -288,6 +306,20 @@ const LeadOverviewSection = ({ lead, isClient = false }) => {
   }, [formConfigData?.data?.fields, branches]);
 
   const statuses = useMemo(() => statusesData?.data || [], [statusesData]);
+  const sections = useMemo(() => buildSections(formFields), [formFields]);
+
+  // How the lead is closed now, to tell whether the edit form changed it
+  const currentStatus = statuses.find((status) => statusIdOf(status) === statusIdOf(lead.status)) || lead.status;
+  const savedKind = closeKindOf(lead, currentStatus);
+  const savedClosing = useMemo(
+    () => ({
+      lostReason: lead.lostReason || undefined,
+      closureNotes: lead.closureNotes || "",
+      dealValue: lead.dealValue ?? "",
+      reengageOn: toLocalInput(savedKind === "lost" ? lead.scheduled : null),
+    }),
+    [lead, savedKind]
+  );
 
   // Initialize form values from lead data when entering edit mode
   useEffect(() => {
@@ -321,8 +353,12 @@ const LeadOverviewSection = ({ lead, isClient = false }) => {
           value !== null && value !== undefined ? String(value) : "";
       });
 
-      setFormValues(initialValues);
+      setFormValues({ ...initialValues, ...standardValues(lead) });
       setErrors({});
+      setSection("basic");
+      setStage(savedKind ? "" : statusIdOf(lead.status));
+      setCloseKind(savedKind);
+      setClosing(savedClosing);
 
       // Debug log
       console.log("Edit mode initialized:", {
@@ -339,32 +375,42 @@ const LeadOverviewSection = ({ lead, isClient = false }) => {
       setFormValues(prev => Object.keys(prev).length === 0 ? prev : {});
       setErrors(prev => Object.keys(prev).length === 0 ? prev : {});
     }
-  }, [isEditing, formFields, lead, contact]);
+  }, [isEditing, formFields, lead, contact, savedKind, savedClosing]);
 
   const handleSave = () => {
-    // Validate form
-    const newErrors = {};
-    formFields.forEach((field) => {
-      if (field.required) {
-        const value = formValues[field.id];
-        if (!value || (field.type === "checkbox" && !value)) {
-          newErrors[field.id] = `${field.label} is required`;
-        }
-      }
-    });
+    // Leads closed before notes were required can still be edited without adding them
+    const closingChanged =
+      Boolean(closeKind) &&
+      (closeKind !== savedKind || JSON.stringify(closing) !== JSON.stringify(savedClosing));
+    const newErrors = validateLeadForm(sections, formValues, closingChanged ? closeKind : "", closing);
+
+    let statusId = statusIdOf(lead.status);
+    if (closeKind !== savedKind) {
+      const target = closeKind
+        ? closingStatusFor(statuses, closeKind)
+        : statuses.find((status) => statusIdOf(status) === stage) || statuses.find((status) => !isClosingStatus(status));
+      if (target) statusId = statusIdOf(target);
+      else newErrors.submit = "This pipeline has no stage for that outcome. Add one in Lead Settings.";
+    } else if (!closeKind && stage) statusId = stage;
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
+      const problem = firstSectionWithError(sections, newErrors);
+      if (problem) setSection(problem);
       return;
     }
 
+    // Only the standard fields that were changed
+    const before = standardPayload(sections, standardValues(lead));
+    const standard = Object.fromEntries(
+      Object.entries(standardPayload(sections, formValues)).filter(([key, value]) => value !== before[key])
+    );
+    const { address, scheduled, ...standardChanges } = standard;
+
     // Smart mapping based on keys
-    const contactData = {
-      name: "",
-      email: "",
-      phone: "",
-      company: "",
-    };
+    // Only what this form shows, so a hidden email or company is not wiped
+    const contactData = {};
+    if (address !== undefined) contactData.address = address;
 
     const customFields = {};
     if (lead.customFields instanceof Map) {
@@ -375,7 +421,6 @@ const LeadOverviewSection = ({ lead, isClient = false }) => {
       Object.assign(customFields, lead.customFields);
     }
     
-    let statusId = "";
     let sourceValue = lead.source || "";
     let branchValue = lead.branch || "";
 
@@ -384,16 +429,13 @@ const LeadOverviewSection = ({ lead, isClient = false }) => {
       const fieldKey = field.key || fieldId;
       const fieldValue = formValues[fieldId];
 
-      if (
-        fieldValue === undefined ||
-        fieldValue === null ||
-        fieldValue === ""
-      ) {
-        return; // Skip empty
+      const stringValue = String(fieldValue ?? "").trim();
+      const contactKey = { system_name: "name", system_email: "email", system_phone: "phone", company: "company" }[fieldKey];
+      if (!stringValue) {
+        // An emptied contact field is cleared; other fields keep their old value
+        if (contactKey) contactData[contactKey] = "";
+        return;
       }
-
-      const stringValue = String(fieldValue).trim();
-      if (!stringValue) return;
 
       // 1. System Fields
       if (fieldKey === "system_name") {
@@ -418,10 +460,7 @@ const LeadOverviewSection = ({ lead, isClient = false }) => {
       }
 
       // 3. Status
-      if (fieldKey === "status") {
-        statusId = stringValue;
-        return;
-      }
+      if (fieldKey === "status") return; // the Stage and Closed Stage controls set it
 
       // 4. Source
       if (fieldKey === "source") {
@@ -442,8 +481,11 @@ const LeadOverviewSection = ({ lead, isClient = false }) => {
 
     const updateData = {
       contact: contactData,
-      status: statusId || lead.status?._id || lead.status?.id || lead.status,
+      status: statusId,
       source: sourceValue,
+      ...standardChanges,
+      ...(scheduled !== undefined && !closeKind ? { scheduled, isFollowUp: Boolean(scheduled) } : {}),
+      ...(closingChanged ? closingPayload(closeKind, closing) : {}),
       branch: branchValue,
       customFields, // Keyed by stable 'key'
     };
@@ -462,9 +504,7 @@ const LeadOverviewSection = ({ lead, isClient = false }) => {
         onError: (error) => {
           console.error("Error updating lead:", error);
           setErrors({
-            submit:
-              error.response?.data?.message ||
-              "Failed to update lead. Please try again.",
+            submit: apiMessage(error, "Failed to update lead. Please try again."),
           });
         },
       }
@@ -611,7 +651,7 @@ const LeadOverviewSection = ({ lead, isClient = false }) => {
                 <StatusDropdown
                   status={lead.status || leadDetails?.status}
                   statuses={statuses}
-                  onStatusChange={handleStatusChange}
+                  onStatusChange={(statusId) => handleStatusChange(statusId)}
                 />
               ) : (
                 <LeadStatusBadge status={lead.status || leadDetails?.status} />
@@ -695,12 +735,20 @@ const LeadOverviewSection = ({ lead, isClient = false }) => {
                         Initializing form...
                       </div>
                     ) : (
-                      <DynamicLeadForm
-                        fields={formFields}
+                      <LeadSectionedForm
+                        sections={sections}
+                        active={section}
+                        onActiveChange={setSection}
                         values={formValues}
                         onChange={handleFormValueChange}
                         errors={errors}
                         statuses={statuses}
+                        stage={stage}
+                        onStageChange={setStage}
+                        closeKind={closeKind}
+                        onCloseKindChange={setCloseKind}
+                        closing={closing}
+                        onClosingChange={setClosing}
                       />
                     )}
                   </div>
@@ -829,6 +877,22 @@ const LeadOverviewSection = ({ lead, isClient = false }) => {
                 valueClassName="text-[#3f8cff] font-semibold"
               />
             )}
+            {[
+              ["Location", lead.contact?.address],
+              ["Service / course interest", lead.services],
+              ["Requirement", lead.requirement],
+              ["Budget / fee readiness", lead.budget != null ? Number(lead.budget).toLocaleString() : ""],
+              ["Decision maker", lead.decisionMaker],
+              ["Urgency", lead.urgency],
+              ["Remarks", lead.notes],
+              ["Closed as", savedKind ? { won: "Won / Admitted", lost: "Lost", junk: "Junk / Not interested" }[savedKind] : ""],
+              ["Reason", savedKind && savedKind !== "won" ? lead.lostReason : ""],
+              ["Closure notes", savedKind ? lead.closureNotes : ""],
+            ]
+              .filter(([, value]) => value)
+              .map(([label, value]) => (
+                <LabelValue key={label} label={label} value={value} />
+              ))}
             {leadDetails?.campaignName && (
               <LabelValue label="Campaign" value={leadDetails.campaignName} />
             )}
@@ -996,6 +1060,13 @@ const LeadOverviewSection = ({ lead, isClient = false }) => {
           </div>
         </SectionCard>
       )}
+
+      <CloseLeadModal
+        target={closeTarget}
+        saving={isUpdating}
+        onCancel={() => setCloseTarget(null)}
+        onConfirm={handleCloseConfirm}
+      />
 
       {/* Mapping Modal */}
       <LeadFieldMapModal

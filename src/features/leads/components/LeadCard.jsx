@@ -1,3 +1,4 @@
+import { callLead } from "../../dialer/dialerStore";
 import React, { memo } from "react";
 import { FiMoreVertical, FiMail, FiPhone, FiCalendar, FiUser, FiClock } from "react-icons/fi";
 import { FaFacebook, FaWhatsapp, FaInstagram } from "react-icons/fa";
@@ -184,7 +185,7 @@ const LeadCard = memo(({
                     <StatusDropdown
                         status={leadStatus}
                         statuses={statuses}
-                        onStatusChange={(statusId) => onStatusChange(lead, statusId)}
+                        onStatusChange={(statusId) => onStatusChange(lead, statusId, statuses)}
                         compact={true}
                     />
                     <button
@@ -209,10 +210,18 @@ const LeadCard = memo(({
                     </div>
                 )}
                 {leadPhone && (
-                    <div className="flex items-center gap-1.5 text-[11px] text-slate-600 bg-slate-50 p-1.5 rounded-lg">
+                    <button
+                        type="button"
+                        aria-label={`Call ${leadPhone}`}
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            callLead(lead);
+                        }}
+                        className="flex items-center gap-1.5 text-left text-[11px] text-slate-600 bg-slate-50 p-1.5 rounded-lg"
+                    >
                         <FiPhone className="text-[#3f8cff]" size={12} />
                         <span className="truncate">{leadPhone}</span>
-                    </div>
+                    </button>
                 )}
             </div>
 

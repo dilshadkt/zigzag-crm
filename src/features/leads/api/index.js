@@ -396,6 +396,7 @@ export const useLogLeadInteraction = () => {
       queryClient.invalidateQueries(["lead", leadId]);
       queryClient.invalidateQueries(["leadNotes", leadId]);
       queryClient.invalidateQueries({ queryKey: ["telecallerDesk"] });
+      queryClient.invalidateQueries({ queryKey: ["leadKpiScore"] });
     },
   });
 };
@@ -635,8 +636,9 @@ export const useSetLeadTaskDone = () => {
 
 // --- LEAD TEAM KPI API ---
 
-export const useLeadKpiConfig = () => {
+export const useLeadKpiConfig = (enabled = true) => {
   return useQuery({
+    enabled,
     queryKey: ["leadKpiConfig"],
     queryFn: async () => (await apiClient.get("/lead-kpi/config")).data,
   });

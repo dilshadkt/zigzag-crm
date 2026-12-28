@@ -557,6 +557,7 @@ const Leaderboard = () => {
                               </p>
                               <p className="text-[10px] text-[#7D8592]">
                                 {item.meta?.totalTasks || 0} tasks
+                                {item.meta?.leadPoints > 0 ? ` · ${item.meta.leadPoints} from leads` : ""}
                               </p>
                             </td>
                             <td className="px-3.5 py-2.5">
@@ -581,6 +582,7 @@ const Leaderboard = () => {
                               <p className="text-[10px] text-[#7D8592]">
                                 {item.meta?.lateTasks || 0} late · {item.meta?.reworkCount || 0}{" "}
                                 rework
+                                {item.meta?.leadPenalty > 0 ? ` · ${item.meta.leadPenalty} from leads` : ""}
                               </p>
                             </td>
                             <td className="px-3.5 py-2.5">
