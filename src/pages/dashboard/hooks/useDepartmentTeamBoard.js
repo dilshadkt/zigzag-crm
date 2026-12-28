@@ -34,6 +34,9 @@ const flattenTodayTasks = (data) => {
   return [
     ...(data.tasks || []),
     ...(data.subTasks || []),
+    // The API keeps re-work out of tasks/subTasks and returns it separately
+    ...(data.reworkTasks || []),
+    ...(data.reworkSubTasks || []),
     ...(data.completedTasks || []),
     ...(data.completedSubTasks || []),
   ];
