@@ -41,6 +41,9 @@ const badgeOf = (typeDef, item) => {
 
 const titleOf = (typeDef, item) => item.title || `Untitled ${typeDef.singular}`;
 
+/** A blog with no title in its field or its article: someone has to write one. */
+const needsTitle = (typeDef, item) => Boolean(typeDef.articleKey) && !item.title;
+
 const IconButton = ({ icon: Icon, label, onClick, danger }) => (
   <button
     type="button"
@@ -112,6 +115,7 @@ const CardItem = ({ typeDef, item, sortable, ...actions }) => {
       </div>
       <div className="p-3 flex-1 flex flex-col gap-1">
         <p className="text-sm font-semibold text-slate-800 line-clamp-2 break-words">{titleOf(typeDef, item)}</p>
+        {needsTitle(typeDef, item) && <p className="text-xs font-semibold text-amber-600">Needs a title. Open it to add one.</p>}
         {item.subtitle && <p className="text-xs text-slate-500 truncate">{item.subtitle}</p>}
         <div className="mt-auto pt-1 flex items-center justify-between gap-2">
           <span>{badge && <StatusBadge status={badge} map={STATUS} />}</span>

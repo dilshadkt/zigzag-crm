@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Modal from "../modal";
 import CategoryFieldInputs from "../CategoryFieldInputs";
 import { findMissingRequiredCategoryField } from "../../../utils/categoryFields";
@@ -14,12 +14,17 @@ const CategoryFieldsModal = ({
   const [values, setValues] = useState(fields);
   const [error, setError] = useState("");
 
+  // Start from the stored answers only when the dialog opens. `fields` is a new
+  // array on every render of the page (once a second while the work timer runs),
+  // so following it here would wipe what is being typed or pasted.
+  const latestFields = useRef(fields);
+  latestFields.current = fields;
   useEffect(() => {
     if (isOpen) {
-      setValues(fields);
+      setValues(latestFields.current);
       setError("");
     }
-  }, [isOpen, fields]);
+  }, [isOpen]);
 
   const handleChange = (key, value) => {
     setValues((prev) =>

@@ -24,7 +24,7 @@ const Control = ({ field, value, onChange, disabled, siteId, suggestions, id }) 
     case "richtext":
       return (
         <Suspense fallback={<Spinner label="Loading editor" />}>
-          <RichTextField siteId={siteId} value={value} onChange={onChange} disabled={disabled} />
+          <RichTextField siteId={siteId} value={value} onChange={onChange} disabled={disabled} noTitleHeading={field.noTitleHeading} />
         </Suspense>
       );
     case "image":

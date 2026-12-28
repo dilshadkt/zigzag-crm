@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
-import JoditEditor from "jodit-react";
+import JoditEditor, { Jodit } from "jodit-react";
 import DOMPurify from "dompurify";
 import { toast } from "react-hot-toast";
 import { useWebsite } from "../context";
@@ -23,7 +23,10 @@ const pickFile = () =>
     input.click();
   });
 
-const RichTextField = ({ siteId, value, onChange, disabled }) => {
+// Where the title is its own field, the article starts at Heading 2
+const SECTION_FORMATS = { p: "Paragraph", h2: "Heading 2", h3: "Heading 3", h4: "Heading 4", blockquote: "Quote", pre: "Code" };
+
+const RichTextField = ({ siteId, value, onChange, disabled, noTitleHeading }) => {
   const { uploadsReady, upload } = useWebsite();
   // The editor tidies HTML as it loads it. Only real edits are passed on, so
   // opening an entry never counts as changing it.
@@ -44,6 +47,7 @@ const RichTextField = ({ siteId, value, onChange, disabled }) => {
       disablePlugins: ["about", "speech-recognize", "ai-assistant"],
       removeButtons: ["file", "about", "ai-assistant", "ai-commands", "speechRecognize"],
       cleanHTML: { denyTags: "script,object,embed", removeEventAttributes: true, safeJavaScriptLink: true },
+      ...(noTitleHeading && { controls: { paragraph: { list: Jodit.atom(SECTION_FORMATS) } } }),
       extraButtons: uploadsReady
         ? [
             {
@@ -71,7 +75,7 @@ const RichTextField = ({ siteId, value, onChange, disabled }) => {
           ]
         : [],
     }),
-    [disabled, siteId, uploadsReady, upload]
+    [disabled, siteId, uploadsReady, upload, noTitleHeading]
   );
 
   const markTouched = () => {
