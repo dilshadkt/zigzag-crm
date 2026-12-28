@@ -3,8 +3,10 @@ import { format } from "date-fns";
 import { toast } from "react-hot-toast";
 import { IoClose } from "react-icons/io5";
 import { FiAlertTriangle, FiCalendar, FiCheckCircle, FiChevronDown, FiChevronRight, FiRefreshCw } from "react-icons/fi";
-import { useApplyMonthPlan, useMonthPlanHistory, useMonthPlanPreview } from "./api";
+import { useApplyMonthPlan, useMonthPlanDecision, useMonthPlanHistory, useMonthPlanPreview } from "./api";
+import ExcludedClients from "./ExcludedClients";
 import PlanGrid from "./PlanGrid";
+import PlanReconciliation, { PartialApproval } from "./PlanReconciliation";
 import { dayLabel, errorBody, errorMessage, keyToDate, plural } from "../calender/components/rebalance/helpers";
 import { formatDuration } from "../../utils/workHours";
 
@@ -15,7 +17,7 @@ const firstName = (name) => String(name || "").split(" ")[0] || name;
 const problemText = (row) => {
   const problem = row.problem;
   if (!problem) return null;
-  if (problem.code === "no_flow") return "Pick a task flow to plan these.";
+  if (problem.code === "no_flow") return "Blocked: no task flow. Pick one to plan these, or mark them not needed this month.";
   if (problem.code === "flow_gone") return "Its task flow was removed. Pick another.";
   if (problem.code === "empty_flow") return "Its task flow has no stages.";
   if (problem.code === "no_people") {
@@ -24,10 +26,12 @@ const problemText = (row) => {
   return "This work cannot be planned.";
 };
 
-const unplacedText = (item) =>
-  item.code === "month_over"
-    ? "No working days left this month"
-    : `No ${item.role || "one"} has room for "${item.taskName}" in time`;
+const unplacedText = (item) => {
+  if (item.code === "month_over") return "No working days left this month";
+  if (item.code === "away") return `Everyone who can do "${item.taskName}" is off or on leave on the days it needs`;
+  if (item.code === "no_time") return `Not enough days for "${item.taskName}" before the next stage has to start`;
+  return `No ${item.role || "one"} has room for "${item.taskName}" in time`;
+};
 
 const Section = ({ title, hint, children, testId, right }) => (
   <section data-testid={testId}>
@@ -54,7 +58,7 @@ const StageChip = ({ stage }) => (
   </span>
 );
 
-const RowCard = ({ row, items, unplaced, flows, excluded, onToggleItem, onToggleRow, onChange, countDraft, onCountDraft }) => {
+const RowCard = ({ row, items, unplaced, flows, excluded, onToggleItem, onToggleRow, onChange, countDraft, onCountDraft, onUseTask, onNotNeeded, deciding }) => {
   const [open, setOpen] = useState(false);
   const problem = problemText(row);
   const chosen = items.filter((i) => !excluded.has(i.key)).length;
@@ -108,7 +112,45 @@ const RowCard = ({ row, items, unplaced, flows, excluded, onToggleItem, onToggle
         </select>
       </div>
 
-      {problem && !row.skipped && (
+      {!row.skipped &&
+        row.existing.map((task) => (
+          <div
+            key={task.taskId}
+            className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-2 py-1.5 text-[11px] text-indigo-800"
+            data-testid="plan-row-existing"
+          >
+            <span className="min-w-0 flex-1">
+              <b>{task.title}</b>
+              {task.dueKey ? ` (due ${dayLabel(task.dueKey)})` : ""} is the same kind of work, but saved as extra. Is it this
+              package work?
+            </span>
+            <button
+              type="button"
+              onClick={() => onUseTask(task)}
+              disabled={deciding}
+              className="shrink-0 rounded-lg bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+              title="No new task is made. This one counts in the package instead of as extra work."
+              data-testid="plan-use-existing"
+            >
+              Yes, count this task
+            </button>
+          </div>
+        ))}
+
+      {!row.skipped && (
+        <button
+          type="button"
+          onClick={onNotNeeded}
+          disabled={deciding}
+          className="mt-2 text-[11px] font-semibold text-gray-500 underline hover:text-gray-700 disabled:opacity-50"
+          title="Hides this work for this month only. The client's package stays the same."
+          data-testid="plan-not-needed"
+        >
+          Not needed this month
+        </button>
+      )}
+
+      {problem && !row.skipped && row.quotaLeft > row.existing.length && (
         <p
           className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-100 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800"
           data-testid="plan-row-problem"
@@ -206,11 +248,15 @@ const MonthPlannerPanel = ({ month, onClose }) => {
   const [progress, setProgress] = useState(null);
   const [errors, setErrors] = useState([]);
   const [result, setResult] = useState(null);
+  const [approvedPartial, setApprovedPartial] = useState(null);
 
   const previewQuery = useMonthPlanPreview({ month, overrides });
   const historyQuery = useMonthPlanHistory({ month });
   const applyMutation = useApplyMonthPlan();
+  const decision = useMonthPlanDecision();
   const plan = previewQuery.data;
+  const activeRows = (plan?.rows || []).filter((row) => !row.notNeeded);
+  const notNeededRows = (plan?.rows || []).filter((row) => row.notNeeded);
 
   useEffect(() => {
     const onKey = (event) => event.key === "Escape" && !progress && onClose();
@@ -262,8 +308,29 @@ const MonthPlannerPanel = ({ month, onClose }) => {
   }, [plan]);
 
   const toCreate = (plan?.items || []).filter((item) => !excluded.has(item.key));
+  const total = plan?.reconciliation?.total || 0;
+  const unticked = (plan?.items.length || 0) - toCreate.length;
+  const leftOut = Math.max(0, total - toCreate.length);
+  // The approval is for these numbers only: any change asks again
+  const partialKey = JSON.stringify([plan?.reconciliation, toCreate.map((item) => item.key)]);
+  const needsApproval = toCreate.length > 0 && leftOut > 0;
+  const partialApproved = approvedPartial === partialKey;
   const monthTitle = format(keyToDate(`${month}-01`), "MMMM yyyy");
-  const busy = Boolean(progress) || previewQuery.isFetching;
+  const busy = Boolean(progress) || previewQuery.isFetching || decision.isPending;
+
+  const decide = async (body, done) => {
+    try {
+      await decision.mutateAsync({ month, ...body });
+      toast.success(done);
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not save that."));
+    }
+  };
+  const setNotNeeded = (row, notNeeded) =>
+    decide(
+      { action: "not-needed", rowKey: row.rowKey, notNeeded },
+      notNeeded ? `${row.label} marked not needed in ${monthTitle}` : `${row.label} is back in ${monthTitle}`
+    );
 
   const changeRow = (rowKey, change) => {
     setErrors([]);
@@ -285,7 +352,7 @@ const MonthPlannerPanel = ({ month, onClose }) => {
 
   // One client at a time, so a problem stops before the next client is touched
   const handleCreate = async () => {
-    if (!toCreate.length) return;
+    if (!toCreate.length || (needsApproval && !partialApproved)) return;
     setErrors([]);
     setResult(null);
     const groups = [];
@@ -301,6 +368,8 @@ const MonthPlannerPanel = ({ month, onClose }) => {
       Array.from({ length: Math.ceil(g.items.length / BATCH) }, (_, i) => ({
         projectName: g.projectName,
         items: g.items.slice(i * BATCH, (i + 1) * BATCH),
+        // A client split over several calls is never complete in one of them
+        confirmPartial: needsApproval || g.items.length > BATCH,
       }))
     );
 
@@ -309,7 +378,11 @@ const MonthPlannerPanel = ({ month, onClose }) => {
     for (const [index, batch] of batches.entries()) {
       setProgress({ label: batch.projectName, step: index + 1, steps: batches.length, created });
       try {
-        const data = await applyMutation.mutateAsync({ month, items: batch.items });
+        const data = await applyMutation.mutateAsync({
+          month,
+          items: batch.items,
+          confirmPartial: batch.confirmPartial,
+        });
         created += data.created?.length || 0;
         if (data.failed?.length) {
           failed = data.failed;
@@ -361,10 +434,10 @@ const MonthPlannerPanel = ({ month, onClose }) => {
       <div className="space-y-6">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="plan-summary">
           {[
-            ["Planned", `${summary.planned} of ${summary.wanted}`, "plan-stat-planned"],
-            ["Can't fit", summary.unplaced, "plan-stat-unplaced"],
+            ["Planned", `${summary.planned} of ${total}`, "plan-stat-planned"],
+            ["Not planned", total - summary.planned, "plan-stat-unplaced"],
             ["Work added", formatDuration(summary.minutes), "plan-stat-minutes"],
-            ["Days past 80%", summary.fullDays, "plan-stat-full"],
+            ["Days past 80%", `${summary.load.past80Before} already, ${summary.load.past80Added} new`, "plan-stat-full"],
           ].map(([label, value, testId]) => (
             <div key={label} className="rounded-xl border border-gray-100 bg-white px-3 py-2" data-testid={testId}>
               <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">{label}</p>
@@ -372,6 +445,8 @@ const MonthPlannerPanel = ({ month, onClose }) => {
             </div>
           ))}
         </div>
+
+        <PlanReconciliation reconciliation={plan.reconciliation} unticked={unticked} excluded={plan.quota.excluded} />
 
         {result && (
           <div
@@ -406,13 +481,15 @@ const MonthPlannerPanel = ({ month, onClose }) => {
           testId="plan-rows"
           right={previewQuery.isFetching ? <span className="text-[11px] text-gray-400">Updating…</span> : null}
         >
-          {plan.rows.length === 0 ? (
+          {activeRows.length === 0 ? (
             <p className="rounded-xl border border-gray-100 bg-gray-50 px-3 py-4 text-center text-sm text-gray-500" data-testid="plan-empty">
-              Every client&apos;s quota for {monthTitle} already has its tasks.
+              {notNeededRows.length
+                ? `Nothing left to plan for ${monthTitle}.`
+                : `Every client's quota for ${monthTitle} already has its tasks.`}
             </p>
           ) : (
             <div className="space-y-2">
-              {plan.rows.map((row) => (
+              {activeRows.map((row) => (
                 <RowCard
                   key={row.rowKey}
                   row={row}
@@ -425,17 +502,65 @@ const MonthPlannerPanel = ({ month, onClose }) => {
                   onChange={(change) => changeRow(row.rowKey, change)}
                   countDraft={countDrafts[row.rowKey]}
                   onCountDraft={(value) => setCountDrafts((prev) => ({ ...prev, [row.rowKey]: value }))}
+                  onUseTask={(task) =>
+                    decide(
+                      { action: "use-existing", rowKey: row.rowKey, taskId: task.taskId },
+                      `${task.title} now counts in the package`
+                    )
+                  }
+                  onNotNeeded={() => setNotNeeded(row, true)}
+                  deciding={busy}
                 />
               ))}
             </div>
           )}
         </Section>
 
+        {notNeededRows.length > 0 && (
+          <Section title="Not needed this month" hint="The package itself is unchanged" testId="plan-not-needed-list">
+            <div className="space-y-1">
+              {notNeededRows.map((row) => (
+                <div
+                  key={row.rowKey}
+                  className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-100 bg-white px-3 py-2 text-xs text-gray-600"
+                >
+                  <span className="min-w-0 flex-1">
+                    <b className="text-gray-800">
+                      {row.projectName} · {row.label}
+                    </b>{" "}
+                    ({row.quotaLeft} left){row.notNeeded.byName ? ` · marked by ${row.notNeeded.byName}` : ""}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setNotNeeded(row, false)}
+                    disabled={busy}
+                    className="font-semibold text-indigo-600 hover:text-indigo-800 disabled:opacity-50"
+                    data-testid="plan-needed-again"
+                  >
+                    Put back
+                  </button>
+                </div>
+              ))}
+            </div>
+          </Section>
+        )}
+
+        <ExcludedClients excluded={plan.excluded} />
+
         <Section
           title="Team load with this plan"
-          hint="Hours per day. Ringed days get new work; amber is above 80% of the day, red past their hours."
+          hint="Hours per day. Ringed days get new work; amber is above 80% of the day, red past their hours. A dot means it was already above 80% before this plan."
           testId="plan-load"
         >
+          {plan.people.length > 0 && (
+            <p className="mb-2 text-xs text-gray-600" data-testid="plan-team-hours">
+              <b>{formatDuration(summary.load.before)}</b> already booked, <b>{formatDuration(summary.load.after - summary.load.before)}</b>{" "}
+              added by this plan, <b>{formatDuration(summary.load.capacity)}</b> available.
+              {summary.load.overBefore
+                ? ` ${plural(summary.load.overBefore, "day")} already past someone's working hours before this plan; Rebalance on the calendar can fix those.`
+                : ""}
+            </p>
+          )}
           <PlanGrid people={plan.people} />
         </Section>
 
@@ -454,6 +579,7 @@ const MonthPlannerPanel = ({ month, onClose }) => {
                       minute: "2-digit",
                     })}
                     : {[...new Set(record.tasks.map((t) => t.projectName))].join(", ")}
+                    {record.leftOut ? ` (${plural(record.leftOut, "piece")} left without a task)` : ""}
                   </span>
                 </p>
               ))}
@@ -496,6 +622,15 @@ const MonthPlannerPanel = ({ month, onClose }) => {
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{body}</div>
 
+        {needsApproval && !progress && (
+          <PartialApproval
+            creating={toCreate.length}
+            total={total}
+            checked={partialApproved}
+            disabled={busy}
+            onChange={(checked) => setApprovedPartial(checked ? partialKey : null)}
+          />
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 bg-white px-5 py-3 rounded-b-3xl">
           <p className="text-[11px] text-gray-500" data-testid="plan-progress">
             {progress
@@ -505,7 +640,7 @@ const MonthPlannerPanel = ({ month, onClose }) => {
           <button
             type="button"
             onClick={handleCreate}
-            disabled={busy || !toCreate.length}
+            disabled={busy || !toCreate.length || (needsApproval && !partialApproved)}
             className="shrink-0 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-indigo-200 hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
             data-testid="plan-create"
           >

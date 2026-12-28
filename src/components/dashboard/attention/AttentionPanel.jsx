@@ -175,12 +175,22 @@ const describe = (item) => {
       ActionIcon: FiRotateCcw,
     };
   }
+  // Same numbers as the planner: what it can create, apart from what it cannot
+  const noPeople = item.blocked - item.needFlow;
+  const parts = [
+    item.needFlow ? `${item.needFlow} ${item.needFlow === 1 ? "needs" : "need"} a task flow` : "",
+    noPeople ? `${noPeople} ${noPeople === 1 ? "has" : "have"} nobody to do ${noPeople === 1 ? "it" : "them"}` : "",
+    item.existing ? `${item.existing} may already exist as extra work` : "",
+    item.excluded ? `${item.excluded} left out (${plural(item.excludedClients, "client")} paused, closed or ended)` : "",
+  ].filter(Boolean);
   return {
     tone: "indigo",
     Icon: FiCalendar,
-    title: `${monthLabel(item.month)}: ${plural(item.pieces, "piece")} of client work not created yet`,
-    detail: `${plural(item.clients, "client")} · the planner spreads them over people with room${item.current ? "" : " · next month"}`,
-    action: "Plan the month",
+    title: item.ready
+      ? `${monthLabel(item.month)}: ${plural(item.ready, "piece")} of client work ready to plan`
+      : `${monthLabel(item.month)}: ${plural(item.pieces, "piece")} of client work to check, none ready to plan`,
+    detail: `${item.ready && parts.length ? "Also " : ""}${[...parts, plural(item.clients, "client")].join(" · ")}${item.current ? "" : " · next month"}`,
+    action: item.ready ? "Plan the month" : "Check",
     ActionIcon: FiCalendar,
   };
 };

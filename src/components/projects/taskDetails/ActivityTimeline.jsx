@@ -51,6 +51,7 @@ const CHANGE_LABELS = {
     time_estimate_change: "Estimate changed",
     task_moved: "Task moved",
     task_month_changed: "Month changed",
+    work_type_change: "Work type changed",
     deleted: "Deleted",
     sent_to_client: "Sent to client",
     client_answer: "Client answered",

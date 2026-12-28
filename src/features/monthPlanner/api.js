@@ -37,12 +37,31 @@ const refreshAfterCreate = (queryClient) => {
     "todayTasks",
     "tasks",
     "projectTasks",
+    "projectDetails",
+    "monthPlanPreview",
     "employees",
     "attention",
   ].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
 };
 
-/** One call creates one batch: { month, items } (at most 150 tasks). */
+/**
+ * Decisions about work left in a package that should not be created:
+ * "use-existing" { month, rowKey, taskId } counts an extra task in the package,
+ * "not-needed" { month, rowKey, notNeeded } hides it for the month (or puts it back).
+ */
+export const useMonthPlanDecision = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ action, ...body }) => apiClient.post(`/calendar/month-plan/${action}`, body).then((res) => res.data),
+    onSettled: () => refreshAfterCreate(queryClient),
+  });
+};
+
+/**
+ * One call creates one batch: { month, items, confirmPartial } (at most 150 tasks).
+ * The server refuses a batch that leaves some of a client's work out unless
+ * confirmPartial is true.
+ */
 export const useApplyMonthPlan = () => {
   const queryClient = useQueryClient();
   return useMutation({
