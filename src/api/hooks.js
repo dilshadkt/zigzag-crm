@@ -260,6 +260,19 @@ export const useCompanyActiveProjects = () => {
   });
 };
 
+// Projects Analytics cards: active projects only (not completed, paused or on
+// hold), with task counts for the given month.
+export const useActiveProjectCards = (monthKey) =>
+  useQuery({
+    queryKey: ["companyActiveProjects", "cards", monthKey],
+    queryFn: () =>
+      apiClient
+        .get("/projects/company/active", { params: { view: "cards", monthKey } })
+        .then((res) => res.data?.projects),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+
 export const useCompanyWorkDetailsByMonth = (companyId, monthKey = null) => {
   return useQuery({
     queryKey: ["companyWorkDetails", companyId, monthKey],

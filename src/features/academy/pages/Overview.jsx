@@ -39,7 +39,7 @@ const Overview = () => {
               sub={`${s.overdueStudents} enrollment${s.overdueStudents === 1 ? "" : "s"} · ${fmtCompact(s.outstanding)} outstanding`}
               tone={s.overdueAmount > 0 ? "bad" : "default"}
               icon={FiAlertCircle}
-              onClick={go(true, "/academy/fees")}
+              onClick={go(true, "/academy/fees?status=overdue")}
             />
           </>
         )}

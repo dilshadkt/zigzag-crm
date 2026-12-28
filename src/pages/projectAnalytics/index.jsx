@@ -1,13 +1,17 @@
-import React, { useState, useEffect } from "react";
+import React, { useMemo } from "react";
 import Header from "../../components/shared/header";
-import { useCompanyActiveProjects, useCompanyProjects } from "../../api/hooks";
+import { useActiveProjectCards } from "../../api/hooks";
 import { useAuth } from "../../hooks/useAuth";
 import ProjectCard from "../../components/shared/projectCard";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   MdOutlineKeyboardArrowRight,
   MdOutlineKeyboardArrowLeft,
 } from "react-icons/md";
+
+const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
+const toMonthKey = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 
 const ProjectListShimmer = () => {
   return (
@@ -41,62 +45,31 @@ const ProjectsAnalytics = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  // State for managing the selected month - default to current date
-  const [selectedDate, setSelectedDate] = useState(() => {
-    return new Date();
-  });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const storageKey = user?._id ? `projectAnalytics-selected-date-${user._id}` : null;
 
-  // Initialize selectedDate from localStorage when user is available
-  useEffect(() => {
-    if (user?._id) {
-      const storageKey = `projectAnalytics-selected-date-${user._id}`;
-      const savedDate = localStorage.getItem(storageKey);
-      if (savedDate) {
-        const parsedDate = new Date(savedDate);
-        // Validate that the date is valid
-        if (!isNaN(parsedDate.getTime())) {
-          setSelectedDate(parsedDate);
-        }
-      } else {
-        // If no saved date for this user, default to current date
-        setSelectedDate(new Date());
-      }
-    }
-  }, [user?._id]);
+  // The month in the address wins (the dashboard card sends its own month),
+  // then the month this user last picked here, then the current month.
+  const urlMonth = searchParams.get("taskMonth");
+  const taskMonth = useMemo(() => {
+    if (MONTH_KEY.test(urlMonth || "")) return urlMonth;
+    const saved = storageKey ? new Date(localStorage.getItem(storageKey) || NaN) : null;
+    return toMonthKey(saved && !isNaN(saved.getTime()) ? saved : new Date());
+  }, [urlMonth, storageKey]);
 
-  // Calculate taskMonth in YYYY-MM format
-  const taskMonth = `${selectedDate.getFullYear()}-${(
-    selectedDate.getMonth() + 1
-  )
-    .toString()
-    .padStart(2, "0")}`;
+  const [year, month] = taskMonth.split("-").map(Number);
+  // First of the month: stepping months from the 31st would skip short ones
+  const selectedDate = new Date(year, month - 1, 1);
 
-  const { data: projects, isLoading, isFetching } = useCompanyActiveProjects();
+  const { data: projects, isLoading, isFetching } = useActiveProjectCards(taskMonth);
 
-  // Persist the selected date whenever it changes (only if user is available)
-  useEffect(() => {
-    if (user?._id) {
-      const storageKey = `projectAnalytics-selected-date-${user._id}`;
-      localStorage.setItem(storageKey, selectedDate.toISOString());
-    }
-  }, [selectedDate, user?._id]);
-
-  // Navigation functions for month selection
-  const goToPreviousMonth = () => {
-    const newDate = new Date(selectedDate);
-    newDate.setMonth(newDate.getMonth() - 1);
-    setSelectedDate(newDate);
+  const selectMonth = (date) => {
+    if (storageKey) localStorage.setItem(storageKey, date.toISOString());
+    setSearchParams({ taskMonth: toMonthKey(date) }, { replace: true });
   };
-
-  const goToNextMonth = () => {
-    const newDate = new Date(selectedDate);
-    newDate.setMonth(newDate.getMonth() + 1);
-    setSelectedDate(newDate);
-  };
-
-  const resetToCurrentMonth = () => {
-    setSelectedDate(new Date());
-  };
+  const goToPreviousMonth = () => selectMonth(new Date(year, month - 2, 1));
+  const goToNextMonth = () => selectMonth(new Date(year, month, 1));
+  const resetToCurrentMonth = () => selectMonth(new Date());
 
   // Display only the month name and year
   const dateRange = selectedDate.toLocaleDateString("en-US", {
@@ -115,8 +88,14 @@ const ProjectsAnalytics = () => {
 
   return (
     <section className="flex flex-col">
-      <div className="flexBetween">
-        <Header>Projects ({projects?.length || 0})</Header>
+      <div className="flexBetween gap-x-4">
+        <div>
+          <Header>Active Projects ({projects?.length || 0})</Header>
+          <p className="text-xs text-[#7D8592] mt-1">
+            Completed, paused and on-hold projects are not included. Progress and
+            task counts are for {dateRange}.
+          </p>
+        </div>
         <div
           className="h-8 md:h-11 flexCenter text-sm gap-x-2 text-[#0A1629] px-3 md:px-5
          rounded-md md:rounded-[14px] w-fit bg-[#E6EDF5]"
@@ -168,6 +147,11 @@ const ProjectsAnalytics = () => {
                 isFetching ? "opacity-40" : ""
               }`}
             >
+              {projects?.length === 0 && (
+                <p className="py-10 text-center text-sm text-gray-500">
+                  No active projects
+                </p>
+              )}
               {projects?.map((project) => (
                 <ProjectCard
                   key={project?._id}

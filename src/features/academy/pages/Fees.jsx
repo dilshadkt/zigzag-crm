@@ -1,14 +1,20 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { FiDownload, FiDollarSign } from "react-icons/fi";
 import { Card, EmptyState, ErrorState, PageHeader, SegmentedTabs, Spinner, StatCard, StatusBadge, Table, btnGhost, selectCls } from "../../accounts/components/ui";
 import { useCourses, useFeeDues } from "../hooks/useAcademy";
 import { FEE_STATUS, PAYMENT_MODE_LABELS, downloadCsv, fmtDay, fmtMoney } from "../utils";
 
+const DUES_FILTERS = ["open", "overdue", "all"];
+
 const Fees = () => {
   const navigate = useNavigate();
   const [view, setView] = useState("dues");
-  const [status, setStatus] = useState("open");
+  // In the address, so the Overview card can open the overdue list
+  const [searchParams, setSearchParams] = useSearchParams();
+  const asked = searchParams.get("status");
+  const status = DUES_FILTERS.includes(asked) ? asked : "open";
+  const setStatus = (value) => setSearchParams(value === "open" ? {} : { status: value }, { replace: true });
   const [course, setCourse] = useState("");
   const { data: courseData } = useCourses();
   const { data, isLoading, isError, error, refetch } = useFeeDues({ status, course });

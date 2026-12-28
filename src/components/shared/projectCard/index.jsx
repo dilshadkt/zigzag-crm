@@ -12,6 +12,24 @@ const formatDate = (dateString) => {
   });
 };
 
+const PROJECT_STATUS = {
+  planning: { label: "Planning", className: "bg-blue-50 text-blue-600" },
+  active: { label: "Active", className: "bg-emerald-50 text-emerald-600" },
+  "on-hold": { label: "On hold", className: "bg-orange-50 text-orange-600" },
+  paused: { label: "Paused", className: "bg-amber-50 text-amber-600" },
+  completed: { label: "Completed", className: "bg-gray-100 text-gray-600" },
+};
+
+// The period the task counts cover: one month, or everything so far
+const countsPeriod = (monthKey) => {
+  if (!monthKey) return "All time";
+  const [year, month] = monthKey.split("-").map(Number);
+  return new Date(year, month - 1, 1).toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+};
+
 // Work Details Tooltip Component
 const WorkDetailsTooltip = ({ project, monthKey, position = "top" }) => {
   let monthlyDetails = null;
@@ -307,6 +325,8 @@ const ProjectCard = ({ project, onClick, viewMore = false }) => {
   const [tooltipPosition, setTooltipPosition] = useState("top");
   const [failedImages, setFailedImages] = useState(new Set());
   const progressRef = useRef(null);
+  const status = PROJECT_STATUS[project?.status];
+  const taskCounts = project?.taskCounts;
 
   const handleImageError = (index) => {
     setFailedImages((prev) => new Set([...prev, index]));
@@ -344,9 +364,18 @@ const ProjectCard = ({ project, onClick, viewMore = false }) => {
               />
             </div>
             <div className="flex flex-col h-full justify-center">
-              <span className="text-[11px] uppercase text-[#91929E]">
-                {project?._id?.slice(0, 8)}
-              </span>
+              <div className="flexStart gap-x-2">
+                <span className="text-[11px] uppercase text-[#91929E]">
+                  {project?._id?.slice(0, 8)}
+                </span>
+                {status && (
+                  <span
+                    className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${status.className}`}
+                  >
+                    {status.label}
+                  </span>
+                )}
+              </div>
               <h4 className="font-medium text-sm text-gray-800">{project?.name}</h4>
             </div>
           </div>
@@ -419,7 +448,12 @@ const ProjectCard = ({ project, onClick, viewMore = false }) => {
           </div>
         </div>
         <div className="px-8  py-5   flex flex-col  gap-y-3 justify-center items-center">
-          <h5 className="font-medium text-sm w-full">Project Data</h5>
+          <h5 className="font-medium text-sm w-full">
+            Project Data
+            <span className="ml-2 text-xs font-normal text-[#91929E]">
+              {countsPeriod(project?.monthKey)}
+            </span>
+          </h5>
           <div className="w-full grid grid-cols-3 ">
             <div className="flex flex-col gap-y-2">
               <span className="text-[#91929E]/90 text-xs">All Tasks</span>
@@ -430,11 +464,14 @@ const ProjectCard = ({ project, onClick, viewMore = false }) => {
               </span>
             </div>
             <div className="flex flex-col gap-y-2">
-              <span className="text-[#91929E]/90 text-xs">Active tasks</span>
+              <span
+                className="text-[#91929E]/90 text-xs"
+                title="Not finished yet, including tasks on hold"
+              >
+                Active tasks
+              </span>
               <span className="font-semibold text-gray-800 text-base">
-                {project?.monthActiveTasks !== undefined
-                  ? project.monthActiveTasks
-                  : project?.tasks?.length || 0}
+                {project?.monthActiveTasks ?? "–"}
               </span>
             </div>
             <div className="flex flex-col    gap-y-2">
@@ -498,6 +535,16 @@ const ProjectCard = ({ project, onClick, viewMore = false }) => {
               </div>
             </div>
           </div>
+          {taskCounts?.total > 0 && (
+            <p className="w-full text-[11px] text-[#7D8592]">
+              {[
+                `${taskCounts.open} open`,
+                `${taskCounts.onHold} on hold`,
+                `${taskCounts.approved} approved`,
+                `${taskCounts.completed} completed`,
+              ].join(" · ")}
+            </p>
+          )}
         </div>
       </div>
     </div>

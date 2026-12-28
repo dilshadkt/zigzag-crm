@@ -190,7 +190,10 @@ const Overview = ({ projects, tasks, user }) => {
   const navigate = useNavigate();
 
   // Calculate quick stats
-  const totalProjects = projects.length;
+  // Same rule as the dashboard's Active Projects number
+  const activeProjects = projects.filter(
+    (project) => !["completed", "paused", "on-hold"].includes(project?.status)
+  ).length;
   const totalTasks = tasks.length;
   const completedTasks = tasks.filter(
     (task) => task.status === "completed"
@@ -206,7 +209,7 @@ const Overview = ({ projects, tasks, user }) => {
       <div className="grid grid-cols-4 gap-4">
         <div className="bg-blue-50 rounded-xl p-4 text-center">
           <div className="text-2xl font-bold text-blue-600">
-            {totalProjects}
+            {activeProjects}
           </div>
           <div className="text-sm text-gray-600">Active Projects</div>
         </div>
