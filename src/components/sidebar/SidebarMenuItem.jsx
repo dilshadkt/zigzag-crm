@@ -1,5 +1,6 @@
 import React from "react";
 import { MdKeyboardArrowDown, MdKeyboardArrowRight } from "react-icons/md";
+import { isPathActive } from "./menuSections";
 
 const SidebarMenuItem = ({
   item,
@@ -59,7 +60,7 @@ transition-all duration-300 text-sm flex-1 whitespace-nowrap"
         <ul className="flex flex-col gap-y-1   border-[#F4F9FD]">
           {item.children.map((child, childIdx) => {
             const childTaskCount = getTaskCount(child);
-            const isChildActive = pathname === child.path;
+            const isChildActive = isPathActive(pathname, child.path);
 
             return (
               <li

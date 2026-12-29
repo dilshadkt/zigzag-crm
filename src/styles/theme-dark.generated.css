@@ -36,6 +36,7 @@
 :where(html[data-theme="dark"]) .bg-slate-900\/40 { background-color: rgb(2 6 14 / 0.56); }
 :where(html[data-theme="dark"]) .bg-slate-900\/50 { background-color: rgb(2 6 14 / 0.70); }
 :where(html[data-theme="dark"]) .bg-slate-900\/60 { background-color: rgb(2 6 14 / 0.84); }
+:where(html[data-theme="dark"]) .bg-slate-900\/70 { background-color: rgb(2 6 14 / 0.98); }
 :where(html[data-theme="dark"]) .bg-slate-900\/90 { background-color: rgb(2 6 14 / 1.00); }
 :where(html[data-theme="dark"]) .bg-white { background-color: #111a2b; }
 :where(html[data-theme="dark"]) .bg-white\/50 { background-color: rgb(17 26 43 / 0.5); }
@@ -89,6 +90,7 @@
 :where(html[data-theme="dark"]) .hover\:bg-gray-800:hover { background-color: #30425f; }
 :where(html[data-theme="dark"]) .hover\:bg-slate-700:hover { background-color: #3a4d6e; }
 :where(html[data-theme="dark"]) .hover\:bg-slate-800:hover { background-color: #30425f; }
+:where(html[data-theme="dark"]) .hover\:bg-slate-900:hover { background-color: #293854; }
 :where(html[data-theme="dark"]) .hover\:bg-white:hover { background-color: #111a2b; }
 :where(html[data-theme="dark"]) .hover\:bg-white\/40:hover { background-color: rgb(17 26 43 / 0.4); }
 :where(html[data-theme="dark"]) .hover\:bg-white\/70:hover { background-color: rgb(17 26 43 / 0.7); }

@@ -1,7 +1,7 @@
-import React, { useState } from "react";
+import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { IoLogOutOutline } from "react-icons/io5";
-import { MdKeyboardArrowDown, MdKeyboardArrowRight } from "react-icons/md";
+import SidebarMenu from "../../sidebar/SidebarMenu";
 import logo from "../../../assets/icons/logo.svg";
 import {
   useSidebarTaskCounts,
@@ -36,28 +36,6 @@ const MobileSidebar = ({
   const { data: unreadMessageCount = 0 } = useGetUnreadMessageCount();
   const { data: ticketCounts } = useTicketCounts(!!user);
   const issueCount = ticketCounts?.active || 0;
-
-  const [openMenus, setOpenMenus] = useState(() => {
-    const initialOpenMenus = {};
-    filteredSidebar.forEach((item) => {
-      if (item.children) {
-        const isChildActive = item.children.some(
-          (child) => pathname === child.path
-        );
-        if (isChildActive) {
-          initialOpenMenus[item.title] = true;
-        }
-      }
-    });
-    return initialOpenMenus;
-  });
-
-  const toggleMenu = (title) => {
-    setOpenMenus((prev) => ({
-      ...prev,
-      [title]: !prev[title],
-    }));
-  };
 
   const getTaskCount = (menuItem) => {
     if (menuItem.routeKey === "task-on-review") {
@@ -95,94 +73,17 @@ const MobileSidebar = ({
         <div className="flex flex-col h-full overflow-y-auto">
           <img src={logo} alt="" className="w-10" />
           {/* Menu Items */}
-          <ul className="flex flex-col  h-full
-           overflow-y-auto gap-y-1 mt-5 text-[#7D8592]">
-            {filteredSidebar.length > 0 ? (
-              filteredSidebar.map((item, index) => {
-                const isMyCalls = item.routeKey === "my-calls";
-                const hasChildren = !isMyCalls && item.children && item.children.length > 0;
-                const isOpenMenu = openMenus[item.title];
-                const isActive = isMyCalls
-                  ? pathname.startsWith("/my-calls")
-                  : pathname === item.path || (hasChildren && item.children.some(child => pathname === child.path));
-                const taskCount = getTaskCount(item);
-
-                return (
-                  <li key={index} className="flex flex-col gap-y-1">
-                    <div
-                      onClick={(e) => {
-                        if (hasChildren) {
-                          toggleMenu(item.title);
-                        } else {
-                          onClose();
-                          navigate(item.path);
-                        }
-                      }}
-                      className={`relative cursor-pointer px-2 py-[10px] flexStart gap-x-3.5 rounded-[10px] hover:bg-[#ECF3FF] group ${isActive && `bg-[#ECF3FF] text-[#3F8CFF]`
-                        }`}
-                    >
-                      <item.icon className="text-lg group-hover:text-[#3F8CFF]" />
-                      <span className="group-hover:text-[#3F8CFF] group-hover:translate-x-1 transition-all duration-300 text-sm flex-1">
-                        {item.title}
-                      </span>
-                      {taskCount !== null && taskCount > 0 && (
-                        <span className="bg-red-500 text-white text-xs px-1 py-0.5 rounded-full min-w-[20px] text-center">
-                          {taskCount}
-                        </span>
-                      )}
-                      {hasChildren && (
-                        <div className="text-gray-400">
-                          {isOpenMenu ? (
-                            <MdKeyboardArrowDown className="text-xl" />
-                          ) : (
-                            <MdKeyboardArrowRight className="text-xl" />
-                          )}
-                        </div>
-                      )}
-                      <span className="absolute hidden group-hover:block -right-2.5 h-full w-1 bg-[#3F8CFF]"></span>
-                    </div>
-
-                    {/* Sub-items */}
-                    {hasChildren && isOpenMenu && (
-                      <ul className="flex flex-col gap-y-1 pl-10">
-                        {item.children.map((child, childIdx) => {
-                          const childTaskCount = getTaskCount(child);
-                          const isChildActive = pathname === child.path;
-
-                          return (
-                            <li
-                              key={childIdx}
-                              onClick={() => {
-                                onClose();
-                                navigate(child.path);
-                              }}
-                              className={`relative cursor-pointer py-[8px] flexStart gap-x-3 rounded-[8px] hover:bg-[#ECF3FF] group ${isChildActive && `text-[#3F8CFF]`
-                                }`}
-                            >
-                              <span
-                                className={`group-hover:text-[#3F8CFF] group-hover:translate-x-1 transition-all duration-300 text-[13px] flex-1 ${isChildActive ? 'font-medium' : ''}`}
-                              >
-                                {child.title}
-                              </span>
-                              {childTaskCount !== null && childTaskCount > 0 && (
-                                <span className="bg-red-500 text-white text-[10px] px-1 py-0.5 rounded-full min-w-[16px] text-center">
-                                  {childTaskCount}
-                                </span>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </li>
-                );
-              })
-            ) : (
-              <li className="px-2 py-[10px] flexStart gap-x-3.5 rounded-[10px] text-[#7D8592] text-[13px]">
-                <span>No accessible menu items</span>
-              </li>
-            )}
-          </ul>
+          <div className="h-full overflow-y-auto mt-5">
+            <SidebarMenu
+              items={filteredSidebar}
+              pathname={pathname}
+              getTaskCount={getTaskCount}
+              onNavigate={(path) => {
+                onClose();
+                navigate(path);
+              }}
+            />
+          </div>
         </div>
 
         {/* Logout Button */}

@@ -6,11 +6,6 @@ import { useAuth } from "../../hooks/useAuth";
 import { useRouteAccess } from "../../hooks/useRouteAccess";
 import { usePermissions } from "../../hooks/usePermissions";
 import {
-  MdDashboard,
-  MdKeyboardArrowDown,
-  MdKeyboardArrowRight,
-} from "react-icons/md";
-import {
   useSidebarTaskCounts,
   useGetUnreadMessageCount,
   useIsDepartmentHead,
@@ -20,7 +15,8 @@ import { useTicketCounts } from "../../features/tickets/hooks/useTickets";
 import SupportSection from "./SupportSection";
 import { useMyPolicies } from "../../features/hr/hooks/useHr";
 import { signOutOfApp } from "../../pwa/closeGuard";
-import SidebarMenuItem from "./SidebarMenuItem";
+import SidebarMenu from "./SidebarMenu";
+import SidebarRail from "./SidebarRail";
 import logo from "../../assets/icons/logo.svg";
 
 const ALWAYS_ACCESSIBLE_ROUTES = ["dashboard", "board", "settings", "tickets"];
@@ -255,27 +251,33 @@ const Sidebar = () => {
 
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const [showDebug, setShowDebug] = useState(false);
-  const [openMenus, setOpenMenus] = useState(() => {
-    const initialOpenMenus = {};
-    filteredSidebar.forEach((item) => {
-      if (item.children) {
-        const isChildActive = item.children.some(
-          (child) => pathname === child.path
-        );
-        if (isChildActive) {
-          initialOpenMenus[item.title] = true;
-        }
-      }
-    });
-    return initialOpenMenus;
-  });
-
-  const toggleMenu = (title) => {
-    setOpenMenus((prev) => ({
-      ...prev,
-      [title]: !prev[title],
-    }));
+  // Get count for "Task on Review", "Task on Publish", and "Client Review" menu items
+  const getTaskCount = (menuItem) => {
+    if (menuItem.routeKey === "task-on-review") {
+      return tasksOnReviewCount || null;
+    }
+    if (menuItem.routeKey === "task-on-publish") {
+      return tasksOnPublishCount || null;
+    }
+    if (menuItem.routeKey === "client-review") {
+      return clientReviewCount || null;
+    }
+    if (menuItem.routeKey === "messenger" && unreadMessageCount > 0) {
+      return unreadMessageCount;
+    }
+    if (menuItem.routeKey === "policies" && policyCount > 0) {
+      return policyCount;
+    }
+    if (menuItem.routeKey === "tickets" && issueCount > 0) {
+      return issueCount;
+    }
+    if (["dashboard", "company-dashboard", "hr-dashboard"].includes(menuItem.routeKey) && attentionCount > 0) {
+      return attentionCount;
+    }
+    if (menuItem.routeKey === "department-dashboard" && totalActionRequiredCount > 0) {
+      return totalActionRequiredCount;
+    }
+    return null;
   };
 
   const [expanded, setExpanded] = useState(() => {
@@ -307,7 +309,7 @@ const Sidebar = () => {
     >
     <section
       className="absolute inset-0 flex flex-col justify-between overflow-hidden
-     rounded-[24px] gap-y-10 bg-white p-3"
+     rounded-[24px] gap-y-2 bg-white p-3"
     >
       <div className="flex flex-col  overflow-y-auto overflow-x-hidden scrollbar-hover pl-2">
         <button
@@ -319,66 +321,21 @@ const Sidebar = () => {
           <img src={logo} alt="" className="w-7 h-7 shrink-0" />
           {expanded && <span className="text-sm whitespace-nowrap">Collapse</span>}
         </button>
-        <ul className="flex flex-col gap-y-1  text-[#7D8592] ">
-          {filteredSidebar.length > 0 ? (
-            filteredSidebar.map((item, index) => {
-              const hasChildren = item.children && item.children.length > 0;
-              const isOpen = openMenus[item.title];
-              const isActive = pathname === item.path || (hasChildren && item.children.some(child => pathname === child.path));
-
-              // Get count for "Task on Review", "Task on Publish", and "Client Review" menu items
-              const getTaskCount = (menuItem) => {
-                if (menuItem.routeKey === "task-on-review") {
-                  return tasksOnReviewCount || null;
-                }
-                if (menuItem.routeKey === "task-on-publish") {
-                  return tasksOnPublishCount || null;
-                }
-                if (menuItem.routeKey === "client-review") {
-                  return clientReviewCount || null;
-                }
-                if (menuItem.routeKey === "messenger" && unreadMessageCount > 0) {
-                  return unreadMessageCount;
-                }
-                if (menuItem.routeKey === "policies" && policyCount > 0) {
-                  return policyCount;
-                }
-                if (menuItem.routeKey === "tickets" && issueCount > 0) {
-                  return issueCount;
-                }
-                if (["dashboard", "company-dashboard", "hr-dashboard"].includes(menuItem.routeKey) && attentionCount > 0) {
-                  return attentionCount;
-                }
-                if (menuItem.routeKey === "department-dashboard" && totalActionRequiredCount > 0) {
-                  return totalActionRequiredCount;
-                }
-                return null;
-              };
-
-              const taskCount = getTaskCount(item);
-
-              return (
-                <SidebarMenuItem
-                  key={index}
-                  item={item}
-                  isActive={isActive}
-                  isOpen={isOpen}
-                  hasChildren={hasChildren}
-                  taskCount={taskCount}
-                  onToggle={toggleMenu}
-                  onNavigate={navigate}
-                  pathname={pathname}
-                  getTaskCount={getTaskCount}
-                  collapsed={!expanded}
-                />
-              );
-            })
-          ) : (
-            <li className="px-2 py-[10px] flexStart gap-x-3.5 rounded-[10px] text-[#7D8592] text-[13px]">
-              <span>No accessible menu items</span>
-            </li>
-          )}
-        </ul>
+        {expanded ? (
+          <SidebarMenu
+            items={filteredSidebar}
+            pathname={pathname}
+            getTaskCount={getTaskCount}
+            onNavigate={navigate}
+          />
+        ) : (
+          <SidebarRail
+            items={filteredSidebar}
+            pathname={pathname}
+            getTaskCount={getTaskCount}
+            onNavigate={navigate}
+          />
+        )}
       </div>
       <SupportSection handleLogout={handleLogout} collapsed={!expanded} />
     </section>
