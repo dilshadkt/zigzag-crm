@@ -24,6 +24,7 @@ const Vacations = lazy(() => import("../features/vacations"));
 const Tickets = lazy(() => import("../features/tickets"));
 const Support = lazy(() => import("../features/support"));
 const Accounts = lazy(() => import("../features/accounts"));
+const MyExpenses = lazy(() => import("../features/accounts/MyExpenses"));
 const MyPayslips = lazy(() => import("../features/accounts/MyPayslips"));
 const SharedDocument = lazy(() => import("../features/accounts/SharedDocument"));
 const Academy = lazy(() => import("../features/academy"));
@@ -362,6 +363,8 @@ const AppRoutes = () => {
           {/* Every staff member: HR policies and notices to read and acknowledge */}
           <Route path="policies" element={<MyPolicies />} />
           <Route path="website/*" element={<RouteAccess><Website /></RouteAccess>} />
+          {/* Every staff member: ask for an expense to be paid, and see their own requests */}
+          <Route path="my-expenses" element={<MyExpenses />} />
           <Route path="my-payslips" element={<RouteAccess><MyPayslips /></RouteAccess>} />
           <Route path="employees" element={<RouteAccess><Employees /></RouteAccess>} />
           <Route

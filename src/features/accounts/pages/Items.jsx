@@ -4,7 +4,7 @@ import { FiDownload, FiEdit2, FiPackage, FiPlus, FiSearch, FiTrash2 } from "reac
 import { useAccountsContext } from "../context";
 import { useCreateItem, useDeleteItem, useItems, useUpdateItem } from "../hooks/useAccounts";
 import { ASSET_CATEGORIES, ITEM_TYPES, UNITS, depreciationLabel, downloadCsv, fmtMoney } from "../utils/format";
-import { ConfirmModal, Drawer, EmptyState, ErrorState, Field, PageHeader, SegmentedTabs, Spinner, Table, btnGhost, btnPrimary, inputCls, selectCls } from "../components/ui";
+import { ConfirmModal, Drawer, EmptyState, ErrorState, Field, PageHeader, SegmentedTabs, Spinner, Table, btnGhost, btnPrimary, btnSmall, inputCls, selectCls } from "../components/ui";
 
 const blank = (type) => ({ type, name: "", category: "", description: "", unit: "", rate: "", taxRate: 0, hsnSac: "", method: "", years: "", ratePercent: "" });
 
@@ -147,9 +147,9 @@ const Items = () => {
   const [type, setType] = useState("sale");
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
-  const [drawer, setDrawer] = useState({ open: false, item: null });
+  const [drawer, setDrawer] = useState({ open: false, item: null, initial: null });
   const [toDelete, setToDelete] = useState(null);
-  const { data, isLoading, isError, error, refetch } = useItems({ type, search: debounced });
+  const { data, isLoading, isError, error, refetch } = useItems({ type, search: debounced, used: 1 });
   const remove = useDeleteItem();
   const canCreate = mayManage(permissions, type, "Create");
   const canEdit = mayManage(permissions, type, "Edit");
@@ -162,13 +162,22 @@ const Items = () => {
 
   const current = ITEM_TYPES.find((t) => t.value === type);
   // While another list loads, don't show the previous one under this heading
-  const items = (data?.items || []).filter((i) => i.type === type);
-  const addButton = <button className={btnPrimary} onClick={() => setDrawer({ open: true, item: null })}><FiPlus /> Add {current.one}</button>;
+  const saved = (data?.items || []).filter((i) => i.type === type);
+  // Names typed on expenses and assets that nobody saved as an item. They have no id of their own.
+  const used = (data?.used || []).filter((i) => i.type === type).map((i) => ({ ...i, _id: `used:${i.name}`, unsaved: true }));
+  const items = [...saved, ...used].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  const openSave = (i) => setDrawer({ open: true, item: null, initial: { name: i.name, category: i.category } });
+  const openRow = (i) => {
+    if (!i.unsaved) {
+      if (canEdit) setDrawer({ open: true, item: i, initial: null });
+    } else if (canCreate) openSave(i);
+  };
+  const addButton = <button className={btnPrimary} onClick={() => setDrawer({ open: true, item: null, initial: null })}><FiPlus /> Add {current.one}</button>;
 
   const exportCsv = () =>
     downloadCsv(`${type}-items.csv`, [
       ["Item", "List", "Category", "Price", "GST %", "Unit", "HSN/SAC", "Details"],
-      ...items.map((i) => [i.name, current.label, i.category, i.rate, i.taxRate, i.unit, i.hsnSac, i.description]),
+      ...items.map((i) => [i.name, current.label, i.category, i.rate, i.unsaved ? "" : i.taxRate, i.unit, i.hsnSac, i.description]),
     ]);
 
   return (
@@ -186,13 +195,18 @@ const Items = () => {
 
       <div className="bg-white border border-slate-100 rounded-2xl">
         <div className="flex flex-wrap items-center gap-2 p-4 border-b border-slate-100">
-          <SegmentedTabs value={type} onChange={setType} tabs={ITEM_TYPES.map((t) => ({ value: t.value, label: t.label, count: data?.counts?.[t.value] }))} />
+          <SegmentedTabs value={type} onChange={setType} tabs={ITEM_TYPES.map((t) => ({ value: t.value, label: t.label, count: data?.counts && data.counts[t.value] + (data.usedCounts?.[t.value] || 0) }))} />
           <div className="relative w-full sm:w-64">
             <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
             <input className={`${inputCls} !pl-9`} placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
         </div>
 
+        {used.length > 0 && (
+          <p className="px-4 pt-3 text-xs text-slate-500">
+            Names already typed on {type === "asset" ? "assets" : "expenses and purchases"} are listed too.{canCreate ? " Save one as an item to give it a usual cost and GST." : ""}
+          </p>
+        )}
         {isLoading ? (
           <Spinner />
         ) : isError ? (
@@ -200,30 +214,32 @@ const Items = () => {
         ) : (
           <Table
             rows={items}
-            onRowClick={canEdit ? (item) => setDrawer({ open: true, item }) : undefined}
+            onRowClick={canEdit || (canCreate && used.length) ? openRow : undefined}
             empty={<EmptyState icon={FiPackage} title={debounced ? "No items match your search" : `No ${current.label.toLowerCase()} yet`} text={debounced ? undefined : current.hint} action={!debounced && canCreate && addButton} />}
             columns={[
               { key: "name", title: "Item", render: (i) => (
                 <div>
                   <p className="font-semibold text-slate-800">{i.name}</p>
-                  <p className="text-xs text-slate-400">{type === "asset" && i.depreciation?.method ? depreciationLabel(i.depreciation) : i.description}</p>
+                  <p className="text-xs text-slate-400">{i.unsaved ? `Used on ${i.count} ${type === "asset" ? "asset" : "expense"}${i.count === 1 ? "" : "s"} · not saved as an item` : type === "asset" && i.depreciation?.method ? depreciationLabel(i.depreciation) : i.description}</p>
                 </div>
               ) },
               { key: "category", title: "Category", render: (i) => i.category || <span className="text-slate-300">—</span> },
               { key: "rate", title: type === "sale" ? "Price" : "Usual cost", align: "right", render: (i) => (i.rate ? <span className="whitespace-nowrap">{fmtMoney(i.rate, symbol)}{i.unit ? <span className="text-slate-400"> / {i.unit}</span> : null}</span> : <span className="text-slate-300">—</span>) },
-              { key: "tax", title: "GST", align: "right", render: (i) => `${i.taxRate || 0}%` },
-              ...(canEdit || itemsDelete ? [{ key: "act", title: "", align: "right", render: (i) => (
+              { key: "tax", title: "GST", align: "right", render: (i) => (i.unsaved ? <span className="text-slate-300">—</span> : `${i.taxRate || 0}%`) },
+              ...(canEdit || itemsDelete || (canCreate && used.length) ? [{ key: "act", title: "", align: "right", render: (i) => (i.unsaved ? canCreate && (
+                <button className={btnSmall} aria-label={`Save ${i.name} as an item`} onClick={(e) => { e.stopPropagation(); openSave(i); }}><FiPlus /> Save item</button>
+              ) : (
                 <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                  {canEdit && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" aria-label={`Edit ${i.name}`} onClick={() => setDrawer({ open: true, item: i })}><FiEdit2 className="w-3.5 h-3.5" /></button>}
+                  {canEdit && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" aria-label={`Edit ${i.name}`} onClick={() => setDrawer({ open: true, item: i, initial: null })}><FiEdit2 className="w-3.5 h-3.5" /></button>}
                   {itemsDelete && <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label={`Delete ${i.name}`} onClick={() => setToDelete(i)}><FiTrash2 className="w-3.5 h-3.5" /></button>}
                 </div>
-              ) }] : []),
+              )) }] : []),
             ]}
           />
         )}
       </div>
 
-      <ItemDrawer isOpen={drawer.open} item={drawer.item} type={type} onClose={() => setDrawer({ open: false, item: null })} />
+      <ItemDrawer isOpen={drawer.open} item={drawer.item} type={type} initial={drawer.initial} onClose={() => setDrawer({ open: false, item: null, initial: null })} />
       <ConfirmModal
         isOpen={!!toDelete}
         onClose={() => setToDelete(null)}

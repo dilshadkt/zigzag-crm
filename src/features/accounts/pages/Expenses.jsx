@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { FiCheck, FiCopy, FiDownload, FiEdit2, FiPaperclip, FiPlus, FiSearch, FiTrash2, FiX } from "react-icons/fi";
 import { uploadSingleFile } from "../../../api/service";
@@ -15,6 +16,7 @@ import {
   useRemoveExpenseCategory,
   useExpense,
   useExpenses,
+  useExpenseRequests,
   useExpenseDescriptions,
   useSetExpenseStatus,
   useStaff,
@@ -23,6 +25,7 @@ import {
   useRemoveSetOff,
   useVendors,
 } from "../hooks/useAccounts";
+import ExpenseRequests from "../components/ExpenseRequests";
 import VendorDrawer from "../components/VendorDrawer";
 import ItemPicker from "../components/ItemPicker";
 import { BillTiles, BillsChip } from "../components/Bills";
@@ -37,7 +40,7 @@ import { DepartmentField, DivisionBadge, DivisionFilter } from "../components/Di
 import SearchableSelect from "../components/SearchableSelect";
 import SuggestInput from "../components/SuggestInput";
 import { ASSET_CATEGORIES, EXPENSE_STATUS, PAYMENT_METHODS, departmentPayload, depreciationLabel, downloadCsv, errorMessage, fmtDate, fmtMoney, kindNoun, methodLabel, rangePresets, round2, toInputDate, departmentText, divisionOf, splitOf } from "../utils/format";
-import { ConfirmModal, DateRangeFilter, Drawer, EmptyState, ErrorState, Field, PageHeader, Pagination, Spinner, StatCard, StatusBadge, Table, btnGhost, btnPrimary, btnSmall, inputCls, selectCls } from "../components/ui";
+import { ConfirmModal, DateRangeFilter, Drawer, EmptyState, ErrorState, Field, PageHeader, Pagination, SegmentedTabs, Spinner, StatCard, StatusBadge, Table, btnGhost, btnPrimary, btnSmall, inputCls, selectCls } from "../components/ui";
 
 const blankAsset = () => ({
   method: "straight_line",
@@ -968,7 +971,7 @@ const VIEWS = {
   },
 };
 
-const Expenses = ({ view = "expenses" }) => {
+const ExpenseList = ({ view, tabs }) => {
   const config = VIEWS[view];
   const { permissions, settings, symbol } = useAccountsContext();
   const presets = useMemo(() => rangePresets(settings?.financialYearStartMonth || 4), [settings]);
@@ -1024,6 +1027,7 @@ const Expenses = ({ view = "expenses" }) => {
           </>
         }
       />
+      {tabs}
 
       <div className="mb-4"><DateRangeFilter value={range} onChange={setRange} fyStartMonth={settings?.financialYearStartMonth} /></div>
 
@@ -1147,6 +1151,24 @@ const Expenses = ({ view = "expenses" }) => {
       />
     </div>
   );
+};
+
+/** The Expenses tab also holds what employees asked to be paid (?view=requests). */
+const Expenses = ({ view = "expenses" }) => {
+  const [params, setParams] = useSearchParams();
+  const hasRequests = view === "expenses";
+  const { data } = useExpenseRequests({ status: "pending", limit: 1 }, hasRequests);
+  const showing = hasRequests && params.get("view") === "requests" ? "requests" : "list";
+  const tabs = hasRequests && (
+    <div className="mb-4">
+      <SegmentedTabs
+        tabs={[{ value: "list", label: "Expenses" }, { value: "requests", label: "Requests", count: data?.pendingCount || undefined }]}
+        value={showing}
+        onChange={(next) => setParams(next === "requests" ? { view: next } : {}, { replace: true })}
+      />
+    </div>
+  );
+  return showing === "requests" ? <ExpenseRequests tabs={tabs} /> : <ExpenseList view={view} tabs={tabs} />;
 };
 
 export default Expenses;

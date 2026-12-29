@@ -235,6 +235,23 @@ export const useDeleteAdvance = () => useWrite(accountsApi.deleteAdvance, { succ
 export const useMyPayslips = () => useRead("my-payslips", accountsApi.myPayslips);
 export const useMyPayslip = (id) => useRead("my-payslip", accountsApi.myPayslip, id, { enabled: !!id });
 
+// Employee expense requests
+export const useMyExpenseRequests = (params) =>
+  useRead("my-expense-requests", accountsApi.myExpenseRequests, params, { placeholderData: (prev) => prev });
+export const useSaveExpenseRequest = () =>
+  useWrite(({ id, data }) => (id ? accountsApi.updateExpenseRequest(id, data) : accountsApi.createExpenseRequest(data)), {
+    success: (_, { id }) => (id ? "Request updated" : "Request sent to Accounts"),
+  });
+export const useWithdrawExpenseRequest = () => useWrite(accountsApi.withdrawExpenseRequest, { success: "Request withdrawn" });
+export const useAddExpenseRequestBills = () =>
+  useWrite(({ id, attachments }) => accountsApi.addExpenseRequestBills(id, attachments), { success: "Bill added" });
+export const useExpenseRequests = (params, enabled = true) =>
+  useRead("expense-requests", accountsApi.expenseRequests, params, { enabled, placeholderData: (prev) => prev, retry: false });
+export const useApproveExpenseRequest = () =>
+  useWrite(({ id, data }) => accountsApi.approveExpenseRequest(id, data), { success: "Approved. Added to Expenses as unpaid" });
+export const useRejectExpenseRequest = () =>
+  useWrite(({ id, reason }) => accountsApi.rejectExpenseRequest(id, reason), { success: "Request rejected" });
+
 // Reports
 export const useDashboard = (params) => useRead("dashboard", accountsApi.dashboard, params, { placeholderData: (prev) => prev });
 export const useTrend = (params, enabled = true) => useRead("trend", accountsApi.trend, params, { enabled, placeholderData: (prev) => prev });

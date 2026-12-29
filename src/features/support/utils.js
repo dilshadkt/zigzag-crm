@@ -10,7 +10,7 @@ export const MODULES = [
   { value: "attendance", label: "Attendance", paths: ["/attendance"] },
   { value: "leave", label: "Leave", paths: ["/vacations"] },
   { value: "issues", label: "Issues & complaints", paths: ["/tickets"] },
-  { value: "accounts", label: "Accounts & payslips", paths: ["/accounts", "/my-payslips"] },
+  { value: "accounts", label: "Accounts & payslips", paths: ["/accounts", "/my-payslips", "/my-expenses"] },
   { value: "hr", label: "HR & hiring", paths: ["/hr", "/interviews"] },
   { value: "academy", label: "Academy", paths: ["/academy"] },
   { value: "websites", label: "Websites", paths: ["/website"] },

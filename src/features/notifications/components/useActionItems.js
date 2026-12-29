@@ -1,6 +1,8 @@
-import { FiAlertCircle, FiFileText } from "react-icons/fi";
+import { FiAlertCircle, FiCreditCard, FiFileText } from "react-icons/fi";
 import { useAuth } from "../../../hooks/useAuth";
 import { usePermissions } from "../../../hooks/usePermissions";
+import { useExpenseRequests } from "../../accounts/hooks/useAccounts";
+import { accountsGrid } from "../../accounts/permissions";
 import { useMyPolicies } from "../../hr/hooks/useHr";
 import { useAttention, useCanSeeAttention } from "../../../components/dashboard/attention/api";
 
@@ -10,7 +12,7 @@ const fmtDue = (value) =>
 /**
  * "Needs your action", pinned above the notifications. Built from what is
  * still open (not from notifications, which expire), so it stays until it's
- * done: policies to acknowledge, and the dashboard's attention items.
+ * done: policies to acknowledge, expense requests to decide on, and the dashboard's attention items.
  */
 export const useActionItems = (category = "all") => {
   const { user } = useAuth();
@@ -19,6 +21,10 @@ export const useActionItems = (category = "all") => {
   const { data: policies } = useMyPolicies(isStaff);
   const canSeeAttention = useCanSeeAttention();
   const { data: attention } = useAttention(canSeeAttention);
+
+  const decidesExpenses =
+    isStaff && (user.role === "company-admin" || accountsGrid(user.positionDetails?.permissions?.accounts).expensesEdit);
+  const { data: requests } = useExpenseRequests({ status: "pending", limit: 1 }, decidesExpenses);
 
   const items = [];
   if (category === "all" || category === "hr") {
@@ -32,6 +38,17 @@ export const useActionItems = (category = "all") => {
         to: `/policies?id=${doc._id}`,
       });
     }
+  }
+  const toDecide = requests?.toDecideCount || 0;
+  if ((category === "all" || category === "hr") && toDecide > 0) {
+    items.push({
+      key: "expense-requests",
+      icon: FiCreditCard,
+      urgent: false,
+      title: `${toDecide} expense ${toDecide === 1 ? "request" : "requests"} to approve`,
+      sub: "Employees waiting for an answer",
+      to: "/accounts/expenses?view=requests",
+    });
   }
   const attentionTotal = attention?.total || 0;
   if (category === "all" && attentionTotal > 0) {

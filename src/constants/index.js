@@ -229,6 +229,13 @@ export const SIDE_MENU = [
     routeKey: "policies",
   },
   {
+    id: 25,
+    title: "My Expenses",
+    icon: MdPayments,
+    path: "/my-expenses",
+    routeKey: "my-expenses",
+  },
+  {
     id: 20,
     title: "My Payslips",
     icon: FiCreditCard,

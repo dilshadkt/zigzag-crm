@@ -48,6 +48,8 @@ export const TYPE_META = {
   leave_conflict: { icon: FiCalendar, tone: "bg-rose-100 text-rose-600", label: "Leave clash", plural: "leave clashes" },
   medical_document: { icon: FiCalendar, tone: "bg-rose-100 text-rose-600", label: "Medical document", plural: "medical documents" },
   payslip_ready: { icon: FiCreditCard, tone: "bg-green-100 text-green-600", label: "Payslip", plural: "payslips" },
+  expense_request: { icon: FiCreditCard, tone: "bg-amber-100 text-amber-600", label: "Expense request", plural: "expense requests" },
+  expense_reviewed: { icon: FiCreditCard, tone: "bg-green-100 text-green-600", label: "Expense", plural: "expense replies" },
   ticket_assigned: { icon: FiAlertTriangle, tone: "bg-orange-100 text-orange-600", label: "Issue assigned", plural: "issues assigned" },
   ticket_mentioned: { icon: FiAlertTriangle, tone: "bg-violet-100 text-violet-600", label: "Issue mention", plural: "issue mentions" },
   ticket_comment: { icon: FiAlertTriangle, tone: "bg-teal-100 text-teal-600", label: "Issue comment", plural: "issue comments" },

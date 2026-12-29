@@ -152,6 +152,15 @@ export const accountsApi = {
   updateAdvance: (id, data) => put(`/payroll/advances/${id}`, data),
   deleteAdvance: (id) => del(`/payroll/advances/${id}`),
 
+  // Employee expense requests: one's own, then what Accounts decides on
+  myExpenseRequests: (params) => get("/my-expense-requests", params),
+  createExpenseRequest: (data) => post("/my-expense-requests", data),
+  updateExpenseRequest: (id, data) => put(`/my-expense-requests/${id}`, data),
+  withdrawExpenseRequest: (id) => post(`/my-expense-requests/${id}/withdraw`),
+  addExpenseRequestBills: (id, attachments) => post(`/my-expense-requests/${id}/bills`, { attachments }),
+  expenseRequests: (params) => get("/expense-requests", params),
+  approveExpenseRequest: (id, data) => post(`/expense-requests/${id}/approve`, data),
+  rejectExpenseRequest: (id, reason) => post(`/expense-requests/${id}/reject`, { reason }),
   myPayslips: () => get("/my-payslips"),
   myPayslip: (id) => get(`/my-payslips/${id}`),
 

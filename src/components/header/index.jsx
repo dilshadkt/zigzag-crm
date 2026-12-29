@@ -277,8 +277,8 @@ const DashboardHeader = () => {
       return true;
     }
 
-    // HR policies and notices: every staff member
-    if (item.routeKey === "policies") {
+    // HR policies and notices, and asking for an expense to be paid: every staff member
+    if (item.routeKey === "policies" || item.routeKey === "my-expenses") {
       return user?.role !== "client";
     }
 

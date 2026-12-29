@@ -50,6 +50,10 @@ export function destinationOf(notification, { scheduleLink = "/calender" } = {})
       return data.link || "/support";
     case "payslip_ready":
       return data.link || "/my-payslips";
+    case "expense_request":
+      return data.link || "/accounts/expenses?view=requests";
+    case "expense_reviewed":
+      return data.link || "/my-expenses";
     case "proposal_response":
       return data.link || null;
     default:

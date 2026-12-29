@@ -24,7 +24,7 @@ export const ACCOUNTS_TABS = [
   { id: "items", label: "Items", actions: CRUD, note: "The saved item list" },
   { id: "payments", label: "Payments", actions: CRUD, note: "Money received and paid out" },
   { id: "otherIncome", label: "Other Income", actions: CRUD, note: "Interest, commission, rent received and other money earned that is not a sale. Counts in profit" },
-  { id: "expenses", label: "Expenses", actions: CRUD, note: "Edit includes approving and marking paid" },
+  { id: "expenses", label: "Expenses", actions: CRUD, note: "Edit includes approving, marking paid and deciding on employees' expense requests" },
   { id: "purchases", label: "Purchases", actions: CRUD, note: "Goods and assets bought. Edit includes approving" },
   { id: "assets", label: "Assets", actions: CRUD, note: "Asset list and depreciation" },
   { id: "capital", label: "Owner's Capital", actions: CRUD, note: "Capital the owner puts in, drawings and capital taken back. Private: not part of the ready-made levels except Finance head" },

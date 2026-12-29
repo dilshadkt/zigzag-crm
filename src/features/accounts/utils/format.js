@@ -118,6 +118,23 @@ export const EXPENSE_STATUS = {
   rejected: { label: "Rejected", cls: "bg-red-50 text-red-600" },
 };
 
+// What an employee asked Accounts to pay
+export const REQUEST_TYPES = [
+  { value: "transport", label: "Transport" },
+  { value: "shoot", label: "Shoot" },
+  { value: "food", label: "Food" },
+  { value: "materials", label: "Materials" },
+  { value: "other", label: "Other" },
+];
+export const requestTypeLabel = (v) => REQUEST_TYPES.find((t) => t.value === v)?.label || "Other";
+export const REQUEST_STATE = {
+  pending: { label: "Waiting", cls: "bg-amber-50 text-amber-700" },
+  approved: { label: "Approved, not paid yet", cls: "bg-blue-50 text-blue-600" },
+  paid: { label: "Paid", cls: "bg-emerald-50 text-emerald-700" },
+  rejected: { label: "Rejected", cls: "bg-red-50 text-red-600" },
+  withdrawn: { label: "Withdrawn", cls: "bg-slate-100 text-slate-500" },
+};
+
 // What a spending record is. Older records have no kind: they are expenses.
 export const KIND_NOUN = { expense: "Expense", purchase: "Purchase", asset: "Asset" };
 export const kindNoun = (record) => KIND_NOUN[record?.kind] || KIND_NOUN.expense;
