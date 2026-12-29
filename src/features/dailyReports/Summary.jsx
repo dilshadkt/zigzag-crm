@@ -93,6 +93,11 @@ const Summary = ({ today, onOpen }) => {
           </ul>
         </Card>
       </div>
+      {data.otherWork && (data.otherWork.approved > 0 || data.otherWork.pending > 0) && (
+        <p className="text-sm text-slate-700">
+          Other work: {[`${data.otherWork.approved} approved${data.otherWork.approvedMinutes ? ` (${minutesText(data.otherWork.approvedMinutes)})` : ""}`, data.otherWork.pending > 0 && `${data.otherWork.pending} waiting for approval`].filter(Boolean).join(", ")}
+        </p>
+      )}
       <Card title="By person" padded={false}>
         <Table
           dense

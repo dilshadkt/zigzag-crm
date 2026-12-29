@@ -6,8 +6,9 @@ import { dayText, isStrong, taskPath } from "./utils";
 /**
  * Existing tasks and waiting requests that may be the same work.
  * `action`: { label, onClick(match) } offered on tasks that are still open.
+ * `actions`: several of them, offered on finished tasks too.
  */
-const SimilarWork = ({ matches, title, text, action, compact = false }) => {
+const SimilarWork = ({ matches, title, text, action, actions = [], compact = false }) => {
   if (!matches?.length) return null;
   const strong = matches.some(isStrong);
   return (
@@ -40,6 +41,7 @@ const SimilarWork = ({ matches, title, text, action, compact = false }) => {
                     {action.label}
                   </button>
                 )}
+                {actions.map((a) => <button key={a.label} type="button" className={btnSmall} onClick={() => a.onClick(m)}>{a.label}</button>)}
               </div>
             )}
           </li>

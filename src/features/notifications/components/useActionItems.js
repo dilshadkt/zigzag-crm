@@ -74,6 +74,10 @@ export const useActionItems = (category = "all") => {
       reports.toSend && { key: "send", title: reports.toSend === reports.today ? "Send today's report" : "Send your last daily report", sub: "It is filled in already", to: `/daily-reports?write=${reports.toSend}` },
       reports.actions > 0 && { key: "actions", title: `${many(reports.actions, "thing", "things")} to do from daily reports`, sub: "Asked by a department head or management", to: "/daily-reports?view=actions" },
       reports.escalated > 0 && { key: "escalated", title: `${many(reports.escalated, "report needs", "reports need")} your decision`, sub: "Passed up by a department head", to: "/daily-reports?view=open&state=escalated" },
+      reports.otherAsked > 0 && { key: "otherAsked", title: "Answer a question about your other work", sub: "Your reviewer is waiting", to: "/daily-reports?view=other" },
+      reports.otherToReview > 0 && { key: "other", title: `${many(reports.otherToReview, "entry", "entries")} of other work to approve`, sub: "Your team gets no points for it until you decide", to: "/daily-reports?view=other" },
+      reports.cashOpen > 0 && { key: "cash", title: `${many(reports.cashOpen, "collected payment", "collected payments")} to confirm`, sub: "Money staff collected on visits", to: "/daily-reports?view=other" },
+      reports.myActions > 0 && { key: "myActions", title: `${many(reports.myActions, "decision", "decisions")} for you to carry out`, sub: "From a management report or meeting", to: "/daily-reports?view=actions" },
       reports.toReview > 0 && { key: "review", title: `${many(reports.toReview, "daily report", "daily reports")} to review`, sub: "Sent by your team", to: "/daily-reports?view=team" },
     ]
       .filter(Boolean)
