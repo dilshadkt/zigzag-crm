@@ -6,6 +6,7 @@ import { ASSET_STATE, depreciationLabel, downloadCsv, fmtDate, fmtMoney, monthLa
 import { ConfirmModal, Drawer, EmptyState, ErrorState, PageHeader, Spinner, StatCard, StatusBadge, Table, btnGhost, btnPrimary, inputCls } from "../components/ui";
 import { DivisionBadge, DivisionFilter } from "../components/Division";
 import { ExpenseDrawer } from "./Expenses";
+import { BillsChip } from "../components/Bills";
 
 const thisMonthKey = () => toInputDate(new Date()).slice(0, 7);
 
@@ -127,6 +128,7 @@ const Assets = () => {
                   <div>
                     <p className="font-semibold text-slate-800">{a.description}</p>
                     <p className="text-xs text-slate-400">{[a.category, a.vendor, `bought ${fmtDate(a.date)}`].filter(Boolean).join(" · ")}</p>
+                    <BillsChip files={a.attachments} />
                   </div>
                 ) },
                 { key: "user", title: "Assigned to", render: (a) => {

@@ -25,6 +25,7 @@ import {
 } from "../hooks/useAccounts";
 import VendorDrawer from "../components/VendorDrawer";
 import ItemPicker from "../components/ItemPicker";
+import { BillTiles, BillsChip } from "../components/Bills";
 import ClientDrawer from "../components/ClientDrawer";
 import { useMarkUnpaid } from "../components/MarkUnpaid";
 import LinkPaymentModal, { PaymentLinkChip, paymentLinkState } from "../components/LinkPayment";
@@ -589,6 +590,18 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
   };
 
   const busy = create.isPending || update.isPending;
+  // First thing on a saved record, so its bill is seen on opening; near the end of a new one
+  const billsField = (
+    <Field label="Receipts & bills" group>
+      <div className="space-y-2">
+        <BillTiles files={form.attachments} onRemove={(i) => set({ attachments: form.attachments.filter((_, j) => j !== i) })} />
+        <label className={`${btnSmall} cursor-pointer`}>
+          <FiPaperclip /> {uploading ? "Uploading…" : "Attach file"}
+          <input type="file" className="hidden" accept="image/*,.pdf" disabled={uploading} onChange={(e) => { attach(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+      </div>
+    </Field>
+  );
   return (
     <>
     <Drawer
@@ -604,6 +617,7 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
       }
     >
       <form onSubmit={submit} className="space-y-3">
+        {expense && billsField}
         {expense && !expense.asset?.alreadyOwned && (
           <ExpensePaymentPanel expense={expense} onLink={() => setLinking(true)} onRecord={setRecording} />
         )}
@@ -863,20 +877,7 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
           </Field>
         )}
 
-        <Field label="Receipts & bills">
-          <div className="space-y-2">
-            {form.attachments.map((a, i) => (
-              <div key={a.url} className="flex items-center justify-between gap-2 text-xs bg-slate-50 rounded-lg px-3 py-2">
-                <a href={a.url} target="_blank" rel="noreferrer" className="text-[#3F8CFF] truncate">{a.name || "Attachment"}</a>
-                <button type="button" onClick={() => set({ attachments: form.attachments.filter((_, j) => j !== i) })} className="text-slate-400 hover:text-red-500" aria-label="Remove file"><FiX /></button>
-              </div>
-            ))}
-            <label className={`${btnSmall} cursor-pointer`}>
-              <FiPaperclip /> {uploading ? "Uploading…" : "Attach file"}
-              <input type="file" className="hidden" accept="image/*,.pdf" disabled={uploading} onChange={(e) => { attach(e.target.files?.[0]); e.target.value = ""; }} />
-            </label>
-          </div>
-        </Field>
+        {!expense && billsField}
         <Field label="Notes"><textarea className={inputCls} rows={2} value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
       </form>
     </Drawer>
@@ -1051,7 +1052,8 @@ const Expenses = ({ view = "expenses" }) => {
                   <div>
                     <p className="font-semibold text-slate-800">{r.description}{r.kind === "asset" && <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-600">Asset</span>}</p>
                     {r.kind === "asset" && <p className="text-xs text-slate-400">{depreciationLabel(r.asset)}{r.asset?.alreadyOwned ? " · already owned" : ""}</p>}
-                    <p className="text-xs text-slate-400">{r.category}{r.vendor ? ` · ${r.vendor}` : ""}{r.unitPrice != null && r.quantity && r.quantity !== 1 ? ` · ${r.quantity} × ${fmtMoney(r.unitPrice, symbol)}` : ""}{r.attachments?.length ? ` · ${r.attachments.length} file` : ""}{r.payments?.length > 1 ? ` · ${r.payments.map((p) => methodLabel(p.method)).join(" + ")}` : ""}</p>
+                    <p className="text-xs text-slate-400">{r.category}{r.vendor ? ` · ${r.vendor}` : ""}{r.unitPrice != null && r.quantity && r.quantity !== 1 ? ` · ${r.quantity} × ${fmtMoney(r.unitPrice, symbol)}` : ""}{r.payments?.length > 1 ? ` · ${r.payments.map((p) => methodLabel(p.method)).join(" + ")}` : ""}</p>
+                    <BillsChip files={r.attachments} />
                   </div>
                 ) },
                 { key: "division", title: "Department", render: (r) => <DivisionBadge value={r.division} split={r.split} /> },
