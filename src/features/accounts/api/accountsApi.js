@@ -86,6 +86,10 @@ export const accountsApi = {
   createOtherIncome: (data) => post("/other-income", data),
   updateOtherIncome: (id, data) => put(`/other-income/${id}`, data),
   deleteOtherIncome: (id) => del(`/other-income/${id}`),
+  // Own money moved between cash and the bank; listed in the cash and bank books
+  createCashTransfer: (data) => post("/cash-transfers", data),
+  updateCashTransfer: (id, data) => put(`/cash-transfers/${id}`, data),
+  deleteCashTransfer: (id) => del(`/cash-transfers/${id}`),
   // The owner's capital: money put in, drawings, capital taken back
   capital: (params) => get("/capital", params),
   createCapital: (data) => post("/capital", data),

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { FiDownload, FiEdit2 } from "react-icons/fi";
+import { FiDownload, FiEdit2, FiTrash2 } from "react-icons/fi";
 import Modal from "../../../components/shared/modal";
 import { useAccountsContext } from "../context";
 import { useCashBook, useExpense, useSaveSettings, useUpdateAdvance, useUpdateInvoicePayment, useUpdatePayment } from "../hooks/useAccounts";
@@ -10,6 +10,7 @@ import { canAnyExpense } from "../permissions";
 import { DIVISIONS, PAYMENT_METHODS, divisionLabel, downloadCsv, fmtDate, fmtMoney, methodLabel, toInputDate } from "../utils/format";
 import { Card, ErrorState, Field, Spinner, StatCard, Table, btnGhost, btnPrimary, inputCls, selectCls } from "./ui";
 import { DivisionBadge, DivisionSelect } from "./Division";
+import { DeleteTransferModal, TransferDrawer } from "./CashTransfer";
 
 const SOURCES = {
   invoice: "Invoice",
@@ -22,6 +23,7 @@ const SOURCES = {
   fee: "Course fee",
   capital: "Owner's capital",
   income: "Other income",
+  transfer: "Transfer",
 };
 
 const NOTES = {
@@ -173,6 +175,7 @@ const CashBookReport = ({ book, range, division = "", method = "" }) => {
   const q = useCashBook(book, { ...range, division, method });
   const [editing, setEditing] = useState(false);
   const [editRow, setEditRow] = useState(null);
+  const [deleteRow, setDeleteRow] = useState(null);
   const name = book === "cash" ? "Cash" : "Bank";
 
   // What can be done to a transaction depends on where it was recorded
@@ -180,21 +183,37 @@ const CashBookReport = ({ book, range, division = "", method = "" }) => {
     const kind = r.ref?.kind;
     if (kind === "payment" || kind === "invoice") return permissions.paymentsEdit || permissions.invoicesEdit;
     if (kind === "advance") return permissions.payrollEdit;
+    if (kind === "transfer") return permissions.cashBankEdit;
     if (kind === "expense") return canAnyExpense(permissions, "Edit");
     return false;
   };
   const rowAction = (r) => {
     if (r.edge || !r.ref) return null;
-    if (canEditRow(r)) {
+    const canDelete = r.ref.kind === "transfer" && permissions.cashBankDelete;
+    if (canEditRow(r) || canDelete) {
       return (
-        <button
-          className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center"
-          title="Edit transaction"
-          aria-label={`Edit transaction ${r.particulars}`}
-          onClick={() => setEditRow(r)}
-        >
-          <FiEdit2 className="w-3.5 h-3.5" />
-        </button>
+        <div className="flex items-center justify-end gap-1">
+          {canEditRow(r) && (
+            <button
+              className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center"
+              title="Edit transaction"
+              aria-label={`Edit transaction ${r.particulars}`}
+              onClick={() => setEditRow(r)}
+            >
+              <FiEdit2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+          {canDelete && (
+            <button
+              className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center"
+              title="Delete transfer"
+              aria-label={`Delete transfer ${r.particulars}`}
+              onClick={() => setDeleteRow(r)}
+            >
+              <FiTrash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       );
     }
     // Salary and course fees are changed where they are paid
@@ -319,12 +338,14 @@ const CashBookReport = ({ book, range, division = "", method = "" }) => {
       </Card>
 
       <p className="text-xs text-slate-500">
-        Counts invoice payments, entries under Payments, expenses and purchases (assets too) marked Paid, salary payments, salary advances and academy course fees.
-        Anything still Unpaid is not counted until marked Paid. Moving money between cash and bank is not recorded yet.
+        Counts invoice payments, entries under Payments, expenses and purchases (assets too) marked Paid, salary payments, salary advances, academy course fees, other income, the owner&apos;s capital, and transfers between cash and bank.
+        Anything still Unpaid is not counted until marked Paid.
       </p>
 
       {editRow && editRow.ref.kind === "expense" && <ExpenseEditor id={editRow.ref.id} onClose={() => setEditRow(null)} />}
-      {editRow && editRow.ref.kind !== "expense" && <EditTransactionModal key={editRow.id} row={editRow} onClose={() => setEditRow(null)} />}
+      {editRow && !["expense", "transfer"].includes(editRow.ref.kind) && <EditTransactionModal key={editRow.id} row={editRow} onClose={() => setEditRow(null)} />}
+      <TransferDrawer isOpen={editRow?.ref.kind === "transfer"} row={editRow} onClose={() => setEditRow(null)} />
+      <DeleteTransferModal row={deleteRow} onClose={() => setDeleteRow(null)} />
       {editing && <OpeningModal book={book} name={name} saved={d.openingSettings} initial={division || "agency"} onClose={() => setEditing(false)} />}
     </div>
   );

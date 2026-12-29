@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FiDownload } from "react-icons/fi";
 import CashBookReport from "../components/CashBookReport";
+import { TransferButtons } from "../components/CashTransfer";
 import SalaryWarning from "../components/SalaryWarning";
 import { DivisionFilter } from "../components/Division";
 import { useAccountsContext } from "../context";
@@ -373,7 +374,7 @@ const Reports = () => {
 
   return (
     <div>
-      <PageHeader title="Reports" subtitle="Numbers for you, your CA and your tax filings." />
+      <PageHeader title="Reports" subtitle="Numbers for you, your CA and your tax filings." actions={(tab === "cash" || tab === "bank") && <TransferButtons division={division} />} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <SegmentedTabs tabs={tabs} value={tab} onChange={setTab} />
         <DivisionFilter value={division} onChange={setDivision} />

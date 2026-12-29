@@ -179,6 +179,13 @@ export const useCreateOtherIncome = () => useWrite(accountsApi.createOtherIncome
 export const useUpdateOtherIncome = () => useWrite(({ id, data }) => accountsApi.updateOtherIncome(id, data), { success: "Income updated" });
 export const useDeleteOtherIncome = () => useWrite(accountsApi.deleteOtherIncome, { success: "Income deleted" });
 
+// Own money moved between cash and the bank
+export const useSaveCashTransfer = () =>
+  useWrite(({ id, data }) => (id ? accountsApi.updateCashTransfer(id, data) : accountsApi.createCashTransfer(data)), {
+    success: (_, { id }) => (id ? "Transfer updated" : "Transfer recorded"),
+  });
+export const useDeleteCashTransfer = () => useWrite(accountsApi.deleteCashTransfer, { success: "Transfer deleted" });
+
 // The owner's capital
 export const useCapital = (params) => useRead("capital", accountsApi.capital, params, { placeholderData: (prev) => prev });
 export const useCreateCapital = () => useWrite(accountsApi.createCapital, { success: "Recorded" });

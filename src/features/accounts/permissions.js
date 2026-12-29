@@ -23,6 +23,7 @@ export const ACCOUNTS_TABS = [
   { id: "parties", label: "Parties", actions: CRUD, note: "Clients, vendors, investors and staff, with each one's money history" },
   { id: "items", label: "Items", actions: CRUD, note: "The saved item list" },
   { id: "payments", label: "Payments", actions: CRUD, note: "Money received and paid out" },
+  { id: "cashBank", label: "Cash & Bank", actions: CRUD, note: "The cash and bank statements, with every payment in and out (salaries too, without names). Add records money moved between cash and bank" },
   { id: "otherIncome", label: "Other Income", actions: CRUD, note: "Interest, commission, rent received and other money earned that is not a sale. Counts in profit" },
   { id: "expenses", label: "Expenses", actions: CRUD, note: "Edit includes approving, marking paid and deciding on employees' expense requests" },
   { id: "purchases", label: "Purchases", actions: CRUD, note: "Goods and assets bought. Edit includes approving" },
@@ -47,6 +48,7 @@ const fromLegacy = (g) => {
     parties: records,
     items: records,
     payments: g.manageInvoices,
+    cashBank: g.viewReports && (g.manageInvoices || g.manageExpenses),
     otherIncome: g.manageInvoices,
     expenses: g.manageExpenses,
     purchases: g.manageExpenses,
@@ -70,6 +72,9 @@ const fromLegacy = (g) => {
   // The owner's money is private: an old role sees it only if it could manage expenses or read reports
   on.capitalView = view && Boolean(g.manageExpenses || g.viewReports);
   on.capitalDelete = on.capitalView && Boolean(g.delete);
+  // The cash and bank statements were part of the reports
+  on.cashBankView = Boolean(g.viewReports);
+  on.cashBankDelete = Boolean(g.viewReports && g.delete);
   return on;
 };
 
