@@ -7,7 +7,6 @@ import {
   useDeletePayment,
   useExpense,
   useMoveVendorToStaff,
-  useSetExpenseStatus,
   useStaff,
   useStaffMember,
   useStaffVendorMatches,
@@ -20,6 +19,7 @@ import { DivisionBadge, StaffTypeBadge } from "../components/Division";
 import SearchableSelect from "../components/SearchableSelect";
 import { useMarkUnpaid } from "../components/MarkUnpaid";
 import { AdvanceModal } from "../components/AdvancesPanel";
+import { useMarkPaid } from "../components/MarkPaid";
 import { ExpenseDrawer } from "./Expenses";
 import { canExpense } from "../permissions";
 import { PaymentDrawer } from "./Payments";
@@ -161,7 +161,7 @@ const StaffDetail = ({ staffId }) => {
   const { permissions, symbol } = useAccountsContext();
   const { data, isLoading, isError, error, refetch } = useStaffMember(staffId);
   const { data: vendorData } = useVendors(undefined, mayMove(permissions));
-  const setExpenseStatus = useSetExpenseStatus();
+  const markPaid = useMarkPaid();
   const unpaid = useMarkUnpaid();
   const removePayment = useDeletePayment();
   const removeAdvance = useDeleteAdvance();
@@ -265,7 +265,7 @@ const StaffDetail = ({ staffId }) => {
             { key: "amount", title: "Amount", align: "right", render: (t) => <span className={`font-semibold whitespace-nowrap ${t.direction === "in" ? "text-emerald-600" : "text-slate-800"}`}>{t.direction === "in" ? "+" : ""}{fmtMoney(t.amount, symbol)}</span> },
             { key: "act", title: "", align: "right", render: (t) => (
               <div className="flex items-center justify-end gap-1">
-                {mayEdit(t) && t.status === "approved" && !t.paid && <button className={btnSmall} onClick={() => setExpenseStatus.mutate({ id: t.id, data: { status: "paid" } })}>Mark paid</button>}
+                {mayEdit(t) && t.status === "approved" && !t.paid && <button className={btnSmall} onClick={() => markPaid.ask({ id: t.id, description: t.description, total: t.amount, date: t.date })}>Mark paid</button>}
                 {mayEdit(t) && t.status === "paid" && <button className={btnSmall} onClick={() => unpaid.ask({ id: t.id, description: t.description, total: t.amount, linkedPaid: t.paid })}>Mark unpaid</button>}
                 {mayEdit(t) && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" aria-label={`Edit ${t.description}`} onClick={() => setExpenseDrawer({ open: true, id: t.id })}><FiEdit2 className="w-3.5 h-3.5" /></button>}
                 {canDelete(t) && <button className="w-7 h-7 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center" aria-label={`Delete ${t.description}`} onClick={() => setToDelete(t)}><FiTrash2 className="w-3.5 h-3.5" /></button>}
@@ -299,6 +299,7 @@ const StaffDetail = ({ staffId }) => {
         onClose={closeExpense}
       />
       {unpaid.modal}
+      {markPaid.modal}
       <PaymentDrawer isOpen={paying} direction="out" staff={staff} onClose={() => setPaying(false)} />
       {advancing && <AdvanceModal advance={{}} employee={staff} employees={[staff]} onClose={() => setAdvancing(false)} />}
       <ConfirmModal

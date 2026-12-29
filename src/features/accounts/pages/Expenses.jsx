@@ -28,6 +28,7 @@ import ItemPicker from "../components/ItemPicker";
 import { BillTiles, BillsChip } from "../components/Bills";
 import ClientDrawer from "../components/ClientDrawer";
 import { useMarkUnpaid } from "../components/MarkUnpaid";
+import { useMarkPaid } from "../components/MarkPaid";
 import LinkPaymentModal, { PaymentLinkChip, paymentLinkState } from "../components/LinkPayment";
 import { SetOffModal } from "../components/SetOff";
 import { PaymentDrawer } from "./Payments";
@@ -73,6 +74,8 @@ const blank = () => ({
   split: null,
   asset: blankAsset(),
   date: toInputDate(new Date()),
+  // When the money went out. Only used on a paid record
+  paidOn: toInputDate(new Date()),
   category: "",
   description: "",
   vendorRef: "",
@@ -116,6 +119,7 @@ const formFor = (record) => ({
   division: divisionOf(record),
   split: splitOf(record),
   date: toInputDate(record.date),
+  paidOn: toInputDate(record.paidOn || record.date),
   clientRows: clientRowsFor(record),
   sharesCustom: Boolean(record.allocations?.length),
   billable: Boolean(record.billable),
@@ -330,6 +334,8 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
     const taxAmount = next.gstRate ? (amount === "" ? "" : String(round2((Number(amount) * next.gstRate) / 100))) : next.taxAmount;
     return { ...next, amount, taxAmount };
   };
+  // The paid date moves with the date until it is set to another day
+  const setDate = (date) => setForm((f) => ({ ...f, date, paidOn: f.paidOn === f.date ? date : f.paidOn }));
   const setLine = (patch) => setForm((f) => withAmount({ ...f, ...patch }));
 
   // A saved item fills in what it knows; everything stays editable
@@ -351,6 +357,8 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
   const setAsset = (patch) => setForm((f) => ({ ...f, asset: { ...f.asset, ...patch } }));
   // Something already owned had no purchase to pay for here
   const owned = isAsset && form.asset.alreadyOwned;
+  // A payment recorded under Payments brings its own date
+  const hasPaidDate = !owned && (expense ? expense.status === "paid" && !expense.paidByPayments : form.status === "paid");
 
   // Vendors and clients together. Clients can be paid to as well (refunds,
   // payments made on their behalf).
@@ -528,6 +536,10 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
       toast.error(`Client shares add up to ${fmtMoney(sharesSum, symbol)} but the amount is ${fmtMoney(Number(form.amount) || 0, symbol)}`);
       return;
     }
+    if (hasPaidDate && !form.paidOn) {
+      toast.error("Choose the date it was paid");
+      return;
+    }
     const payload = {
       ...form,
       ...departmentPayload(form.division, form.split),
@@ -549,6 +561,9 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
     delete payload.clientRows;
     delete payload.sharesCustom;
     delete payload.gstRate;
+    if (!hasPaidDate) delete payload.paidOn;
+    // Left as it was: send back the stored moment, not just its day
+    else if (expense?.paidOn && toInputDate(expense.paidOn) === form.paidOn) payload.paidOn = expense.paidOn;
     payload.partyProject = null;
     payload.partyClient = null;
     // For a staff member or a client the API takes the name from their record
@@ -590,6 +605,11 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
   };
 
   const busy = create.isPending || update.isPending;
+  const paidOnField = hasPaidDate && (
+    <Field label="Paid on" required hint="The date it shows in the Cash and Bank reports">
+      <input type="date" className={inputCls} value={form.paidOn} onChange={(e) => set({ paidOn: e.target.value })} />
+    </Field>
+  );
   // First thing on a saved record, so its bill is seen on opening; near the end of a new one
   const billsField = (
     <Field label="Receipts & bills" group>
@@ -635,7 +655,7 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
         </Field>
         {isAsset && <ItemPicker type="asset" onPick={pickItem} placeholder="Pick from the asset items" />}
         <div className="grid grid-cols-2 gap-3">
-          <Field label={isAsset ? "Purchase date" : "Date"}><input type="date" className={inputCls} value={form.date} onChange={(e) => set({ date: e.target.value })} /></Field>
+          <Field label={isAsset ? "Purchase date" : "Date"}><input type="date" className={inputCls} value={form.date} onChange={(e) => setDate(e.target.value)} /></Field>
           <Field label="Category" required>
             {isAsset ? (
               <>
@@ -658,6 +678,7 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
             )}
           </Field>
         </div>
+        {expense && paidOnField}
         {isAsset ? (
           <Field label="Asset name" required>
             <input className={inputCls} value={form.description} onChange={(e) => set({ description: e.target.value })} placeholder="e.g. MacBook Pro 14, design desk" />
@@ -877,6 +898,7 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
           </Field>
         )}
 
+        {!expense && paidOnField}
         {!expense && billsField}
         <Field label="Notes"><textarea className={inputCls} rows={2} value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
       </form>
@@ -971,6 +993,7 @@ const Expenses = ({ view = "expenses" }) => {
   const { data, isLoading, isError, error, refetch } = useExpenses({ ...range, kind, category, status, division, search: debounced, page, limit: 20 });
   const setExpenseStatus = useSetExpenseStatus();
   const unpaid = useMarkUnpaid();
+  const markPaid = useMarkPaid();
   const remove = useDeleteExpense();
   // By record, since the Purchases tab holds purchases and assets
   const allow = (record, action) => canExpense(permissions, record.kind, action);
@@ -1061,6 +1084,9 @@ const Expenses = ({ view = "expenses" }) => {
                 { key: "status", title: "Status", render: (r) => (
                   <div>
                     <StatusBadge status={r.status} map={EXPENSE_STATUS} />
+                    {r.status === "paid" && !r.paidByPayments && !r.asset?.alreadyOwned && r.paidOn && toInputDate(r.paidOn) !== toInputDate(r.date) && (
+                      <p className="mt-0.5 text-[11px] text-slate-400 whitespace-nowrap">on {fmtDate(r.paidOn)}</p>
+                    )}
                     {r.status === "approved" && (r.linkedPaid > 0 || setOffOf(r) > 0) && (
                       <p className="mt-0.5 text-[11px] text-slate-400 whitespace-nowrap">
                         {[r.linkedPaid > 0 && `${fmtMoney(r.linkedPaid, symbol)} paid`, setOffOf(r) > 0 && `${fmtMoney(setOffOf(r), symbol)} set off`, `${fmtMoney(Math.max(r.total - r.linkedPaid - setOffOf(r), 0), symbol)} due`].filter(Boolean).join(" · ")}
@@ -1081,7 +1107,7 @@ const Expenses = ({ view = "expenses" }) => {
                         <button className="w-7 h-7 rounded-lg text-red-500 hover:bg-red-50 flex items-center justify-center" title="Reject" aria-label="Reject" onClick={() => setToReject(r)}><FiX /></button>
                       </>
                     )}
-                    {allow(r, "Edit") && r.status === "approved" && !r.asset?.alreadyOwned && <button className={btnSmall} onClick={() => setExpenseStatus.mutate({ id: r._id, data: { status: "paid" } })}>Mark paid</button>}
+                    {allow(r, "Edit") && r.status === "approved" && !r.asset?.alreadyOwned && <button className={btnSmall} onClick={() => markPaid.ask({ id: r._id, description: r.description, total: r.total, date: r.date })}>Mark paid</button>}
                     {allow(r, "Edit") && r.status === "paid" && !r.asset?.alreadyOwned && !(setOffOf(r) > 0 && r.paidByPayments) && <button className={btnSmall} onClick={() => unpaid.ask({ id: r._id, description: r.description, total: r.total, linkedPaid: r.linkedPaid })}>Mark unpaid</button>}
                     {allow(r, "Edit") && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" title="Edit" aria-label="Edit" onClick={() => setDrawer({ open: true, expense: r, kind: r.kind || "expense" })}><FiEdit2 className="w-3.5 h-3.5" /></button>}
                     {allow(r, "Create") && <button className="w-7 h-7 rounded-lg text-slate-400 hover:text-[#3F8CFF] hover:bg-blue-50 flex items-center justify-center" title="Duplicate" aria-label={`Duplicate ${r.description}`} onClick={() => openCopy(r)}><FiCopy className="w-3.5 h-3.5" /></button>}
@@ -1097,6 +1123,7 @@ const Expenses = ({ view = "expenses" }) => {
 
       <ExpenseDrawer isOpen={drawer.open} expense={drawer.expense} copyOf={drawer.copyOf} kind={drawer.kind} onClose={() => setDrawer((d) => ({ open: false, expense: null, kind: d.kind }))} />
       {unpaid.modal}
+      {markPaid.modal}
       <ConfirmModal
         isOpen={!!toDelete}
         onClose={() => setToDelete(null)}
