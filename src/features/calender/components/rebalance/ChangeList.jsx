@@ -43,6 +43,14 @@ const ChangeRow = ({ change, targetName, titleOf }) => {
               in {change.parentTitle}
             </span>
           )}
+          {change.projectName && (
+            <span
+              data-testid="rebalance-change-project"
+              className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700"
+            >
+              {change.projectName}
+            </span>
+          )}
           {change.minutes > 0 && (
             <span
               data-testid="rebalance-change-minutes"

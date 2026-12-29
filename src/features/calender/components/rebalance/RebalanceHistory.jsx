@@ -2,6 +2,7 @@ import { useState } from "react";
 import { format } from "date-fns";
 import { FiRotateCcw } from "react-icons/fi";
 import { plural } from "./helpers";
+import { projectNames } from "./PlanScope";
 
 const STATUS = {
   applied: { label: "Applied", style: "bg-emerald-100 text-emerald-700" },
@@ -45,6 +46,7 @@ const RebalanceHistory = ({ items = [], onUndo, undoingId }) => {
               <span className="text-gray-400">
                 · {plural((item.changes || []).length, "task")} moved
                 {deadlines ? ` · ${plural(deadlines, "deadline")}` : ""}
+                {item.scopeProjects?.length ? ` · only ${projectNames(item.scopeProjects)}` : ""}
               </span>
 
               {canUndo(item) && (

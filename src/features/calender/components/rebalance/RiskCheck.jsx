@@ -35,8 +35,10 @@ const VERDICTS = {
     style: "border-red-200 bg-red-50 text-red-800",
     iconStyle: "text-red-600",
     title: "Cannot be fixed automatically",
-    text: () =>
-      "Nothing can move without breaking a deadline, the stage order or someone else's limit. See what is stuck below.",
+    text: ({ limited }) =>
+      `${
+        limited ? "Nothing in the selected projects" : "Nothing"
+      } can move without breaking a deadline, the stage order or someone else's limit. See what is stuck below.`,
   },
 };
 
@@ -173,6 +175,7 @@ const RiskCheck = ({ plan, targetName, confirmed, onConfirm }) => {
                 toConfirm,
                 deadlines: plan.deadlineChanges?.length || 0,
                 stillOver: plan.unresolved?.length || 0,
+                limited: plan.scope?.allProjects === false,
               })}
             </p>
           </div>

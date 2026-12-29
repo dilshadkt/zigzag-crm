@@ -8,6 +8,7 @@ import { FiArrowRight, FiPause, FiPlay, FiRotateCcw } from "react-icons/fi";
 import { useGetDailyLoad, useRebalancePreview } from "../../api";
 import DayLoadBadge from "../DayLoadBadge";
 import { getSubtaskStyle } from "../../../../utils/calendarStyles";
+import PlanScope, { PLAN_SCOPE } from "./PlanScope";
 import { changeReason, dayLabel, errorMessage, keyToDate, plural, shortDay } from "./helpers";
 import { formatHoursShort } from "../../../../utils/workHours";
 
@@ -142,11 +143,14 @@ const MovingCard = ({ change, item, dateKey, targetUserId, active, moved, still 
 /**
  * Plays the suggested rebalance on a small calendar: each task flies from the
  * day it is on to the day it would move to, with the reason. Nothing is saved
- * here; "Review and apply" opens the Rebalance panel.
+ * here; "Review and apply" opens the Rebalance panel. With the calendar filtered
+ * by project (`projects`, scope "selected") only their work moves, and the rest
+ * of the day's work is one summary line.
  */
-const MovePreview = ({ userId, name, onClose, onReview }) => {
+const MovePreview = ({ userId, name, projects = [], scope = PLAN_SCOPE.selected, onScopeChange, onClose, onReview }) => {
   const still = useReducedMotion();
-  const previewQuery = useRebalancePreview({ userId });
+  const projectIds = scope === PLAN_SCOPE.selected ? projects.map((p) => p._id) : [];
+  const previewQuery = useRebalancePreview({ userId, projectIds });
   const data = previewQuery.data;
   const plan = data?.plan;
   const range = data?.window;
@@ -211,6 +215,10 @@ const MovePreview = ({ userId, name, onClose, onReview }) => {
   );
   const before = new Map((plan?.before?.find((p) => p.userId === userId)?.days || []).map((d) => [d.date, d]));
   const after = new Map((plan?.after?.find((p) => p.userId === userId)?.days || []).map((d) => [d.date, d]));
+  // What the server really planned with
+  const limited = plan?.scope?.allProjects === false;
+  const scopeIds = new Set((plan?.scope?.projects || []).map((p) => p._id));
+  const isHidden = (item) => limited && !scopeIds.has(String(item.project?._id || ""));
   const done = ready && step >= steps.length;
 
   // The day's load as it stands at this step
@@ -258,7 +266,11 @@ const MovePreview = ({ userId, name, onClose, onReview }) => {
         >
           {!changes.length ? (
             <p className="font-semibold text-gray-700">
-              Nothing to move: {targetName}&apos;s schedule is already in a good order.
+              {plan.unresolved?.length
+                ? `Nothing ${limited ? "in the selected projects " : ""}can move safely, and some days stay over the limit.`
+                : limited
+                  ? "Nothing to move in the selected projects."
+                  : `Nothing to move: ${targetName}'s schedule is already in a good order.`}
             </p>
           ) : current ? (
             <motion.ul
@@ -272,6 +284,7 @@ const MovePreview = ({ userId, name, onClose, onReview }) => {
                   <span className="font-semibold text-gray-700">
                     {change.title}
                     {change.parentTitle ? ` · ${change.parentTitle}` : ""}
+                    {change.projectName ? ` · ${change.projectName}` : ""}
                   </span>
                   <span className="flex items-center gap-1 font-semibold text-indigo-600">
                     {dayLabel(change.fromDate)} <FiArrowRight /> {dayLabel(change.toDate)}
@@ -303,7 +316,9 @@ const MovePreview = ({ userId, name, onClose, onReview }) => {
                   const past = key < range.from;
                   const load = loadOn(key);
                   const status = day ? statusOf(load, day.capacity, day.comfort) : null;
-                  const stays = staying.get(key) || [];
+                  const allStays = staying.get(key) || [];
+                  const stays = allStays.filter((item) => !isHidden(item));
+                  const hidden = allStays.filter(isHidden);
                   const here = changes.filter((c) => (applied.has(c.subTaskId) ? c.toDate : c.fromDate) === key);
                   return (
                     <div
@@ -317,7 +332,7 @@ const MovePreview = ({ userId, name, onClose, onReview }) => {
                     >
                       {day && !past && (
                         <div className="absolute left-2 top-2">
-                          <DayLoadBadge day={{ ...day, load, status, count: stays.length + here.length }} name={targetName} />
+                          <DayLoadBadge day={{ ...day, load, status, count: allStays.length + here.length, dueCount: undefined }} name={targetName} projectFiltered={limited} />
                         </div>
                       )}
                       <div
@@ -343,6 +358,15 @@ const MovePreview = ({ userId, name, onClose, onReview }) => {
                             still={still}
                           />
                         ))}
+                        {hidden.length > 0 && (
+                          <div
+                            data-testid="preview-other-projects"
+                            title={hidden.map((item) => `${item.title} (${item.project?.name || "No project"})`).join(", ")}
+                            className="rounded-md bg-gray-100 px-2 py-1 text-[11px] text-gray-500"
+                          >
+                            {plural(hidden.length, "task")} in other projects, not moved
+                          </div>
+                        )}
                         {/* Where a moved task was */}
                         {changes
                           .filter((c) => applied.has(c.subTaskId) && c.fromDate === key)
@@ -393,6 +417,16 @@ const MovePreview = ({ userId, name, onClose, onReview }) => {
           <button type="button" onClick={onClose} aria-label="Close" className={arrow}>
             <IoClose className="text-lg text-gray-500" />
           </button>
+        </div>
+
+        <div className="flex-shrink-0 border-b border-[#E6EBF5] px-4 py-2">
+          <PlanScope
+            projects={projects}
+            scope={scope}
+            onScopeChange={onScopeChange}
+            plan={plan}
+            targetName={targetName}
+          />
         </div>
 
         {/* Playback, where the calendar has its month arrows */}

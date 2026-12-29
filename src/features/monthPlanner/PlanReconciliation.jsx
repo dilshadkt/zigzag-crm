@@ -69,7 +69,7 @@ const PlanReconciliation = ({ reconciliation: r, unticked = 0, excluded = 0 }) =
 };
 
 /** Creating only part of the month needs a yes; it resets when the numbers change. */
-export const PartialApproval = ({ creating, total, checked, disabled, onChange }) => (
+export const PartialApproval = ({ creating, total, monthTitle, checked, disabled, onChange }) => (
   <label
     className="flex cursor-pointer items-start gap-2 border-t border-amber-100 bg-amber-50 px-5 py-2.5 text-xs text-amber-800"
     data-testid="plan-partial"
@@ -84,7 +84,7 @@ export const PartialApproval = ({ creating, total, checked, disabled, onChange }
     />
     <span>
       <b>
-        This creates {creating} of {total}.
+        This creates {creating} of {total} for {monthTitle}.
       </b>{" "}
       The other {total - creating} will have no task and stay in the packages. Create only these for now.
     </span>

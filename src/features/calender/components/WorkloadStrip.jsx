@@ -5,8 +5,9 @@ import { formatDuration } from "../../../utils/workHours";
 // Summary above the calendar when it is filtered to one employee: their working
 // hours and how many days from today on are over them or above the comfortable 80%.
 // Admins get a button that suggests a smoother schedule (onRebalance) and one
-// that plays those moves on a small calendar (onPreview).
-const WorkloadStrip = ({ person, isLoading, onRebalance, onPreview }) => {
+// that plays those moves on a small calendar (onPreview). The hours always cover
+// every project; projectLabel names the calendar's project filter, if any.
+const WorkloadStrip = ({ person, isLoading, onRebalance, onPreview, projectLabel = "" }) => {
   if (isLoading && !person) {
     return (
       <div className="px-4 py-2 border-b border-[#E6EBF5] text-xs text-gray-400">
@@ -47,6 +48,16 @@ const WorkloadStrip = ({ person, isLoading, onRebalance, onPreview }) => {
         </span>
       )}
 
+      {projectLabel && (
+        <span
+          data-testid="workload-all-projects"
+          title={`The calendar shows only ${projectLabel}. The hours on each day count all of ${name}'s work, so they can include tasks you do not see here.`}
+          className="rounded-full bg-sky-50 px-2 py-0.5 font-semibold text-sky-700"
+        >
+          Hours count all projects, not only {projectLabel}
+        </span>
+      )}
+
       <span className="ml-auto flex items-center gap-3 text-[11px] text-gray-500">
         <span className="flex items-center gap-1">
           <span className="w-2 h-2 rounded-full bg-red-400" />Over
@@ -57,7 +68,9 @@ const WorkloadStrip = ({ person, isLoading, onRebalance, onPreview }) => {
         <span className="flex items-center gap-1">
           <span className="w-2 h-2 rounded-full bg-emerald-400" />OK
         </span>
-        <span className="text-gray-400">From today on</span>
+        <span className="text-gray-400" title="Open work only: finished work leaves the hours and shows as done on the day it was finished">
+          Open work left, from today on
+        </span>
       </span>
 
       {onPreview && (

@@ -626,6 +626,7 @@ const MonthPlannerPanel = ({ month, onClose }) => {
           <PartialApproval
             creating={toCreate.length}
             total={total}
+            monthTitle={monthTitle}
             checked={partialApproved}
             disabled={busy}
             onChange={(checked) => setApprovedPartial(checked ? partialKey : null)}
@@ -644,7 +645,7 @@ const MonthPlannerPanel = ({ month, onClose }) => {
             className="shrink-0 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-indigo-200 hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
             data-testid="plan-create"
           >
-            {progress ? "Creating…" : toCreate.length ? `Create ${plural(toCreate.length, "task")}` : "Nothing to create"}
+            {progress ? "Creating…" : toCreate.length ? `Create ${plural(toCreate.length, "task")} for ${monthTitle}` : "Nothing to create"}
           </button>
         </div>
       </div>

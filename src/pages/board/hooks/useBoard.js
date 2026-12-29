@@ -193,17 +193,20 @@ export const useBoard = () => {
         else await updateTaskById(task._id, updateData);
     };
 
-    const adjustMetaCount = (sourceStatus, targetStatus) => {
+    const adjustMetaCount = (sourceStatus, targetStatus, isSubtask) => {
         if (sourceStatus === targetStatus) return;
         queryClient.setQueryData(getBoardMetaKey(boardFilters), (oldData) => {
             if (!oldData?.counts) return oldData;
+            const move = (counts) => ({
+                ...counts,
+                [sourceStatus]: Math.max(0, (counts[sourceStatus] || 0) - 1),
+                [targetStatus]: (counts[targetStatus] || 0) + 1,
+            });
+            const part = isSubtask ? "subtaskCounts" : "taskCounts";
             return {
                 ...oldData,
-                counts: {
-                    ...oldData.counts,
-                    [sourceStatus]: Math.max(0, (oldData.counts[sourceStatus] || 0) - 1),
-                    [targetStatus]: (oldData.counts[targetStatus] || 0) + 1,
-                },
+                counts: move(oldData.counts),
+                ...(oldData[part] ? { [part]: move(oldData[part]) } : {}),
             };
         });
     };
@@ -278,7 +281,11 @@ export const useBoard = () => {
                 ),
             };
         });
-        adjustMetaCount(sourceStatus, targetStatus);
+        adjustMetaCount(
+            sourceStatus,
+            targetStatus,
+            !!movedTask.parentTask || movedTask.itemType === "subtask"
+        );
 
         try {
             await handleTaskUpdate(movedTask, targetStatus, targetPosition);
@@ -309,6 +316,8 @@ export const useBoard = () => {
         boardFilters,
         columnsEnabled,
         counts: meta?.counts || {},
+        taskCounts: meta?.taskCounts,
+        subtaskCounts: meta?.subtaskCounts,
         projects: meta?.projects || [],
         assignees: meta?.assignees || [],
         isCreatingTask,

@@ -5,6 +5,7 @@ import { useCompanyWorkDetailsByMonth } from "../../api/hooks";
 import { useAuth } from "../../hooks/useAuth"; // access from pages/pendingWorks/index.jsx -> ../../hooks/useAuth
 import { usePermissions } from "../../hooks/usePermissions";
 import { FiCalendar } from "react-icons/fi";
+import { getMonthKey, shiftMonth } from "../../lib/dateUtils";
 import MonthPlannerPanel from "../../features/monthPlanner/MonthPlannerPanel";
 
 const PendingWorks = () => {
@@ -20,16 +21,13 @@ const PendingWorks = () => {
     // Get month from query param or default to current month
     const currentMonth = useMemo(() => {
         const paramMonth = searchParams.get("month");
-        if (paramMonth) return new Date(paramMonth + "-01"); // Append day to make it parseable
+        if (paramMonth) return new Date(`${paramMonth}-01T00:00:00`); // local time, as everything below reads it
         return new Date();
     }, [searchParams]);
 
     // Helper handling month navigation
     const navigateMonth = (direction) => {
-        const newDate = new Date(currentMonth);
-        newDate.setMonth(newDate.getMonth() + direction);
-        const monthStr = `${newDate.getFullYear()}-${(newDate.getMonth() + 1).toString().padStart(2, "0")}`;
-        setSearchParams({ month: monthStr });
+        setSearchParams({ month: getMonthKey(shiftMonth(currentMonth, direction)) });
     };
 
     const monthKey = `${currentMonth.getFullYear()}-${(currentMonth.getMonth() + 1).toString().padStart(2, "0")}`;

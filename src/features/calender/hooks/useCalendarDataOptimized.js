@@ -106,6 +106,7 @@ export const useCalendarDataOptimized = (
   return {
     calendarData: {
       getItemsForDate,
+      isProjectFiltered: Boolean(projectFilter?.length),
       projectsData: calendarData?.data?.projects
         ? { projects: calendarData.data.projects }
         : null,

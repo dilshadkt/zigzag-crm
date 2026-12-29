@@ -13,22 +13,28 @@ const leaveLabel = (leave) =>
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // One person's working time on one day, e.g. "9h/8h" in red when over their
-// hours. Load, capacity and comfort are minutes.
-const DayLoadBadge = ({ day, name }) => {
+// hours. Load, capacity and comfort are minutes. The load always covers every
+// project, so with a project filter on (projectFiltered) the tooltip says so.
+const DayLoadBadge = ({ day, name, projectFiltered = false }) => {
   if (!day) return null;
-  const { load, capacity, comfort, offDay, leave, status, count = 0 } = day;
+  const { load, capacity, comfort, offDay, leave, status, count = 0, dueCount = count } = day;
   const away = offDay ? "Off" : leaveLabel(leave);
 
   let text;
   if (capacity <= 0) text = load > 0 ? `${away} · ${formatHoursShort(load)}` : away;
   else text = `${formatHoursShort(load)}/${formatHoursShort(capacity)}${leave ? " · ½" : ""}`;
 
+  const startsEarly = count - dueCount;
+  // Long tasks take time on the days before they are due
+  const tasks = `${plural(count, "task")}${startsEarly > 0 ? `, ${startsEarly} of them due later but taking time on this day` : ""}`;
+  const scope = projectFiltered ? " · all projects, not only the filtered ones" : "";
+
   const title =
     capacity <= 0
-      ? `${name}: ${offDay ? "day off" : "on leave"}${load ? `, ${formatDuration(load)} of open work still falls here` : ""}`
-      : `${name}: ${formatDuration(load)} of work (${plural(count, "task")}) · ${formatDuration(capacity)} working day${
+      ? `${name}: ${offDay ? "day off" : "on leave"}${load ? `, ${formatDuration(load)} of open work still falls here` : ""}${scope}`
+      : `${name}: ${formatDuration(load)} of open work left (${tasks}) · ${formatDuration(capacity)} working day${
           leave ? " (half-day leave)" : ""
-        } · comfortable up to ${formatDuration(comfort)}`;
+        } · comfortable up to ${formatDuration(comfort)}${scope}`;
 
   return (
     <span

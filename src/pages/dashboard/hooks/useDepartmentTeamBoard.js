@@ -18,6 +18,8 @@ import { statusConfig } from "../../board/components/StatusConfig";
 const fetchEmployeeTasks = async (employeeId, taskMonth) => {
   const params = new URLSearchParams();
   if (taskMonth) params.append("taskMonth", taskMonth);
+  // Also list what is on review, approved and completed
+  params.append("includeFinished", "1");
   const response = await apiClient.get(
     `/tasks/employee/${employeeId}?${params.toString()}`
   );
@@ -28,6 +30,12 @@ const fetchEmployeeTodayTasks = async (employeeId) => {
   const response = await apiClient.get(`/tasks/employee/${employeeId}/today`);
   return response.data;
 };
+
+// Finished work is listed by when it was finished, not by the month it is filed under
+const FINISHED_STATUSES = ["on-review", "approved", "client-approved", "completed"];
+
+// Work shared by two people comes back once for each of them
+const uniqueById = (items) => [...new Map(items.map((item) => [item._id, item])).values()];
 
 const flattenTodayTasks = (data) => {
   if (!data) return [];
@@ -118,7 +126,7 @@ export const useDepartmentTeamBoard = () => {
 
   const monthQueries = useQueries({
     queries: targetEmployeeIds.map((employeeId) => ({
-      queryKey: ["employeeTasks", employeeId, { taskMonth: selectedMonth }],
+      queryKey: ["employeeTasks", employeeId, { taskMonth: selectedMonth, includeFinished: true }],
       queryFn: () => fetchEmployeeTasks(employeeId, selectedMonth),
       enabled: viewMode === "month" && !!employeeId,
     })),
@@ -141,13 +149,15 @@ export const useDepartmentTeamBoard = () => {
 
   const tasks = useMemo(() => {
     if (viewMode === "today") {
-      return todayQueries.flatMap((query) => flattenTodayTasks(query.data));
+      return uniqueById(todayQueries.flatMap((query) => flattenTodayTasks(query.data)));
     }
 
-    return monthQueries.flatMap((query) => [
-      ...(query.data?.tasks || []),
-      ...(query.data?.subTasks || []),
-    ]);
+    return uniqueById(
+      monthQueries.flatMap((query) => [
+        ...(query.data?.tasks || []),
+        ...(query.data?.subTasks || []),
+      ])
+    );
   }, [viewMode, todayQueries, monthQueries]);
 
   const { data: projectsData } = useCompanyProjects(
@@ -193,6 +203,7 @@ export const useDepartmentTeamBoard = () => {
 
       const monthMatch =
         viewMode === "today" ||
+        FINISHED_STATUSES.includes(task.status) ||
         !task.taskMonth ||
         task.taskMonth === selectedMonth;
 

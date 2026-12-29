@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useBoardColumn } from "../hooks/useBoardQueries";
 import DroppableColumn from "./DroppableColumn";
 import DraggableTask from "./DraggableTask";
+import ColumnTitle from "./ColumnTitle";
 import { ShimmerBox } from "./BoardSkeleton";
 
 const BoardStatusColumn = ({
@@ -11,6 +12,8 @@ const BoardStatusColumn = ({
   filters,
   enabled,
   count = 0,
+  taskCount = count,
+  subtaskCount = 0,
   onDrop,
 }) => {
   const navigate = useNavigate();
@@ -34,14 +37,14 @@ const BoardStatusColumn = ({
     <DroppableColumn
       id={status}
       title={
-        <span className="inline-flex items-center justify-center gap-1.5">
-          {config.title}
-          {isLoading && !count ? (
+        isLoading && !count ? (
+          <span className="inline-flex items-center justify-center gap-1.5">
+            {config.title}
             <ShimmerBox className="h-3.5 w-7" />
-          ) : (
-            <span>({count})</span>
-          )}
-        </span>
+          </span>
+        ) : (
+          <ColumnTitle title={config.title} tasks={taskCount} subtasks={subtaskCount} />
+        )
       }
       onDrop={onDrop}
       tasks={columnTasks}

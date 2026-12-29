@@ -30,6 +30,8 @@ const Board = () => {
     boardFilters,
     columnsEnabled,
     counts,
+    taskCounts,
+    subtaskCounts,
     projects,
     assignees,
     isCreatingTask,
@@ -61,6 +63,11 @@ const Board = () => {
         onSearchChange={setSearchQuery}
       />
 
+      <p className="px-1 pb-2 text-[11px] text-gray-500" data-testid="count-basis">
+        Main tasks filed under this month and subtasks that start in it, by their status now. For work by the day it was
+        finished, see the Calendar.
+      </p>
+
       <div className="flex h-full  overflow-x-auto pb-2 scrollbar-thin 
       scrollbar-thumb-gray-300 scrollbar-track-gray-100 project-details-scroll">
         {Object.entries(statusConfig).map(([status, config]) => (
@@ -71,6 +78,8 @@ const Board = () => {
             filters={boardFilters}
             enabled={columnsEnabled}
             count={counts[status] || 0}
+            taskCount={taskCounts ? taskCounts[status] || 0 : undefined}
+            subtaskCount={subtaskCounts?.[status] || 0}
             onDrop={handleTaskDrop}
           />
         ))}

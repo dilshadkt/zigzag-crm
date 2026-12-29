@@ -26,6 +26,7 @@ import SupportDoneNotice from "../../components/dashboard/SupportDoneNotice";
 import PolicyPendingNotice from "../../components/dashboard/PolicyPendingNotice";
 import AttentionPanel from "../../components/dashboard/attention/AttentionPanel";
 import { useCanSeeAttention } from "../../components/dashboard/attention/api";
+import { shiftMonth } from "../../lib/dateUtils";
 import AIAssistant from "../../components/dashboard/AIAssistant";
 import VirtualOfficeButton from "../../components/dashboard/virtualOffice/VirtualOfficeButton";
 
@@ -141,15 +142,11 @@ const CompanyDashboard = () => {
 
   // Navigation functions for month selection
   const goToPreviousMonth = () => {
-    const newDate = new Date(selectedDate);
-    newDate.setMonth(newDate.getMonth() - 1);
-    setSelectedDate(newDate);
+    setSelectedDate(shiftMonth(selectedDate, -1));
   };
 
   const goToNextMonth = () => {
-    const newDate = new Date(selectedDate);
-    newDate.setMonth(newDate.getMonth() + 1);
-    setSelectedDate(newDate);
+    setSelectedDate(shiftMonth(selectedDate, 1));
   };
 
   const resetToCurrentMonth = () => {
@@ -220,7 +217,7 @@ const CompanyDashboard = () => {
         )}
 
       {/* Planners, HR and leave approvers get the full list; department heads keep the conflict banner */}
-      {canSeeAttention ? <AttentionPanel /> : <ActionRequiredBanner />}
+      {canSeeAttention ? <AttentionPanel month={taskMonth} /> : <ActionRequiredBanner />}
 
       {/* Bug reports and feature requests of theirs that are now Done */}
       <PolicyPendingNotice />

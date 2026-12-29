@@ -6,12 +6,31 @@ import { MdOutlineTimer } from "react-icons/md";
 import apiClient from "../../../api/client";
 import toast from "react-hot-toast";
 import { useQueryClient } from "@tanstack/react-query";
+import { companyDayKey, companyTodayKey } from "../../../utils/companyDate";
 
-const AlertCard = ({ alert, project }) => {
+const STOPPED_STATUSES = ["completed", "paused", "on-hold"];
+
+// Whole company calendar days until the deadline: 0 today, negative once passed
+const daysUntil = (endDate) =>
+  Math.round((Date.parse(companyDayKey(endDate)) - Date.parse(companyTodayKey())) / 86400000);
+
+const dayCount = (n) => `${n} ${n === 1 ? "day" : "days"}`;
+
+const AlertCard = ({ alert, project, days }) => {
   const navigate = useNavigate();
   const { mutate: markAsRead } = useMarkNotificationAsRead();
   const queryClient = useQueryClient();
   const [isUpdating, setIsUpdating] = useState(false);
+
+  let badge = "Due today";
+  let when = "is today";
+  if (days < 0) {
+    badge = `${dayCount(-days)} overdue`;
+    when = `ended ${dayCount(-days)} ago`;
+  } else if (days > 0) {
+    badge = `${dayCount(days)} left`;
+    when = `ends in ${dayCount(days)}`;
+  }
 
   const handleExtend = async (months) => {
     setIsUpdating(true);
@@ -66,36 +85,11 @@ const AlertCard = ({ alert, project }) => {
           {project?.name || alert.data?.projectName}
         </span>
         <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full whitespace-nowrap shrink-0">
-          {(() => {
-            if (!project?.endDate) return "Due today";
-            const end = new Date(project.endDate);
-            const now = new Date();
-            const days = Math.ceil((end.getTime() - now.getTime()) / (1000 * 3600 * 24));
-            
-            if (days < 0) {
-              return `${Math.abs(days)} days overdue`;
-            } else if (days > 0) {
-              return `${days} days left`;
-            } else {
-              return "Due today";
-            }
-          })()}
+          {badge}
         </span>
       </div>
       <p className="text-xs text-gray-600">
-        {(() => {
-          if (!project?.endDate) return alert.message;
-          const end = new Date(project.endDate);
-          const now = new Date();
-          const days = Math.ceil((end.getTime() - now.getTime()) / (1000 * 3600 * 24));
-          
-          if (days < 0) {
-            return `Project '${project.name}' deadline ended ${Math.abs(days)} days ago. Please update the deadline if the project will continue.`;
-          } else if (days > 0) {
-            return `Project '${project.name}' deadline ends in ${days} days. Please update the deadline if the project will continue.`;
-          }
-          return `Project '${project.name}' deadline is today. Please update the deadline if the project will continue.`;
-        })()}
+        {`Project '${project.name}' deadline ${when}. Please update the deadline if the project will continue.`}
       </p>
       
       <div className="mt-2 flex flex-col gap-y-2">
@@ -165,20 +159,15 @@ const ProjectDeadlineAlerts = () => {
   
   const deadlineAlerts = [];
   
-  console.log("ProjectDeadlineAlerts - activeProjects length:", activeProjects.length, activeProjects);
-
   // First, map over all active projects to find those approaching deadlines
   activeProjects.forEach((project) => {
-    // Skip if status is already completed or paused
-    if (project.status === 'completed' || project.status === 'paused') return;
+    if (STOPPED_STATUSES.includes(project.status)) return;
     
     if (project.endDate) {
-      const end = new Date(project.endDate);
-      const now = new Date();
-      const daysDiff = (end.getTime() - now.getTime()) / (1000 * 3600 * 24);
+      const days = daysUntil(project.endDate);
       
       // Only show if deadline is within 7 days or overdue
-      if (daysDiff <= 7) {
+      if (days <= 7) {
         // Try to find a matching notification if one exists
         const matchingNotif = notifications.find(
           n => n.type === "project_deadline_reminder" && !n.read && n.data?.projectId === project._id
@@ -186,7 +175,8 @@ const ProjectDeadlineAlerts = () => {
         
         deadlineAlerts.push({ 
           alert: matchingNotif || { data: { projectId: project._id, projectName: project.name } }, 
-          project 
+          project,
+          days,
         });
       }
     }
@@ -199,13 +189,13 @@ const ProjectDeadlineAlerts = () => {
       <div className="flex items-center gap-x-2 mb-4">
         <MdOutlineTimer className="w-5 h-5 text-red-500" />
         <h4 className="font-semibold text-base text-[#0A1629]">
-          Project Deadlines Approaching
+          {deadlineAlerts.some(({ days }) => days < 0) ? "Project Deadlines" : "Project Deadlines Approaching"}
         </h4>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {deadlineAlerts.map(({ alert, project }) => (
-          <AlertCard key={alert._id} alert={alert} project={project} />
+        {deadlineAlerts.map(({ alert, project, days }) => (
+          <AlertCard key={project._id} alert={alert} project={project} days={days} />
         ))}
       </div>
     </div>

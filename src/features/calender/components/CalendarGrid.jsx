@@ -12,6 +12,7 @@ const CalendarGrid = ({
   canCreateTask,
   loadByDay = null,
   loadName = "",
+  actualByDay = null,
 }) => {
   // Day name headers for the calendar
   const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -50,6 +51,7 @@ const CalendarGrid = ({
               dayIndex={index % 7}
               load={item.fullDate && loadByDay ? loadByDay.get(format(item.fullDate, "yyyy-MM-dd")) : null}
               loadName={loadName}
+              actual={item.fullDate && actualByDay ? actualByDay.get(format(item.fullDate, "yyyy-MM-dd")) : null}
             />
           );
         })}

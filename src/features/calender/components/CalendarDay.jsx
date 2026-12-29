@@ -5,6 +5,7 @@ import CalendarEventItem from "./CalendarEventItem";
 import CalendarMenu from "./CalendarMenu";
 import CalendarDayContent from "./CalendarDayContent";
 import DayLoadBadge from "./DayLoadBadge";
+import { ActualWorkBadge } from "./ActualWork";
 import { MAX_ITEMS_PER_DAY } from "../constants";
 
 const CalendarDay = ({
@@ -19,6 +20,7 @@ const CalendarDay = ({
   dayIndex = 0, // Column index (0 = Sun ... 6 = Sat)
   load = null, // One employee's load that day, when the calendar is filtered to them
   loadName = "",
+  actual = null, // Work really done that day (useActualWork)
 }) => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -78,10 +80,11 @@ const CalendarDay = ({
         </div>
       )}
 
-      {/* Daily load against the filtered employee's limit */}
-      {load && (
-        <div className="absolute top-1 left-1 z-10">
-          <DayLoadBadge day={load} name={loadName} />
+      {/* Planned: open work against the filtered employee's hours. Actual: work done */}
+      {(load || actual) && (
+        <div className="absolute top-1 left-1 z-10 flex items-center gap-1">
+          {load && <DayLoadBadge day={load} name={loadName} projectFiltered={calendarData.isProjectFiltered} />}
+          <ActualWorkBadge day={actual} onClick={() => onOpenModal(item.fullDate)} />
         </div>
       )}
 

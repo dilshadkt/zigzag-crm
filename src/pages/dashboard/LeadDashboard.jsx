@@ -6,6 +6,7 @@ import {
     useMyLeadClients,
     useUpdateLead
 } from "../../features/leads/api";
+import { buildLeadsLink } from "../../features/leads/utils/leadDrillDown";
 import { useGetClientTeamStats } from "../../api/clientSalesTeam";
 import { DateRange } from 'react-date-range';
 import 'react-date-range/dist/styles.css';
@@ -271,66 +272,49 @@ const LeadDashboardPage = ({ viewMode = 'all', onNavigateToLeads, branchFilter, 
 
     const COLORS = ['#3f8cff', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#ec4899'];
 
+    const scope = {
+        project: selectedProject,
+        campaign: selectedCampaign,
+        branch: activeBranchFilter,
+    };
+    // The same days the numbers on this page are counted over; nothing for "All Time"
+    const periodDates = () => {
+        if (selectedDays === "all") return {};
+        if (["today", "yesterday", "custom"].includes(selectedDays)) {
+            return {
+                startDate: format(appliedDateRange[0].startDate, 'yyyy-MM-dd'),
+                endDate: format(appliedDateRange[0].endDate, 'yyyy-MM-dd'),
+            };
+        }
+        const start = new Date();
+        start.setDate(start.getDate() - Number(selectedDays));
+        return { startDate: format(start, 'yyyy-MM-dd'), endDate: format(new Date(), 'yyyy-MM-dd') };
+    };
+    const openLeads = (metric) => handleNavigate(buildLeadsLink({ ...scope, ...periodDates() }, metric));
+    // New Today and Today's Follow-ups are counted whatever period is selected
+    const openLeadsAnyDate = (metric) => handleNavigate(buildLeadsLink(scope, metric));
+
     const handleWidgetClick = (field, id) => {
-        if (!id) return;
+        if (id === undefined || id === null || id === "") return;
 
-        let queryParam = '';
-        if (field === 'status') {
-            queryParam = `status=${encodeURIComponent(id)}`;
-        } else if (field === 'owner') {
-            queryParam = `filterField=owner&filterValue=${encodeURIComponent(id)}`;
+        if (field === 'status' || field === 'owner' || field === 'campaign') {
+            openLeads({ [field]: id });
         } else if (field === 'month') {
-            // id is "YYYY-MM"
-            const date = new Date(id + "-01T00:00:00Z");
-            const start = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)).toISOString();
-            const end = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0, 23, 59, 59, 999)).toISOString();
-            queryParam = `startDate=${start}&endDate=${end}`;
+            // id is "YYYY-MM"; the chart shows whole months whatever period is selected
+            const [year, month] = id.split("-").map(Number);
+            openLeadsAnyDate({ startDate: `${id}-01`, endDate: format(new Date(year, month, 0), 'yyyy-MM-dd') });
+        } else if (field === 'followUpCount') {
+            // This chart counts won leads only
+            const wonStatus = (stats?.statusStats || []).filter((s) => /won/i.test(s.name)).map((s) => s._id).join(",");
+            openLeads({ status: wonStatus, filterField: field, filterValue: String(id) });
         } else {
-            queryParam = `filterField=${encodeURIComponent(field)}&filterValue=${encodeURIComponent(id)}`;
+            openLeads({ filterField: field, filterValue: id });
         }
-
-        // Append the dashboard's active date filter for context (unless it's the monthly chart which forces its own dates)
-        if (field !== 'month') {
-            let currentStartDate = null;
-            let currentEndDate = null;
-
-            if (selectedDays === "today" || selectedDays === "yesterday" || selectedDays === "custom") {
-                currentStartDate = appliedDateRange[0]?.startDate;
-                currentEndDate = appliedDateRange[0]?.endDate;
-            } else if (selectedDays !== "all") {
-                const days = Number(selectedDays);
-                currentEndDate = new Date();
-                currentStartDate = new Date();
-                currentStartDate.setDate(currentStartDate.getDate() - days);
-            }
-
-            if (currentStartDate && currentEndDate) {
-                const start = new Date(currentStartDate);
-                start.setHours(0, 0, 0, 0);
-                const end = new Date(currentEndDate);
-                end.setHours(23, 59, 59, 999);
-                queryParam += `&startDate=${start.toISOString()}&endDate=${end.toISOString()}`;
-            }
-        }
-
-        if (selectedProject && selectedProject !== "all") {
-            queryParam += `&project=${encodeURIComponent(selectedProject)}`;
-        }
-
-        if (selectedCampaign && selectedCampaign !== "all") {
-            queryParam += `&campaign=${encodeURIComponent(selectedCampaign)}`;
-        }
-
-        if (activeBranchFilter) {
-            queryParam += `&branch=${encodeURIComponent(activeBranchFilter)}`;
-        }
-
-        const targetPath = `/leads?${queryParam}`;
-        if (onNavigateToLeads) {
-            onNavigateToLeads(targetPath);
-        } else {
-            navigate(targetPath);
-        }
+    };
+    // Status, owner and campaign slices carry the record's id; their _id is only the name
+    const handleCustomWidgetClick = (field, entry) => {
+        const needsId = ['status', 'owner', 'campaign'].includes(field);
+        handleWidgetClick(field, needsId ? entry?.originalId : entry?._id);
     };
 
     return (
@@ -502,7 +486,7 @@ const LeadDashboardPage = ({ viewMode = 'all', onNavigateToLeads, branchFilter, 
                     )}
 
                     <button
-                        onClick={() => handleNavigate('/leads')}
+                        onClick={() => openLeads()}
                         className="flex items-center gap-2 px-4 py-2 bg-[#3f8cff] text-white rounded-xl hover:bg-[#337ae6] shadow-sm shadow-blue-100 transition-all text-[11px] font-bold"
                     >
                         <Search className="w-3.5 h-3.5" />
@@ -521,7 +505,7 @@ const LeadDashboardPage = ({ viewMode = 'all', onNavigateToLeads, branchFilter, 
                         color="blue"
                         trend={`${stats?.trends?.totalLeadsTrend >= 0 ? '+' : ''}${stats?.trends?.totalLeadsTrend || 0}%`}
                         trendUp={stats?.trends?.totalLeadsTrend >= 0}
-                        onClick={() => handleNavigate('/leads')}
+                        onClick={() => openLeads()}
                     />
                     <StatCard
                         title="New Today"
@@ -530,28 +514,21 @@ const LeadDashboardPage = ({ viewMode = 'all', onNavigateToLeads, branchFilter, 
                         color="amber"
                         trend={`${stats?.trends?.newTodayTrend >= 0 ? '+' : ''}${stats?.trends?.newTodayTrend || 0}%`}
                         trendUp={stats?.trends?.newTodayTrend >= 0}
-                        onClick={() => {
-                            // Carry the dashboard's project/campaign/branch filters over to the leads page
-                            const params = new URLSearchParams({ created: 'today' });
-                            if (selectedProject && selectedProject !== "all") params.set("project", selectedProject);
-                            if (selectedCampaign && selectedCampaign !== "all") params.set("campaign", selectedCampaign);
-                            if (activeBranchFilter) params.set("branch", activeBranchFilter);
-                            handleNavigate(`/leads?${params.toString()}`);
-                        }}
+                        onClick={() => openLeadsAnyDate({ created: 'today' })}
                     />
                     <StatCard
                         title="Hot Leads"
                         value={stats?.hotLeads?.count}
                         icon={Flame}
                         color="orange"
-                        onClick={() => handleNavigate(`/leads?minScore=${stats?.hotLeadThreshold || 70}`)}
+                        onClick={() => openLeads({ scoreCategory: 'hot' })}
                     />
                     <StatCard
                         title="Today's Follow-ups"
                         value={stats?.todayFollowUps?.count}
                         icon={CalendarCheck}
                         color="emerald"
-                        onClick={() => handleNavigate('/leads?scheduled=today&action=followup')}
+                        onClick={() => openLeadsAnyDate({ scheduled: 'today', action: 'followup' })}
                     />
                 </div>
             )}
@@ -732,7 +709,7 @@ const LeadDashboardPage = ({ viewMode = 'all', onNavigateToLeads, branchFilter, 
                                                             fill="#3f8cff"
                                                             radius={[4, 4, 0, 0]}
                                                             barSize={16}
-                                                            onClick={(data) => handleWidgetClick(widget.field, data?.payload?.originalId || data?.payload?._id || data?._id)}
+                                                            onClick={(data) => handleCustomWidgetClick(widget.field, data?.payload || data)}
                                                             style={{ cursor: 'pointer' }}
                                                         />
                                                     </BarChart>
@@ -745,7 +722,7 @@ const LeadDashboardPage = ({ viewMode = 'all', onNavigateToLeads, branchFilter, 
                                                             paddingAngle={5}
                                                             dataKey="count"
                                                             nameKey="_id"
-                                                            onClick={(data) => handleWidgetClick(widget.field, data?.payload?._id || data?._id)}
+                                                            onClick={(data) => handleCustomWidgetClick(widget.field, data?.payload?.payload || data?.payload || data)}
                                                             style={{ cursor: 'pointer' }}
                                                         >
                                                             {widget.data.map((entry, index) => (
@@ -773,7 +750,7 @@ const LeadDashboardPage = ({ viewMode = 'all', onNavigateToLeads, branchFilter, 
                                                             strokeWidth={2}
                                                             fillOpacity={1}
                                                             fill={`url(#color-${widget.widgetId})`}
-                                                            activeDot={{ onClick: (e, payload) => handleWidgetClick(widget.field, payload?.payload?.originalId || payload?.payload?._id), cursor: 'pointer' }}
+                                                            activeDot={{ onClick: (e, payload) => handleCustomWidgetClick(widget.field, payload?.payload), cursor: 'pointer' }}
                                                         />
                                                     </AreaChart>
                                                 )}
@@ -828,7 +805,7 @@ const LeadDashboardPage = ({ viewMode = 'all', onNavigateToLeads, branchFilter, 
                                     {stats?.employeeLeads?.map((emp, i) => (
                                         <div
                                             key={emp._id}
-                                            onClick={() => navigate(`/leads?owner=${emp._id}`)}
+                                            onClick={() => openLeads({ owner: emp._id })}
                                             className="flex items-center justify-between p-3 rounded-xl bg-slate-50/50 border border-slate-100 hover:border-[#3f8cff]/20 transition-all h-fit cursor-pointer group/emp"
                                         >
                                             <div className="flex items-center gap-2.5 overflow-hidden">
@@ -915,7 +892,7 @@ const LeadDashboardPage = ({ viewMode = 'all', onNavigateToLeads, branchFilter, 
                         <div className="space-y-2">
                             <ActionableListsContent
                                 stats={stats}
-                                navigate={navigate}
+                                openLeads={openLeads}
                                 onLeadClick={onLeadClick}
                                 handleCall={handleCall}
                                 handleEmail={handleEmail}
@@ -934,7 +911,7 @@ const LeadDashboardPage = ({ viewMode = 'all', onNavigateToLeads, branchFilter, 
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-2 mt-2">
                     <ActionableListsContent
                         stats={stats}
-                        navigate={navigate}
+                        openLeads={openLeads}
                         onLeadClick={onLeadClick}
                         handleCall={handleCall}
                         handleEmail={handleEmail}
@@ -1041,21 +1018,7 @@ const LeadListItem = ({ lead, onClick, onCall, onMail, tag, tagColor, time }) =>
     );
 };
 
-const ActionableListsContent = ({ stats, navigate, onLeadClick, handleCall, handleEmail, isClient, selectedProject, selectedCampaign, selectedBranch }) => {
-    const buildLeadsQuery = (extra = {}) => {
-        const params = new URLSearchParams();
-        Object.entries(extra).forEach(([key, value]) => {
-            if (value !== undefined && value !== null && value !== "" && value !== "all") {
-                params.set(key, value);
-            }
-        });
-        if (selectedProject && selectedProject !== "all") params.set("project", selectedProject);
-        if (selectedCampaign && selectedCampaign !== "all") params.set("campaign", selectedCampaign);
-        if (selectedBranch) params.set("branch", selectedBranch);
-        const query = params.toString();
-        return query ? `/leads?${query}` : "/leads";
-    };
-
+const ActionableListsContent = ({ stats, openLeads, onLeadClick, handleCall, handleEmail, isClient, selectedProject, selectedCampaign, selectedBranch }) => {
     return (
         <>
             {/* Hot Leads */}
@@ -1087,7 +1050,7 @@ const ActionableListsContent = ({ stats, navigate, onLeadClick, handleCall, hand
                     )}
                 </div>
                 <button
-                    onClick={() => navigate(buildLeadsQuery({ minScore: stats?.hotLeadThreshold || 70 }))}
+                    onClick={() => openLeads({ scoreCategory: 'hot' })}
                     className="w-full py-2.5 text-[11px] font-bold text-[#3f8cff] hover:bg-slate-50 transition-colors border-t border-slate-50"
                 >
                     View All High Score Leads
@@ -1154,7 +1117,7 @@ const ActionableListsContent = ({ stats, navigate, onLeadClick, handleCall, hand
                         Weak Leads (Re-engage)
                     </h3>
                     <button
-                        onClick={() => navigate(buildLeadsQuery())}
+                        onClick={() => openLeads({ action: 'weak' })}
                         className="text-[10px] text-[#3f8cff] font-bold hover:underline"
                     >
                         Bulk Follow-up
@@ -1211,7 +1174,7 @@ const ActionableListsContent = ({ stats, navigate, onLeadClick, handleCall, hand
                         )}
                     </div>
                     <button
-                        onClick={() => navigate(buildLeadsQuery())}
+                        onClick={() => openLeads()}
                         className="w-full py-3 text-[11px] font-bold text-[#3f8cff] hover:bg-slate-50 transition-colors border-t border-slate-50 flex items-center justify-center gap-2"
                     >
                         View Detailed Lead List

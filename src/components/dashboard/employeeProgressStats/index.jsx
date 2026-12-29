@@ -328,7 +328,7 @@ const EmployeeProgressStats = ({ taskMonth }) => {
         id: "completed",
         title: "Completed",
         value: completedTasks,
-        subtitle: "Work completed",
+        subtitle: "Subtasks finished this month",
         icon: FiCheckCircle,
         color: "bg-green-500",
         borderColor: "hover:border-green-500",

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, useEffect, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import * as XLSX from "xlsx";
 import { useAuth } from "../../hooks/useAuth";
 import { usePermissions } from "../../hooks/usePermissions";
@@ -24,6 +24,8 @@ import { apiMessage, closeKindOf, closingStatusFor, isClosingStatus, statusIdOf 
 import { useCreateLead, useUpdateLead, useDeleteLead, useGetLeadStats, useGetLeads, useBulkUpdateLeads, useBulkDeleteLeads } from "./api";
 import { useSyncAllCampaignLeads } from "../../api/campaignDetails";
 import { useCompanyActiveProjects, useGetAllEmployees } from "../../api/hooks";
+import { useGetCampaignsByCompany } from "../../api/campaigns";
+import { readDrillDown, withoutOneTimeParams } from "./utils/leadDrillDown";
 import { useGetClientSalesTeam } from "../../api/clientSalesTeam";
 import { DateRange } from "react-date-range";
 import "react-date-range/dist/styles.css";
@@ -94,7 +96,24 @@ const LeadsFeature = ({
   const rawOwnersList = (isClient || projectId) ? (salesTeamData?.data || []) : (employeesData?.employees || []);
   
   // Use local state if prop is not provided
-  const [branchFilterState, setBranchFilterState] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  // On the main Leads page project, campaign and branch live in the URL, so refresh and Back keep them.
+  // Inside a project or the client portal the parent decides them.
+  const isStandalone = !projectId && !isClient;
+  const [localBranchFilter, setLocalBranchFilter] = useState("");
+  const projectFilterState = isStandalone ? searchParams.get("project") || "" : "";
+  const campaignFilter = isStandalone ? searchParams.get("campaign") || "" : "";
+  const branchFilterState = isStandalone ? searchParams.get("branch") || "" : localBranchFilter;
+  const updateScope = (changes) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
+      return next;
+    }, { replace: true });
+  };
+  const setBranchFilterState = (value) => (isStandalone ? updateScope({ branch: value }) : setLocalBranchFilter(value));
+  // Filters asked for by the link that opened the page (a dashboard card); they replace the saved ones
+  const [drillDown] = useState(() => (isStandalone || isClient ? readDrillDown(searchParams) : null));
   const activeBranchFilter = branchFilter || branchFilterState;
 
   // Filter owners list by branch if a branch filter is applied
@@ -135,8 +154,8 @@ const LeadsFeature = ({
   const [selectedLeadForAssign, setSelectedLeadForAssign] = useState(null);
   const [isFilterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [isMobileGlobalFiltersOpen, setIsMobileGlobalFiltersOpen] = useState(false);
-  const [showDashboard, setShowDashboard] = useState(true);
-  const [isFromInsights, setIsFromInsights] = useState(false);
+  const [showDashboard, setShowDashboard] = useState(!drillDown?.hasMetric);
+  const [isFromInsights, setIsFromInsights] = useState(Boolean(drillDown?.hasMetric));
   const [isBulkMoreMenuOpen, setBulkMoreMenuOpen] = useState(false);
   const [isBulkBranchMenuOpen, setBulkBranchMenuOpen] = useState(false);
   const [isBulkProjectMenuOpen, setBulkProjectMenuOpen] = useState(false);
@@ -152,23 +171,22 @@ const LeadsFeature = ({
       key: 'selection'
     }
   ]);
-  const [projectFilterState, setProjectFilter] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get('project') || "";
-  });
-  const [ownerFilterState, setOwnerFilterState] = useState(() => sessionStorage.getItem('leads_ownerFilter') || "");
+  const [ownerFilterState, setOwnerFilterState] = useState(() => drillDown ? "" : sessionStorage.getItem('leads_ownerFilter') || "");
   
   const [scoreFilterState, setScoreFilterState] = useState(() => {
+    if (drillDown) return drillDown.scoreCategory;
     const params = new URLSearchParams(window.location.search);
     return params.get('scoreCategory') || sessionStorage.getItem('leads_scoreFilter') || "";
   });
   
   const [statusCategoryState, setStatusCategoryState] = useState(() => {
+    if (drillDown) return drillDown.statusCategory;
     const params = new URLSearchParams(window.location.search);
     return params.get('statusCategory') || sessionStorage.getItem('leads_statusCategory') || "";
   });
   
   const [followUpCountState, setFollowUpCountState] = useState(() => {
+    if (drillDown) return drillDown.followUpCount;
     const params = new URLSearchParams(window.location.search);
     return params.get('followUpCount') || sessionStorage.getItem('leads_followUpCount') || "";
   });
@@ -193,7 +211,6 @@ const LeadsFeature = ({
     else sessionStorage.removeItem('leads_followUpCount');
   }, [followUpCountState]);
   const navigate = useNavigate();
-  const location = useLocation();
 
 
 
@@ -206,13 +223,15 @@ const LeadsFeature = ({
 
 
   // Persist states to session storage
-  const [activeStatusId, setActiveStatusId] = useState(() => sessionStorage.getItem('leads_activeStatusId') || null);
-  const [activeAction, setActiveAction] = useState(() => sessionStorage.getItem('leads_activeAction') || null);
+  const [activeStatusId, setActiveStatusId] = useState(() => drillDown ? drillDown.statusId : sessionStorage.getItem('leads_activeStatusId') || null);
+  const [activeAction, setActiveAction] = useState(() => drillDown ? drillDown.action : sessionStorage.getItem('leads_activeAction') || null);
   const [appliedFilters, setAppliedFilters] = useState(() => {
+    if (drillDown) return drillDown.filters;
     const saved = sessionStorage.getItem(`leads_appliedFilters_${projectId}`);
     return saved ? JSON.parse(saved) : {};
   });
   const [statsDateRange, setStatsDateRange] = useState(() => {
+    if (drillDown) return drillDown.dateRange;
     const saved = sessionStorage.getItem('leads_statsDateRange');
     return saved ? JSON.parse(saved) : { startDate: '', endDate: '', preset: '' };
   });
@@ -279,6 +298,7 @@ const LeadsFeature = ({
       startDate: statsDateRange.startDate,
       endDate: statsDateRange.endDate
     } : {}),
+    ...(campaignFilter ? { campaign: campaignFilter } : {}),
     ...(activeBranchFilter ? { branch: activeBranchFilter } : {}),
     ...(ownerFilterState ? { owner: ownerFilterState } : {}),
     ...(scoreFilterState ? { scoreCategory: scoreFilterState } : {}),
@@ -300,104 +320,12 @@ const LeadsFeature = ({
   const bulkDeleteMutation = useBulkDeleteLeads();
   const syncAllCampaignLeadsMutation = useSyncAllCampaignLeads();
 
-  const [searchParams, setSearchParams] = useState(new URLSearchParams(window.location.search));
-
-  // Handle URL filters on mount
+  // The link's filters are now in state (and saved for this tab), so they leave the URL. Otherwise
+  // coming Back from a lead would bring back filters the user has since changed or cleared.
   useEffect(() => {
-    const scheduled = searchParams.get('scheduled');
-    const minScore = searchParams.get('minScore');
-    const ownerId = searchParams.get('owner');
-
-    // Check for follow-up filter parameter in URL
-    const urlParams = new URLSearchParams(window.location.search);
-    const action = urlParams.get('action');
-    const statusParam = urlParams.get('status');
-    const startDateParam = urlParams.get('startDate');
-    const endDateParam = urlParams.get('endDate');
-    const filterField = urlParams.get('filterField');
-    const filterValue = urlParams.get('filterValue');
-    const projectParam = urlParams.get('project');
-    const campaignParam = urlParams.get('campaign');
-
-    const scheduledParam = urlParams.get('scheduled');
-    const createdParam = urlParams.get('created');
-    const branchParam = urlParams.get('branch');
-
-    const hasDashboardParams = createdParam || action ||minScore || ownerId || statusParam || (startDateParam && endDateParam) || (filterField && filterValue) || projectParam || campaignParam || scheduledParam;
-    
-    let newFilters = {};
-
-    if (hasDashboardParams) {
-      // Clear any stale custom filters when navigating from dashboard
-      setIsFromInsights(true);
-      setActiveStatusId(null);
-      setScoreFilterState("");
-      setStatusCategoryState("");
-      setFollowUpCountState("");
-      setShowDashboard(false);
-    }
-    
-    if (scheduledParam === 'today') {
-      setStatsDateRange({ startDate: '', endDate: '', preset: 'all' });
-      newFilters['scheduled'] = { operator: 'today', value: '' };
-      toast.success("Showing today's follow-ups");
-    }
-
-    if (createdParam === 'today') {
-      setStatsDateRange({ startDate: '', endDate: '', preset: 'all' });
-      newFilters['createdAt'] = { operator: 'today', value: 'today' };
-      toast.success("Showing today's new leads");
-    }
-
-    if (branchParam) {
-      setBranchFilterState(branchParam);
-    }
-
-    if (action === 'followup') {
-      setActiveAction('followup');
-      setStatsDateRange({ preset: '', startDate: '', endDate: '' });
-      toast.success("Showing all follow-ups");
-    } else if (minScore) {
-      newFilters['score'] = { operator: 'greaterThan', value: minScore };
-      setActiveAction('hot');
-      toast.success(`Showing leads with score > ${minScore}`);
-    } else if (ownerId) {
-      newFilters['owner'] = { operator: 'equals', value: ownerId };
-      toast.success("Filtering leads by assigned employee");
-    }
-
-    if (statusParam) {
-      setActiveStatusId(statusParam);
-      toast.success("Filtering leads by status");
-    }
-
-    if (startDateParam && endDateParam) {
-      setStatsDateRange({
-        startDate: startDateParam,
-        endDate: endDateParam,
-        preset: 'custom'
-      });
-      toast.success("Filtering leads by date range");
-    }
-
-    if (filterField && filterValue) {
-      newFilters[filterField] = { operator: 'equals', value: filterValue };
-    }
-    if (campaignParam && campaignParam !== 'all') {
-      newFilters['campaign'] = { operator: 'equals', value: campaignParam };
-    }
-    
-    if (hasDashboardParams) {
-      setAppliedFilters(newFilters);
-    }
-
-    if (projectParam) {
-      setProjectFilter(projectParam);
-    }
-
-    // Clear params from URL to avoid re-applying on refresh if not desired, 
-    // but typically we keep them. User asked to "list the lead who need to follow up"
-    // so applying it on mount is better.
+    if (!drillDown) return;
+    if (drillDown.hasMetric) toast.success("Showing the leads behind the number you clicked");
+    setSearchParams(withoutOneTimeParams, { replace: true });
   }, []);
 
   // ─── Real-time: Subscribe to new lead events via Socket.IO ───────────────
@@ -464,7 +392,7 @@ const LeadsFeature = ({
   // Reset page when project filter changes
   useEffect(() => {
     setPage(1);
-  }, [projectFilterState]);
+  }, [projectFilterState, campaignFilter]);
 
   // Reset page when stats date range changes
   useEffect(() => {
@@ -500,6 +428,7 @@ const LeadsFeature = ({
     followUpCount: followUpCountState || null,
     appliedFilters,
     projectId: projectFilterState || projectFilter || projectId,
+    campaignId: campaignFilter || null,
     isFollowUp: isFollowUpOnly || activeAction === 'followup',
     branchFilter: activeBranchFilter,
     startDate: statsDateRange.startDate,
@@ -528,6 +457,7 @@ const LeadsFeature = ({
     }
   }, [isClient, isMobile, page, pagination?.pages, isFetching]);
   const handleStatusFilter = (statusId) => {
+    setIsFromInsights(false);
     setActiveStatusId((prev) => (prev === statusId ? null : statusId));
     setAppliedFilters({});
     setActiveAction(null);
@@ -535,6 +465,7 @@ const LeadsFeature = ({
   };
 
   const handleActionFilter = (action) => {
+    setIsFromInsights(false);
     setActiveAction((prev) => (prev === action ? null : action));
     setActiveStatusId(null);
     setPage(1);
@@ -1168,6 +1099,69 @@ const LeadsFeature = ({
     XLSX.writeFile(wb, "lead_import_template.xlsx");
   };
 
+  const { data: campaignsData } = useGetCampaignsByCompany(campaignFilter ? user?.company : null, {
+    projectId: projectFilterState || undefined,
+  });
+
+  // What the list is narrowed to beyond the dropdowns above, each removable
+  const filterChips = [];
+  if (campaignFilter) {
+    filterChips.push({
+      key: "campaign",
+      label: "Campaign",
+      value: campaignsData?.data?.find((c) => c._id === campaignFilter)?.name || "Selected campaign",
+      onRemove: () => updateScope({ campaign: "" }),
+    });
+  }
+  if (isFromInsights && activeStatusId) {
+    const ids = activeStatusId.split(",");
+    filterChips.push({
+      key: "status",
+      label: "Status",
+      value: statuses.find((s) => ids.includes(String(s._id)))?.name || (ids.includes("unassigned") ? "Unassigned" : "Selected status"),
+      onRemove: () => setActiveStatusId(null),
+    });
+  }
+  if (!activeAction || appliedFilters.scheduled) {
+    Object.entries(appliedFilters).forEach(([key, filter]) => {
+      let label = key.replace("custom_", "");
+      let value = filter.value;
+      if (key === "owner") {
+        const person = rawOwnersList.find((u) => String(u._id || u.id) === String(value));
+        if (person) value = `${person.firstName || ""} ${person.lastName || ""}`.trim() || person.name;
+      } else if (key === "scheduled" && filter.operator === "today") {
+        label = "Follow-up";
+        value = "Due today or overdue";
+      } else if (key === "createdAt") {
+        label = "Created";
+      } else if (key === "followUpCount") {
+        label = "Follow-ups done";
+      } else if (filter.operator === "between") {
+        value = String(value).split(",").join(" to ");
+      }
+      filterChips.push({
+        key: `filter-${key}`,
+        label,
+        value,
+        onRemove: () => {
+          if (key === "scheduled") setActiveAction(null);
+          setAppliedFilters((prev) => {
+            const next = { ...prev };
+            delete next[key];
+            return next;
+          });
+        },
+      });
+    });
+  }
+  const clearFilterChips = () => {
+    setAppliedFilters({});
+    setActiveAction(null);
+    if (isFromInsights) setActiveStatusId(null);
+    if (campaignFilter) updateScope({ campaign: "" });
+    setPage(1);
+  };
+
   const globalFiltersContent = (
     <>
       {/* Date Filter */}
@@ -1246,8 +1240,8 @@ const LeadsFeature = ({
           <select
             value={projectFilterState || ""}
             onChange={(e) => {
-              setProjectFilter(e.target.value);
-              setBranchFilterState(""); // Reset branch when project changes
+              // Campaigns and branches belong to a project, so they reset with it
+              updateScope({ project: e.target.value, campaign: "", branch: "" });
               if (onProjectFilterChange) onProjectFilterChange(e.target.value);
             }}
             className="w-full px-3 md:px-2 py-1.5 border border-slate-200 rounded-xl text-xs font-bold focus:ring-4 focus:ring-green-500/10 focus:border-green-500 outline-none cursor-pointer bg-slate-50/50 hover:bg-white transition-all duration-300 text-slate-700"
@@ -1338,7 +1332,7 @@ const LeadsFeature = ({
         )}
 
         {/* Active Insights / Custom Filters Section */}
-        {Object.keys(appliedFilters).length > 0 && !activeAction && (
+        {filterChips.length > 0 && (
           <div className="shrink-0 bg-indigo-50/50 rounded-2xl p-3 md:px-4 border border-indigo-100 flex items-center justify-between mb-2">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-sm font-semibold text-indigo-900 flex items-center gap-1.5">
@@ -1347,18 +1341,12 @@ const LeadsFeature = ({
                 </svg>
                 Filtered By:
               </span>
-              {Object.entries(appliedFilters).map(([key, filter]) => (
+              {filterChips.map(({ key, label, value, onRemove }) => (
                 <div key={key} className="flex items-center gap-1.5 px-3 py-1.5 bg-white rounded-xl border border-indigo-200 shadow-sm">
-                  <span className="text-xs font-medium text-indigo-500 uppercase tracking-wider">{key.replace('custom_', '')}:</span>
-                  <span className="text-sm font-bold text-slate-700">{filter.value}</span>
+                  <span className="text-xs font-medium text-indigo-500 uppercase tracking-wider">{label}:</span>
+                  <span className="text-sm font-bold text-slate-700">{value}</span>
                   <button 
-                    onClick={() => {
-                      setAppliedFilters(prev => {
-                        const next = { ...prev };
-                        delete next[key];
-                        return next;
-                      });
-                    }}
+                    onClick={() => { onRemove(); setPage(1); }}
                     className="ml-1 text-slate-400 hover:text-red-500 transition-colors p-0.5 hover:bg-red-50 rounded-md"
                   >
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1369,7 +1357,7 @@ const LeadsFeature = ({
               ))}
             </div>
             <button 
-              onClick={() => setAppliedFilters({})}
+              onClick={clearFilterChips}
               className="text-xs font-bold text-indigo-600 hover:text-white px-4 py-2 hover:bg-indigo-600 bg-white rounded-xl shadow-sm border border-indigo-200 transition-all duration-300"
             >
               Clear Filter

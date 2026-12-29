@@ -6,12 +6,22 @@ import { format } from "date-fns";
 
 // A suggested schedule for one employee from today on. Nothing changes until
 // it is applied. Main task deadlines move only with allowExtension=true.
-export const useRebalancePreview = ({ userId, allowExtension = false, enabled = true }) =>
+// projectIds: only work in these projects may move; empty means all projects.
+export const rebalancePreviewKey = ({ userId, allowExtension = false, projectIds = [] }) => [
+  "rebalancePreview",
+  userId,
+  allowExtension,
+  [...projectIds].sort().join(","),
+];
+
+export const useRebalancePreview = ({ userId, allowExtension = false, projectIds = [], enabled = true }) =>
   useQuery({
-    queryKey: ["rebalancePreview", userId, allowExtension],
+    queryKey: rebalancePreviewKey({ userId, allowExtension, projectIds }),
     queryFn: () =>
       apiClient
-        .get("/calendar/rebalance/preview", { params: { userId, allowExtension } })
+        .get("/calendar/rebalance/preview", {
+          params: { userId, allowExtension, ...(projectIds.length ? { projectIds: projectIds.join(",") } : {}) },
+        })
         .then((res) => res.data),
     enabled: enabled && Boolean(userId),
     staleTime: 0,
@@ -87,6 +97,15 @@ export const useGetDailyLoad = ({ userIds = [], from, to, items = false, enabled
         })
         .then((res) => res.data),
     enabled: enabled && userIds.length > 0 && Boolean(from && to),
+    staleTime: 15 * 1000,
+  });
+
+// Subtasks submitted, approved or sent back on each day (from/to: YYYY-MM-DD).
+export const useGetActualWork = ({ from, to, enabled = true }) =>
+  useQuery({
+    queryKey: ["actualWork", from, to],
+    queryFn: () => apiClient.get("/calendar/actual", { params: { from, to } }).then((res) => res.data),
+    enabled: enabled && Boolean(from && to),
     staleTime: 15 * 1000,
   });
 

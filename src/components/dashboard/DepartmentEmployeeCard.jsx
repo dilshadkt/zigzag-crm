@@ -61,8 +61,11 @@ const DepartmentEmployeeCard = ({ employee, departmentId }) => {
           <p className="text-[15px] font-bold text-gray-800 mt-0.5">
             {todayTotal} task{todayTotal === 1 ? "" : "s"}
           </p>
-          <p className="text-[13px] text-[#3F8CFF] font-semibold mt-0.5">
-            {todayCompleted} completed
+          <p
+            className="text-[13px] text-[#3F8CFF] font-semibold mt-0.5"
+            title="Subtasks finished today: sent for review, approved or completed"
+          >
+            {todayCompleted} finished
           </p>
           {todayRemaining > 0 && (
             <p className="text-[12px] text-[#91929E] mt-0.5">

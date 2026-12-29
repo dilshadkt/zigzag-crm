@@ -13,6 +13,10 @@ export const getCurrentMonthKey = () => {
   return `${year}-${month}`;
 };
 
+// The 1st of the month n months away. Moving a 29th-31st with setMonth can skip
+// a short month (31 Jan + 1 month lands in March).
+export const shiftMonth = (date, n) => new Date(date.getFullYear(), date.getMonth() + n, 1);
+
 // "YYYY-MM" of a date in the viewer's local time, or "" when there is no valid date.
 export const getMonthKey = (dateString) => {
   if (!dateString) return "";

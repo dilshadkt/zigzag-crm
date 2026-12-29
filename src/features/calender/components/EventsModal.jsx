@@ -3,6 +3,34 @@ import { IoClose } from "react-icons/io5";
 import { FaGift } from "react-icons/fa";
 import { MdSubdirectoryArrowRight } from "react-icons/md";
 import CalendarEventItem from "./CalendarEventItem";
+import { ActualWorkList } from "./ActualWork";
+
+const DONE = ["completed", "approved", "client-approved"];
+
+// What is due that day by its status now, main tasks and subtasks apart
+const DueSummary = ({ label, items }) => {
+  if (!items.length) return null;
+  const count = (test) => items.filter(test).length;
+  const parts = [
+    [count((t) => DONE.includes(t.status)), "done"],
+    [count((t) => t.status === "on-review"), "on review"],
+    [count((t) => t.status === "re-work"), "in re-work"],
+    [count((t) => t.status === "in-progress"), "in progress"],
+    [count((t) => ["todo", "pending"].includes(t.status)), "to do"],
+    [count((t) => ["on-hold", "paused"].includes(t.status)), "on hold"],
+  ].filter(([n]) => n > 0);
+  const toPublish = count((t) => t.isPublishPending);
+  return (
+    <p className="text-xs text-gray-600" data-testid="due-summary">
+      <span className="font-semibold text-gray-800">
+        {items.length} {label}
+        {items.length === 1 ? "" : "s"} due:
+      </span>{" "}
+      {parts.map(([n, text]) => `${n} ${text}`).join(", ")}
+      {toPublish > 0 && <span className="font-semibold text-purple-700"> · {toPublish} ready to publish</span>}
+    </p>
+  );
+};
 
 const EventsModal = ({
   isOpen,
@@ -10,19 +38,15 @@ const EventsModal = ({
   onClose,
   calendarData,
   isEmployee,
+  actual = null,
 }) => {
   if (!isOpen || !selectedDayData) return null;
 
   const { projects, tasks, subtasks, birthdays, formattedDate } = selectedDayData;
   const totalEvents =
     projects.length + tasks.length + subtasks.length + birthdays.length;
-
-  const allTasks = tasks || [];
-  const stats = {
-    pending: allTasks.filter(t => t.status === "todo").length,
-    progressing: allTasks.filter(t => t.status === "in-progress").length,
-    publishPending: allTasks.filter(t => t.isPublishPending).length,
-  };
+  // Upcoming work pulled onto today is due on another day
+  const due = (items) => items.filter((item) => !item.isCarriedTask);
 
   return (
     <div className="fixed inset-0 bg-black/45 bg-opacity-50 flex items-center justify-center z-50 p-4">
@@ -33,19 +57,9 @@ const EventsModal = ({
             <h2 className="text-lg font-bold text-gray-800">
               Events for {formattedDate}
             </h2>
-            <div className="flex gap-3 mt-2">
-              <div className="bg-purple-50 text-purple-700 px-2 py-1 rounded-md border border-purple-200 shadow-sm flex items-center gap-1.5">
-                <span className="text-sm">🚀</span>
-                <span className="text-[10px] uppercase font-bold">Ready to Publish: {stats.publishPending}</span>
-              </div>
-              <div className="bg-blue-50 text-blue-700 px-2 py-1 rounded-md border border-blue-200 shadow-sm flex items-center gap-1.5">
-                <span className="text-sm">🔄</span>
-                <span className="text-[10px] uppercase font-bold">In Progress: {stats.progressing}</span>
-              </div>
-              <div className="bg-gray-50 text-gray-600 px-2 py-1 rounded-md border border-gray-200 shadow-sm flex items-center gap-1.5">
-                <span className="text-sm">⏳</span>
-                <span className="text-[10px] uppercase font-bold">Pending: {stats.pending}</span>
-              </div>
+            <div className="mt-1 flex flex-col gap-0.5">
+              <DueSummary label="main task" items={due(tasks)} />
+              <DueSummary label="subtask" items={due(subtasks)} />
             </div>
           </div>
           <button
@@ -58,6 +72,8 @@ const EventsModal = ({
 
         {/* Modal Content */}
         <div className="p-4 overflow-y-auto max-h-[75vh]">
+          <ActualWorkList day={actual} />
+
           {/* Birthdays Section */}
           {birthdays.length > 0 && (
             <div className="mb-4">
@@ -138,7 +154,7 @@ const EventsModal = ({
             </div>
           )}
 
-          {totalEvents === 0 && (
+          {totalEvents === 0 && !actual?.items.length && (
             <div className="text-center py-8 text-gray-500">
               No events scheduled for this day
             </div>

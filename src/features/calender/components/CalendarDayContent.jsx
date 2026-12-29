@@ -76,6 +76,9 @@ const CalendarDayContent = ({
 
   // Calculate carried tasks count for compact display
   const carriedTasksCount = carriedTasks.length + carriedSubtasks.length;
+  const carriedTitle = `${carriedTasksCount} task${carriedTasksCount === 1 ? "" : "s"} due later, carried to today${
+    calendarData.isProjectFiltered ? " (selected projects only)" : ""
+  }`;
   const hasCarriedTasks = isToday && carriedTasksCount > 0;
 
   // For today with carried tasks: leave one slot for the carried badge
@@ -131,9 +134,7 @@ const CalendarDayContent = ({
             className="text-[10px] bg-orange-100 border border-orange-300 text-orange-800 
                       rounded-md px-2 py-1 cursor-pointer hover:bg-orange-200 
                       transition-colors flex items-center justify-center gap-1 font-medium"
-            title={`${carriedTasksCount} task${
-              carriedTasksCount > 1 ? "s" : ""
-            } carried to today`}
+            title={carriedTitle}
           >
             <span>📌</span>
             <span>

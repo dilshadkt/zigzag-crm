@@ -33,6 +33,7 @@ import EmployeeTodayTasks from "../../components/dashboard/EmployeeTodayTasks";
 import EmployeesTodayStatus from "../../components/dashboard/EmployeesTodayStatus";
 import TodayReworkTasks from "../../components/dashboard/TodayReworkTasks";
 import DashboardRanking from "../../components/dashboard/DashboardRanking";
+import { shiftMonth } from "../../lib/dateUtils";
 import CompanyDashboard from "../companyDashboard";
 
 const Dashboard = () => {
@@ -95,15 +96,11 @@ const Dashboard = () => {
 
   // Navigation functions for month selection
   const goToPreviousMonth = () => {
-    const newDate = new Date(selectedDate);
-    newDate.setMonth(newDate.getMonth() - 1);
-    setSelectedDate(newDate);
+    setSelectedDate(shiftMonth(selectedDate, -1));
   };
 
   const goToNextMonth = () => {
-    const newDate = new Date(selectedDate);
-    newDate.setMonth(newDate.getMonth() + 1);
-    setSelectedDate(newDate);
+    setSelectedDate(shiftMonth(selectedDate, 1));
   };
 
   const resetToCurrentMonth = () => {

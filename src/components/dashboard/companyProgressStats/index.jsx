@@ -320,7 +320,7 @@ const CompanyProgressStats = ({ taskMonth }) => {
         id: "completed",
         title: "Completed ",
         value: companyStatsCheck?.statistics?.completed || 0,
-        subtitle: "Work completed",
+        subtitle: "Main tasks + subtasks",
         icon: FiCheckCircle,
         color: "bg-green-500",
         borderColor: "hover:border-green-500",

@@ -4,6 +4,7 @@ import { FiAlertTriangle, FiCheckCircle, FiRefreshCw, FiShuffle } from "react-ic
 import { toast } from "react-hot-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  rebalancePreviewKey,
   useApplyRebalance,
   useRebalanceHistory,
   useRebalancePreview,
@@ -13,6 +14,7 @@ import LoadTimeline from "./LoadTimeline";
 import ChangeList from "./ChangeList";
 import RebalanceHistory from "./RebalanceHistory";
 import RiskCheck from "./RiskCheck";
+import PlanScope, { PLAN_SCOPE } from "./PlanScope";
 import { dayLabel, errorBody, errorMessage, limitsOf, plural } from "./helpers";
 import { formatDuration } from "../../../../utils/workHours";
 
@@ -48,10 +50,11 @@ const Section = ({ title, hint, children, testId }) => (
   </section>
 );
 
-const stuckText = ({ notToDo, noFreeDay }) =>
+const stuckText = ({ notToDo, noFreeDay, otherProjects }) =>
   [
     notToDo ? `${plural(notToDo, "task")} already started, on hold or in rework (not moved automatically)` : null,
     noFreeDay ? `${plural(noFreeDay, "task")} with no free day before ${noFreeDay === 1 ? "its" : "their"} deadline` : null,
+    otherProjects ? `${plural(otherProjects, "task")} in other projects (not moved)` : null,
   ]
     .filter(Boolean)
     .join("; ");
@@ -60,8 +63,10 @@ const stuckText = ({ notToDo, noFreeDay }) =>
  * Suggests a smoother schedule for one employee from today on and applies it
  * once an admin approves. Nothing changes before "Apply". Main task deadlines
  * stay where they are unless the admin allows changes, and then needs a tick.
+ * `projects` is the calendar's project filter: with scope "selected" only their
+ * work may move. Without a filter the plan covers all projects.
  */
-const RebalancePanel = ({ userId, name, onClose }) => {
+const RebalancePanel = ({ userId, name, projects = [], scope = PLAN_SCOPE.selected, onScopeChange, onClose }) => {
   const queryClient = useQueryClient();
   const [allowExtension, setAllowExtension] = useState(false);
   const [confirmDeadlines, setConfirmDeadlines] = useState(false);
@@ -69,7 +74,8 @@ const RebalancePanel = ({ userId, name, onClose }) => {
   const [applied, setApplied] = useState(null);
   const [undoingId, setUndoingId] = useState(null);
 
-  const previewQuery = useRebalancePreview({ userId, allowExtension, enabled: !applied });
+  const projectIds = scope === PLAN_SCOPE.selected ? projects.map((p) => p._id) : [];
+  const previewQuery = useRebalancePreview({ userId, allowExtension, projectIds, enabled: !applied });
   const historyQuery = useRebalanceHistory({ userId });
   const applyMutation = useApplyRebalance();
   const undoMutation = useUndoRebalance();
@@ -113,6 +119,7 @@ const RebalancePanel = ({ userId, name, onClose }) => {
         from: preview.window.from,
         to: preview.window.to,
         allowExtension,
+        projectIds,
         planKey,
         confirmDeadlineChanges: confirmDeadlines,
         confirmRisks,
@@ -126,7 +133,7 @@ const RebalancePanel = ({ userId, name, onClose }) => {
           const body = errorBody(error);
           if (body?.code === "PLAN_CHANGED" && body.preview) {
             // Show the fresh suggestion in place of the stale one.
-            queryClient.setQueryData(["rebalancePreview", userId, allowExtension], {
+            queryClient.setQueryData(rebalancePreviewKey({ userId, allowExtension, projectIds }), {
               success: true,
               ...body.preview,
             });
@@ -323,8 +330,9 @@ const RebalancePanel = ({ userId, name, onClose }) => {
             <div className="flex items-start gap-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-4" data-testid="rebalance-nothing">
               <FiCheckCircle className="mt-0.5 text-xl text-emerald-600" />
               <p className="text-sm text-emerald-800">
-                Nothing to rebalance: every day from {dayLabel(preview.window.from)} to {dayLabel(preview.window.to)} is
-                within {targetName}&apos;s comfortable load.
+                {plan.scope?.allProjects === false
+                  ? `Nothing to move in the selected projects from ${dayLabel(preview.window.from)} to ${dayLabel(preview.window.to)}: no day is over the limit.`
+                  : `Nothing to rebalance: every day from ${dayLabel(preview.window.from)} to ${dayLabel(preview.window.to)} is within ${targetName}'s comfortable load.`}
               </p>
             </div>
           )
@@ -377,6 +385,19 @@ const RebalancePanel = ({ userId, name, onClose }) => {
             </button>
           </div>
         </div>
+
+        {!applied && (
+          <div className="flex-shrink-0 border-b border-gray-200 bg-white px-5 py-2.5">
+            <PlanScope
+              projects={projects}
+              scope={scope}
+              onScopeChange={onScopeChange}
+              plan={plan}
+              targetName={targetName}
+              disabled={applyMutation.isPending}
+            />
+          </div>
+        )}
 
         <div className="flex-1 overflow-y-auto p-5">{body}</div>
 

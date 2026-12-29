@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import LeadsFeature from "../../../features/leads";
+import { buildLeadsLink } from "../../../features/leads/utils/leadDrillDown";
 import Campaigns from "../../campaigns";
 import { OverviewTab } from "../../../components/projects/projectOverview/OverviewTab";
 import ScheduleTab from "../../../components/projects/projectOverview/ScheduleTab";
@@ -134,7 +135,7 @@ export const ClientLeadReportsPage = () => {
     <div className="h-full overflow-y-auto p-6 scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
       <ReportsTab 
         currentProject={currentProject} 
-        onBranchClick={(branchId) => handleDashboardNavigation(`/leads?branch=${encodeURIComponent(branchId)}`)}
+        onBranchClick={(branchId) => handleDashboardNavigation(buildLeadsLink({ branch: branchId }))}
       />
     </div>
   );

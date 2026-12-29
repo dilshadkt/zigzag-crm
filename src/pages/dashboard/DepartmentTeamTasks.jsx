@@ -6,6 +6,7 @@ import BoardSkeleton from "../board/components/BoardSkeleton";
 import DroppableColumn from "../board/components/DroppableColumn";
 import DraggableTask from "../board/components/DraggableTask";
 import { statusConfig } from "../board/components/StatusConfig";
+import ColumnTitle from "../board/components/ColumnTitle";
 import DepartmentTeamFilters from "./components/DepartmentTeamFilters";
 import { useDepartmentTeamBoard } from "./hooks/useDepartmentTeamBoard";
 
@@ -79,7 +80,11 @@ const DepartmentTeamTasks = () => {
         </button>
         <p className="text-[12px] text-[#91929E]">
           {activeDepartment?.name || "Department"} ·{" "}
-          {viewMode === "today" ? "Today's tasks" : "Monthly board view"}
+          <span data-testid="count-basis">
+            {viewMode === "today"
+              ? "Today, subtasks only. Open columns: due today. On Review, Approved and Completed: finished today."
+              : "Open columns: all open work (main tasks filed under this month). On Review and Approved: still waiting, up to this month. Completed: finished in this month."}
+          </span>
         </p>
       </div>
 
@@ -116,7 +121,13 @@ const DepartmentTeamTasks = () => {
             <DroppableColumn
               key={status}
               id={status}
-              title={`${config.title} (${columnTasks.length})`}
+              title={
+                <ColumnTitle
+                  title={config.title}
+                  tasks={columnTasks.filter((task) => !task.parentTask).length}
+                  subtasks={columnTasks.filter((task) => task.parentTask).length}
+                />
+              }
               onDrop={handleTaskDrop}
               tasks={columnTasks}
             >

@@ -22,7 +22,10 @@ import UnscheduledTasksModal from "./components/UnscheduledTasksModal";
 import WorkloadStrip from "./components/WorkloadStrip";
 import RebalancePanel from "./components/rebalance/RebalancePanel";
 import MovePreview from "./components/rebalance/MovePreview";
+import { PLAN_SCOPE, projectNames } from "./components/rebalance/PlanScope";
 import { useGetDailyLoad } from "./api";
+import { useActualWork } from "./hooks/useActualWork";
+import { ActualWorkStrip } from "./components/ActualWork";
 import AddTask from "../../components/projects/addTask";
 import {
   useCreateTaskFromBoard,
@@ -67,6 +70,13 @@ const Calendar = () => {
   const canRebalance = user?.role === "company-admin" || isPrivilegedUser;
   const [rebalanceOpen, setRebalanceOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  // With a project filter on, plans move only those projects unless the admin
+  // picks "All projects". Kept from Visualise to Review, reset on each opening.
+  const [planScope, setPlanScope] = useState(PLAN_SCOPE.selected);
+  const openPlan = (open) => {
+    setPlanScope(PLAN_SCOPE.selected);
+    open(true);
+  };
 
   // Default to current month
   const [currentDate, setCurrentDate] = useState(() => new Date());
@@ -166,6 +176,22 @@ const Calendar = () => {
     () => (loadPerson ? new Map(loadPerson.days.map((day) => [day.date, day])) : null),
     [loadPerson]
   );
+
+  // Work really done, up to today: apart from the planned hours above
+  const showActual = monthStartKey <= todayKey && !publishPendingOnly;
+  const { byDay: actualByDay, month: actualMonth } = useActualWork({
+    from: monthStartKey,
+    to: monthEndKey < todayKey ? monthEndKey : todayKey,
+    assignerFilter,
+    projectFilter,
+    enabled: showActual,
+  });
+
+  // The projects the calendar is filtered by, with the names this month knows
+  const filterProjects = (projectFilter || []).map((id) => ({
+    _id: id,
+    name: calendarData.filterOptions.projects.find((p) => String(p.id || p._id) === String(id))?.name || null,
+  }));
 
   // Calculate day of week for the first day (0 = Sunday, 6 = Saturday)
   const firstDayOfWeek = firstDay.getDay();
@@ -328,10 +354,12 @@ const Calendar = () => {
           <WorkloadStrip
             person={loadPerson}
             isLoading={isLoadLoading}
-            onRebalance={canRebalance ? () => setRebalanceOpen(true) : undefined}
-            onPreview={canRebalance ? () => setPreviewOpen(true) : undefined}
+            onRebalance={canRebalance ? () => openPlan(setRebalanceOpen) : undefined}
+            onPreview={canRebalance ? () => openPlan(setPreviewOpen) : undefined}
+            projectLabel={filterProjects.length ? projectNames(filterProjects) : ""}
           />
         )}
+        <ActualWorkStrip month={actualMonth} monthName={format(currentDate, "MMMM")} />
         {/* Calendar Grid */}
         <CalendarGrid
           calendarDays={calendarDays}
@@ -343,6 +371,7 @@ const Calendar = () => {
           canCreateTask={canCreateTask}
           loadByDay={loadByDay}
           loadName={loadPerson?.name || ""}
+          actualByDay={actualByDay}
         />
       </div>
       {/* Event Type Filters */}
@@ -354,6 +383,7 @@ const Calendar = () => {
         onClose={closeModal}
         calendarData={calendarData}
         isEmployee={isEmployee}
+        actual={selectedDayData ? actualByDay?.get(format(selectedDayData.date, "yyyy-MM-dd")) : null}
       />
 
       {/* Add Task Modal */}
@@ -374,6 +404,9 @@ const Calendar = () => {
           key={loadEmployeeId}
           userId={loadEmployeeId}
           name={loadPerson?.name}
+          projects={filterProjects}
+          scope={planScope}
+          onScopeChange={setPlanScope}
           onClose={() => setPreviewOpen(false)}
           onReview={() => {
             setPreviewOpen(false);
@@ -387,6 +420,9 @@ const Calendar = () => {
           key={loadEmployeeId}
           userId={loadEmployeeId}
           name={loadPerson?.name}
+          projects={filterProjects}
+          scope={planScope}
+          onScopeChange={setPlanScope}
           onClose={() => setRebalanceOpen(false)}
         />
       )}

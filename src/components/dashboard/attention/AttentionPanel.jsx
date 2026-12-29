@@ -189,7 +189,7 @@ const describe = (item) => {
     title: item.ready
       ? `${monthLabel(item.month)}: ${plural(item.ready, "piece")} of client work ready to plan`
       : `${monthLabel(item.month)}: ${plural(item.pieces, "piece")} of client work to check, none ready to plan`,
-    detail: `${item.ready && parts.length ? "Also " : ""}${[...parts, plural(item.clients, "client")].join(" · ")}${item.current ? "" : " · next month"}`,
+    detail: `${item.ready && parts.length ? "Also " : ""}${[...parts, plural(item.clients, "client")].join(" · ")}${item.next ? " · next month" : ""}`,
     action: item.ready ? "Plan the month" : "Check",
     ActionIcon: FiCalendar,
   };
@@ -308,9 +308,10 @@ const CoverWindow = ({ item, onClose }) => (
   </div>
 );
 
-const AttentionPanel = () => {
+/** month: the month the dashboard is showing (YYYY-MM); leave out on pages without one. */
+const AttentionPanel = ({ month }) => {
   const canSee = useCanSeeAttention();
-  const { data, isLoading } = useAttention(canSee);
+  const { data, isLoading } = useAttention(canSee, month);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(null);
@@ -385,7 +386,7 @@ const close = (queryClient, setOpen) => {
 
 const Opened = ({ open, onClose }) => {
   if (open.kind === "overload") return <RebalancePanel key={open.userId} userId={open.userId} name={open.name} onClose={onClose} />;
-  if (open.kind === "month_plan") return <MonthPlannerPanel month={open.month} onClose={onClose} />;
+  if (open.kind === "month_plan") return <MonthPlannerPanel key={open.month} month={open.month} onClose={onClose} />;
   if (open.kind === "former_employee") return <HandoverPanel employeeId={open.userId} name={open.name} onClose={onClose} />;
   if (open.kind === "medical_document") return <MedicalReviewWindow item={open} onClose={onClose} />;
   if (open.kind === "team_gap") return <TeamGapWindow item={open} onClose={onClose} />;
