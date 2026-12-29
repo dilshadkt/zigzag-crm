@@ -26,6 +26,7 @@ const Support = lazy(() => import("../features/support"));
 const Accounts = lazy(() => import("../features/accounts"));
 const MyExpenses = lazy(() => import("../features/accounts/MyExpenses"));
 const TaskRequests = lazy(() => import("../features/taskRequests"));
+const DailyReports = lazy(() => import("../features/dailyReports"));
 const MyPayslips = lazy(() => import("../features/accounts/MyPayslips"));
 const SharedDocument = lazy(() => import("../features/accounts/SharedDocument"));
 const Academy = lazy(() => import("../features/academy"));
@@ -368,6 +369,8 @@ const AppRoutes = () => {
           <Route path="my-expenses" element={<MyExpenses />} />
           {/* Every staff member: ask for a task; heads and coordinators approve here */}
           <Route path="task-requests" element={<TaskRequests />} />
+          {/* Every staff member: own reports; heads and management review here */}
+          <Route path="daily-reports" element={<DailyReports />} />
           <Route path="my-payslips" element={<RouteAccess><MyPayslips /></RouteAccess>} />
           <Route path="employees" element={<RouteAccess><Employees /></RouteAccess>} />
           <Route

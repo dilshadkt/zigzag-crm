@@ -230,6 +230,13 @@ export const SIDE_MENU = [
     routeKey: "task-requests",
   },
   {
+    id: 27,
+    title: "Daily Reports",
+    icon: FiClipboard,
+    path: "/daily-reports",
+    routeKey: "daily-reports",
+  },
+  {
     id: 24,
     title: "Policies",
     icon: FiFileText,

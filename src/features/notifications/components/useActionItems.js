@@ -1,9 +1,10 @@
-import { FiAlertCircle, FiCheckSquare, FiCreditCard, FiFileText } from "react-icons/fi";
+import { FiAlertCircle, FiCheckSquare, FiClipboard, FiCreditCard, FiFileText } from "react-icons/fi";
 import { useAuth } from "../../../hooks/useAuth";
 import { usePermissions } from "../../../hooks/usePermissions";
 import { useExpenseRequests } from "../../accounts/hooks/useAccounts";
 import { accountsGrid } from "../../accounts/permissions";
 import { useReviewRequests } from "../../taskRequests/api";
+import { useWaiting } from "../../dailyReports/api";
 import { useMyPolicies } from "../../hr/hooks/useHr";
 import { useAttention, useCanSeeAttention } from "../../../components/dashboard/attention/api";
 
@@ -13,7 +14,7 @@ const fmtDue = (value) =>
 /**
  * "Needs your action", pinned above the notifications. Built from what is
  * still open (not from notifications, which expire), so it stays until it's
- * done: policies to acknowledge, expense and task requests to decide on, and the dashboard's attention items.
+ * done: policies to acknowledge, expense and task requests to decide on, daily reports, and the dashboard's attention items.
  */
 export const useActionItems = (category = "all") => {
   const { user } = useAuth();
@@ -28,6 +29,8 @@ export const useActionItems = (category = "all") => {
   const { data: requests } = useExpenseRequests({ status: "pending", limit: 1 }, decidesExpenses);
 
   const { data: taskRequests } = useReviewRequests({ status: "pending", page: 1 }, isStaff);
+
+  const { data: reports } = useWaiting(isStaff);
 
   const items = [];
   if (category === "all" || category === "hr") {
@@ -63,6 +66,18 @@ export const useActionItems = (category = "all") => {
       sub: "Staff waiting for an answer",
       to: "/task-requests?view=review",
     });
+  }
+  if (reports && (category === "all" || category === "tasks")) {
+    const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
+    [
+      reports.clarify && { key: "clarify", title: "Answer a question about your report", sub: "Your department head is waiting", to: `/daily-reports?id=${reports.clarify}` },
+      reports.toSend && { key: "send", title: reports.toSend === reports.today ? "Send today's report" : "Send your last daily report", sub: "It is filled in already", to: `/daily-reports?write=${reports.toSend}` },
+      reports.actions > 0 && { key: "actions", title: `${many(reports.actions, "thing", "things")} to do from daily reports`, sub: "Asked by a department head or management", to: "/daily-reports?view=actions" },
+      reports.escalated > 0 && { key: "escalated", title: `${many(reports.escalated, "report needs", "reports need")} your decision`, sub: "Passed up by a department head", to: "/daily-reports?view=open&state=escalated" },
+      reports.toReview > 0 && { key: "review", title: `${many(reports.toReview, "daily report", "daily reports")} to review`, sub: "Sent by your team", to: "/daily-reports?view=team" },
+    ]
+      .filter(Boolean)
+      .forEach((item) => items.push({ icon: FiClipboard, urgent: false, ...item, key: `report-${item.key}` }));
   }
   const attentionTotal = attention?.total || 0;
   if (category === "all" && attentionTotal > 0) {

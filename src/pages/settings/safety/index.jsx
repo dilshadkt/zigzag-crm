@@ -118,6 +118,13 @@ const PERMISSION_CATEGORIES = {
       { key: "schedule", label: "Schedule Meetings", description: "Can schedule meetings, add a Google Meet link, and report who attended" },
     ],
   },
+  dailyReports: {
+    label: "Daily Reports",
+    icon: <FiFileText />,
+    permissions: [
+      { key: "manage", label: "Management", description: "Can see and answer the daily reports of every department, and gets what department heads pass up. Heads do not need this for their own department" },
+    ],
+  },
   attendance: {
     label: "Attendance Management",
     icon: <FiClock />,
@@ -271,6 +278,7 @@ const MODULES = [
   { id: "timer", type: "route", label: "Timer", path: "/timer", icon: <FiClock />, desc: "Timer page: task time logging.", permissionKey: null },
   { id: "policies", type: "system", label: "Policies", path: "/policies", icon: <FiFileText />, desc: "Policies page: the HR policies and notices meant for this person, to read and acknowledge. Always visible to staff. HR manages them under HR › Policies.", permissionKey: null },
   { id: "task-requests", type: "system", label: "Task Requests", path: "/task-requests", icon: <FiCheckSquare />, desc: "Task Requests page: ask for a task for work nobody assigned yet. Always visible to staff. Requests are decided by roles with both Tasks › Create and Assign, the client's reporters and manager, and department heads.", permissionKey: null },
+  { id: "daily-reports", type: "system", label: "Daily Reports", path: "/daily-reports", icon: <FiFileText />, desc: "Daily Reports page: each person's report after clocking out. Always visible to staff. Department heads answer the reports of their own department.", permissionKey: "dailyReports" },
   { id: "my-expenses", type: "system", label: "My Expenses", path: "/my-expenses", icon: <FiCreditCard />, desc: "My Expenses page: ask for an expense (transport, shoot, food...) to be paid, and follow one's own requests. Always visible to staff. Requests are decided by roles with Accounts › Expenses › Edit.", permissionKey: null },
   { id: "support", type: "system", label: "Support", path: "/support", icon: <FiLifeBuoy />, desc: "Support page (the Support button in the sidebar). Always visible: everyone can report CRM bugs, request features, vote and reply. The option below makes this role part of the support team.", permissionKey: "support" },
   { id: "settings", type: "system", label: "Settings", path: "/settings", icon: <FiSettings />, desc: "Settings page. Always visible; the options below control which settings sections the person can open.", permissionKey: "settings" },
@@ -308,6 +316,7 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
         vacations: {},
         meetings: {},
         attendance: {},
+        dailyReports: {},
         leads: {},
         tickets: {},
         support: {},

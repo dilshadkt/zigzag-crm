@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import Sidebar from "../../components/sidebar";
 import { Outlet } from "react-router-dom";
 import DashboardHeader from "../../components/header";
@@ -10,11 +10,22 @@ import GlobalCreateFab from "../../components/shared/GlobalCreateFab";
 import PageSuspense from "../../components/shared/PageSuspense";
 import Dialer from "../../features/dialer/Dialer";
 import { SupportReporterProvider } from "../../features/support/ReporterContext";
+import { OPEN_REPORT_EVENT } from "../../features/dailyReports/openReport";
+
+const ReportForm = lazy(() => import("../../features/dailyReports/ReportForm"));
 
 const DashboardLayout = () => {
   const { user } = useAuth();
   const attendance = useAttendanceManager();
   const [isAttendanceDismissed, setIsAttendanceDismissed] = useState(false);
+
+  // The daily report opens right after clocking out. The clock-in screen waits for it to close.
+  const [reportDay, setReportDay] = useState(null);
+  useEffect(() => {
+    const open = (event) => setReportDay(event.detail);
+    window.addEventListener(OPEN_REPORT_EVENT, open);
+    return () => window.removeEventListener(OPEN_REPORT_EVENT, open);
+  }, []);
 
   const isCompanyAdmin = user?.role === "company-admin";
   const isClient = user?.role === "client";
@@ -38,7 +49,7 @@ const DashboardLayout = () => {
       </section>
 
       {/* Global Mandatory Attendance Overlay */}
-      {!showContent && !attendance.statusLoading && !isAttendanceDismissed && (
+      {!showContent && !attendance.statusLoading && !isAttendanceDismissed && !reportDay && (
         <div className="fixed inset-0 z-[9999] flexCenter px-4 bg-black/40 backdrop-blur-[3px]">
           <AttendanceModal
             isOpen={true}
@@ -68,6 +79,12 @@ const DashboardLayout = () => {
             </p>
           </div>
         </div>
+      )}
+
+      {reportDay && (
+        <Suspense fallback={null}>
+          <ReportForm day={reportDay} onClose={() => setReportDay(null)} />
+        </Suspense>
       )}
 
       {/* Global Real-time Nudges */}

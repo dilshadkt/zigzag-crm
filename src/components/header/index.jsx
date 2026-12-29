@@ -36,6 +36,7 @@ import {
   usePendingOvertimeRequests,
 } from "../../features/attendance/hooks/useAttendanceMutations";
 import { signOutOfApp } from "../../pwa/closeGuard";
+import { openTodaysReport } from "../../features/dailyReports/openReport";
 
 const DashboardHeader = () => {
   // State management
@@ -277,8 +278,8 @@ const DashboardHeader = () => {
       return true;
     }
 
-    // HR policies and notices, asking for an expense to be paid or for a task: every staff member
-    if (["policies", "my-expenses", "task-requests"].includes(item.routeKey)) {
+    // HR policies and notices, asking for an expense to be paid or for a task, daily reports: every staff member
+    if (["policies", "my-expenses", "task-requests", "daily-reports"].includes(item.routeKey)) {
       return user?.role !== "client";
     }
 
@@ -397,6 +398,7 @@ const DashboardHeader = () => {
       const workDescription = "Completed daily tasks";
 
       const result = await handleClockOut(location, workDescription);
+      if (result?.success && user?.role === "employee") openTodaysReport();
       return result;
     } catch (error) {
       console.error("Failed to end shift:", error);
