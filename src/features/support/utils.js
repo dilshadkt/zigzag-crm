@@ -2,7 +2,7 @@
 // guess the part from the page the person was on before opening Support.
 export const MODULES = [
   { value: "dashboard", label: "Dashboards", paths: ["/company-dashboard", "/department-dashboard", "/employee-dashboard", "/hr-dashboard", "/lead-dashboard", "/reporter-dashboard", "/cost-dashboard", "/digital-dashboard", "/leaderboard"] },
-  { value: "tasks", label: "Tasks & board", paths: ["/my-tasks", "/company-tasks", "/tasks", "/today-tasks", "/my-subtasks", "/board", "/task-on-review", "/task-on-publish", "/workload", "/timer"] },
+  { value: "tasks", label: "Tasks & board", paths: ["/my-tasks", "/company-tasks", "/tasks", "/today-tasks", "/my-subtasks", "/board", "/task-on-review", "/task-on-publish", "/workload", "/timer", "/task-requests"] },
   { value: "clients", label: "Clients & projects", paths: ["/projects", "/my-projects", "/client-review", "/project-analytics"] },
   { value: "leads", label: "Leads & calls", paths: ["/leads", "/my-calls"] },
   { value: "campaigns", label: "Campaigns", paths: ["/campaigns"] },

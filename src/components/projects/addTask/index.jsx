@@ -8,6 +8,7 @@ import DatePicker from "../../shared/Field/date";
 import Input from "../../shared/Field/input";
 import CategoryPicker from "../../shared/Field/categoryPicker";
 import CoveredTasksPicker from "./CoveredTasksPicker";
+import SimilarTasksHint from "../../../features/taskRequests/SimilarTasksHint";
 import CategoryFieldInputs from "../../shared/CategoryFieldInputs";
 import {
   getFieldsForCategoryId,
@@ -2213,6 +2214,14 @@ const AddTask = ({
                   value={values}
                   disabled={!isFormEnabled && !isOtherProjectSelected}
                 />
+                {isOpen && !isEdit && (
+                  <SimilarTasksHint
+                    title={values.title}
+                    project={bankProjectId}
+                    taskCategory={values.taskCategory}
+                    month={activeMonth}
+                  />
+                )}
               </div>
 
               <div>

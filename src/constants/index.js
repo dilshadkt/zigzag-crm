@@ -31,6 +31,7 @@ import {
   FiGlobe,
   FiUserPlus,
   FiFileText,
+  FiCheckSquare,
 } from "react-icons/fi";
 import { MdOutlineLeaderboard, MdPayments } from "react-icons/md";
 
@@ -220,6 +221,13 @@ export const SIDE_MENU = [
     icon: FiGlobe,
     path: "/website",
     routeKey: "website",
+  },
+  {
+    id: 26,
+    title: "Task Requests",
+    icon: FiCheckSquare,
+    path: "/task-requests",
+    routeKey: "task-requests",
   },
   {
     id: 24,

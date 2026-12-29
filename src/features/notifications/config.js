@@ -38,6 +38,8 @@ export const TYPE_META = {
   shoot_pending: { icon: FiVideo, tone: "bg-red-100 text-red-600", label: "Shoot alert", plural: "shoot alerts" },
   comment: { icon: FiMessageCircle, tone: "bg-indigo-100 text-indigo-600", label: "Comment", plural: "comments" },
   schedule_changed: { icon: FiCalendar, tone: "bg-indigo-100 text-indigo-600", label: "Schedule change", plural: "schedule changes" },
+  task_request: { icon: FiCheckSquare, tone: "bg-amber-100 text-amber-600", label: "Task request", plural: "task requests" },
+  task_request_reviewed: { icon: FiCheckSquare, tone: "bg-green-100 text-green-600", label: "Task request", plural: "task request replies" },
   message: { icon: FiMessageSquare, tone: "bg-green-100 text-green-600", label: "Message", plural: "messages" },
   meeting: { icon: FiVideo, tone: "bg-blue-100 text-blue-600", label: "Meeting", plural: "meetings" },
   project_update: { icon: FiFolder, tone: "bg-yellow-100 text-yellow-600", label: "Project update", plural: "project updates" },

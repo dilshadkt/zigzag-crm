@@ -54,6 +54,10 @@ export function destinationOf(notification, { scheduleLink = "/calender" } = {})
       return data.link || "/accounts/expenses?view=requests";
     case "expense_reviewed":
       return data.link || "/my-expenses";
+    case "task_request":
+      return data.link || "/task-requests?view=review";
+    case "task_request_reviewed":
+      return data.link || "/task-requests";
     case "proposal_response":
       return data.link || null;
     default:

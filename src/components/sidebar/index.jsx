@@ -25,7 +25,7 @@ import logo from "../../assets/icons/logo.svg";
 
 const ALWAYS_ACCESSIBLE_ROUTES = ["dashboard", "board", "settings", "tickets"];
 // Staff only (clients never see these)
-const STAFF_ROUTES = ["policies", "my-expenses"];
+const STAFF_ROUTES = ["policies", "my-expenses", "task-requests"];
 
 const Sidebar = () => {
   const { user, companyId } = useAuth();
