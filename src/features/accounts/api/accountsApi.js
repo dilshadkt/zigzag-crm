@@ -155,6 +155,8 @@ export const accountsApi = {
   createAdvance: (data) => post("/payroll/advances", data),
   updateAdvance: (id, data) => put(`/payroll/advances/${id}`, data),
   deleteAdvance: (id) => del(`/payroll/advances/${id}`),
+  salaryAllocations: (month) => get("/payroll/allocations", { month }),
+  saveSalaryAllocations: (data) => put("/payroll/allocations", data),
 
   // Employee expense requests: one's own, then what Accounts decides on
   myExpenseRequests: (params) => get("/my-expense-requests", params),
@@ -176,7 +178,14 @@ export const accountsApi = {
   gst: (params) => get("/reports/gst", params),
   payrollReport: (params) => get("/reports/payroll", params),
   expenseReport: (params) => get("/reports/expenses", params),
-  profitability: (params) => get("/reports/profitability", params),
+  clientProfit: (params) => get("/reports/client-profit", params),
+  directShared: (params) => get("/reports/direct-shared", params),
+  costMonth: (month) => get(`/reports/cost-allocation/${month}`),
+  saveCostRules: (month, data) => put(`/reports/cost-allocation/${month}/rules`, data),
+  setCostCheck: (month, data) => post(`/reports/cost-allocation/${month}/checks`, data),
+  approveCostMonth: (month, fingerprint) => post(`/reports/cost-allocation/${month}/approve`, { fingerprint }),
+  reopenCostMonth: (month, reason) => post(`/reports/cost-allocation/${month}/reopen`, { reason }),
+  costApproval: (month, id) => get(`/reports/cost-allocation/${month}/approvals/${id}`),
   // book: "cash" or "bank"
   cashBook: (book, params) => get(`/reports/${book}`, params),
 };

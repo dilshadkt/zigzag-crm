@@ -227,7 +227,7 @@ const StaffDetail = ({ staffId }) => {
                 {DIVISIONS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
               </select>
             </Field>
-            <p className="text-[11px] text-slate-400 pb-3">The department decides where their salary counts in reports.</p>
+            <p className="text-[11px] text-slate-400 pb-3">The department decides where their salary counts in reports, unless a share is set in Payroll › Salary allocation.</p>
           </>
         ) : <DivisionBadge value={staff.division} />}
       </div>

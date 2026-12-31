@@ -268,7 +268,19 @@ export const useReceivables = (params) => useRead("receivables", accountsApi.rec
 export const useGst = (params) => useRead("gst", accountsApi.gst, params, { placeholderData: (prev) => prev });
 export const usePayrollReport = (params) => useRead("payroll-report", accountsApi.payrollReport, params, { placeholderData: (prev) => prev });
 export const useExpenseReport = (params) => useRead("expense-report", accountsApi.expenseReport, params, { placeholderData: (prev) => prev });
-export const useProfitability = (params) => useRead("profitability", accountsApi.profitability, params, { placeholderData: (prev) => prev });
+export const useClientProfit = (params) => useRead("client-profit", accountsApi.clientProfit, params, { placeholderData: (prev) => prev });
+export const useDirectShared = (params) => useRead("direct-shared", accountsApi.directShared, params, { placeholderData: (prev) => prev });
+
+// Cost allocation: recorded time comes from outside Accounts, so a month reloads each time it is opened
+export const useCostMonth = (month) => useRead("cost-month", accountsApi.costMonth, month, { enabled: !!month, refetchOnMount: "always" });
+export const useCostApproval = (month, id) =>
+  useRead("cost-approval", () => accountsApi.costApproval(month, id), { month, id }, { enabled: !!id });
+export const useSaveCostRules = () => useWrite(({ month, data }) => accountsApi.saveCostRules(month, data), { success: "Rules saved" });
+export const useSetCostCheck = () => useWrite(({ month, data }) => accountsApi.setCostCheck(month, data));
+export const useApproveCostMonth = () => useWrite(({ month, fingerprint }) => accountsApi.approveCostMonth(month, fingerprint), { success: "Month approved" });
+export const useReopenCostMonth = () => useWrite(({ month, reason }) => accountsApi.reopenCostMonth(month, reason), { success: "Month reopened" });
+export const useSalaryAllocations = (month) => useRead("salary-allocations", accountsApi.salaryAllocations, month, { enabled: !!month });
+export const useSaveSalaryAllocations = () => useWrite(accountsApi.saveSalaryAllocations, { success: "Salary allocation saved" });
 // Course fees are recorded outside Accounts, so these reload each time they are opened
 export const useCashBook = (book, params) =>
   useRead(`${book}-report`, (p) => accountsApi.cashBook(book, p), params, { placeholderData: (prev) => prev, refetchOnMount: "always" });
