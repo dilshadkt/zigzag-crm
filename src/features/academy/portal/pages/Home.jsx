@@ -5,6 +5,7 @@ import { FiAward, FiCalendar, FiCheckCircle, FiChevronRight, FiClipboard, FiCred
 import { usePortal } from "../portalContext";
 import { studentApi } from "../studentClient";
 import { Bar, NoEnrollment, PageTitle, Panel, PanelLink, Pill, StatTile } from "../ui";
+import UpcomingClasses from "../UpcomingClasses";
 import { TASK_STATUS, isOpenTask, statusOf } from "../taskStatus";
 import { ATTENDANCE_STATUS, CLASS_DAYS, ENROLLMENT_STATUS, fmtDay, fmtMoney, fmtPercent, dayKey, todayKey } from "../../utils";
 
@@ -161,6 +162,8 @@ const Home = () => {
               </div>
             )}
           </Panel>
+
+          <UpcomingClasses batchId={e.batch?._id} />
 
           <Panel title="Tasks to do" action={<PanelLink to="/student/tasks">All tasks</PanelLink>}>
             {tasksQuery.isLoading ? (

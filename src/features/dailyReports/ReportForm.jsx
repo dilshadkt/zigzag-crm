@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { FiExternalLink, FiPlus, FiX } from "react-icons/fi";
-import { Drawer, ErrorState, Field, Spinner, btnGhost, btnPrimary, btnSmall, inputCls } from "../accounts/components/ui";
-import SimilarTasksHint from "../taskRequests/SimilarTasksHint";
-import { useRequestOptions } from "../taskRequests/api";
+import { FiExternalLink, FiPlus } from "react-icons/fi";
+import { Drawer, ErrorState, Field, Spinner, StatusBadge, btnGhost, btnPrimary, btnSmall, inputCls } from "../accounts/components/ui";
+import Activity from "./Activity";
+import OtherWorkForm from "./otherWork/OtherWorkForm";
+import { useMyOtherWork } from "./otherWork/api";
+import { OTHER_STATUS, categoryText, place } from "./otherWork/utils";
 import { useMyDay, useSendReport } from "./api";
 import { KIND_TEXT, REPEAT_DAYS, clock, count, dayText, dueText, fullDay, minutesText, taskPath } from "./utils";
 
@@ -29,10 +31,10 @@ const TaskLine = ({ item, extra }) => (
 /** The day's report, already filled in from tasks and attendance. `day`: which day, null when closed. */
 const ReportForm = ({ day, onClose }) => {
   const { data, isLoading, isError, error, refetch } = useMyDay(day);
-  const { data: options } = useRequestOptions(Boolean(day));
+  const { data: myOther } = useMyOtherWork(1, Boolean(day));
   const send = useSendReport();
   const [items, setItems] = useState({});
-  const [extras, setExtras] = useState([]);
+  const [adding, setAdding] = useState(false);
   const [note, setNote] = useState("");
   const [changeNote, setChangeNote] = useState("");
 
@@ -40,7 +42,7 @@ const ReportForm = ({ day, onClose }) => {
   useEffect(() => {
     if (!version) return;
     setItems(Object.fromEntries(data.snapshot.items.filter((i) => i.needsAnswer).map((i) => [i.subTask, { reason: i.reason, cause: i.cause, nextStep: i.nextStep, support: i.support, hours: hoursOf(i.remainingMinutes) }])));
-    setExtras((data.report?.extras || []).map((e) => ({ text: e.text, link: e.link || "", project: e.project || "", hours: hoursOf(e.minutes) })));
+    setAdding(false);
     setNote(data.report?.note || "");
     setChangeNote("");
     // Only a newly read day replaces what was typed
@@ -48,7 +50,6 @@ const ReportForm = ({ day, onClose }) => {
   }, [version]);
 
   const setItem = (id, patch) => setItems((all) => ({ ...all, [id]: { ...all[id], ...patch } }));
-  const setExtra = (index, patch) => setExtras((all) => all.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
   const snapshot = data?.snapshot;
   const open = snapshot?.items.filter((i) => i.needsAnswer && items[i.subTask]) || [];
@@ -56,6 +57,10 @@ const ReportForm = ({ day, onClose }) => {
   const other = snapshot?.items.filter((i) => i.group !== "done" && !i.needsAnswer) || [];
   const noReason = open.find((i) => !items[i.subTask].reason.trim());
   const attendance = snapshot?.attendance;
+  // Read apart from the day, so adding some does not reset what is typed here
+  const otherWork = (myOther?.rows || data?.otherWork || []).filter((w) => w.day === data?.day && w.status !== "withdrawn");
+  // Lines typed into a report before other work had its own approval stay in it
+  const earlierExtras = (data?.report?.extras || []).map((e) => ({ text: e.text, link: e.link || "", project: e.project || "", minutes: e.minutes }));
 
   const submit = () =>
     send
@@ -68,14 +73,15 @@ const ReportForm = ({ day, onClose }) => {
           const { hours, ...row } = items[i.subTask];
           return { subTask: i.subTask, ...row, remainingMinutes: toMinutes(hours) };
         }),
-        extras: extras.filter((e) => e.text.trim()).map(({ hours, ...e }) => ({ ...e, minutes: toMinutes(hours) })),
+        extras: earlierExtras,
       })
       .then(onClose)
       .catch(() => {});
 
   return (
+    <>
     <Drawer
-      isOpen={Boolean(day)}
+      isOpen={Boolean(day) && !adding}
       onClose={onClose}
       title="Daily report"
       subtitle={day ? fullDay(day) : ""}
@@ -172,29 +178,22 @@ const ReportForm = ({ day, onClose }) => {
             </section>
           )}
 
+          <Activity activity={snapshot.activity} />
+
           <section>
             <h4 className="text-sm font-bold text-slate-800">Other work</h4>
-            <p className="text-xs text-slate-500">Only work that is not in your tasks: visits, calls, meetings, helping someone.</p>
-            <ul className="mt-2 space-y-3">
-              {extras.map((row, index) => (
-                <li key={index} className="rounded-xl border border-slate-200 p-3 space-y-2" data-testid="extra">
-                  <div className="flex items-start gap-2">
-                    <input className={inputCls} aria-label="What you did" placeholder="What you did" maxLength={500} value={row.text} onChange={(e) => setExtra(index, { text: e.target.value })} />
-                    <button type="button" className={btnSmall} aria-label="Remove" onClick={() => setExtras((all) => all.filter((_, i) => i !== index))}><FiX /></button>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px_1fr] gap-2">
-                    <select className={inputCls} aria-label="Client" value={row.project} onChange={(e) => setExtra(index, { project: e.target.value })}>
-                      <option value="">No client</option>
-                      {options?.projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
-                    </select>
-                    <input type="number" min="0" max="24" step="any" className={inputCls} aria-label="Hours" placeholder="Hours" value={row.hours} onChange={(e) => setExtra(index, { hours: e.target.value })} />
-                    <input className={inputCls} aria-label="Link" placeholder="Link, if any" maxLength={1000} value={row.link} onChange={(e) => setExtra(index, { link: e.target.value })} />
-                  </div>
-                  <SimilarTasksHint title={row.text} project={row.project} month={data.day.slice(0, 7)} />
-                </li>
-              ))}
-            </ul>
-            <button type="button" className={`${btnSmall} mt-2`} onClick={() => setExtras((all) => [...all, { text: "", link: "", project: "", hours: "" }])}><FiPlus /> Add other work</button>
+            <p className="text-xs text-slate-500">Work that is not in your tasks or in the list above: visits, room setup, helping someone. After your head approves it, you get the points for this day.</p>
+            {otherWork.length > 0 && (
+              <ul className="mt-1 divide-y divide-slate-100">
+                {otherWork.map((w) => (
+                  <li key={w._id} className="flex items-start justify-between gap-2 py-1.5 text-sm text-slate-700" data-testid="other-work">
+                    <span className="min-w-0 break-words">{w.title}<span className="block text-[11px] text-slate-500">{[place(w), categoryText(w), minutesText(w.approvedMinutes ?? w.minutes)].join(" · ")}</span></span>
+                    <StatusBadge status={w.status} map={OTHER_STATUS} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button type="button" className={`${btnSmall} mt-2`} onClick={() => setAdding(true)}><FiPlus /> Add other work</button>
           </section>
 
           <Field label="Note for your department head"><textarea className={inputCls} rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
@@ -202,6 +201,8 @@ const ReportForm = ({ day, onClose }) => {
         </div>
       ) : null}
     </Drawer>
+    <OtherWorkForm day={day && adding ? data?.day : null} onClose={() => setAdding(false)} />
+    </>
   );
 };
 

@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { FiExternalLink } from "react-icons/fi";
 import { Drawer, ErrorState, Field, Spinner, StatusBadge, btnGhost, btnPrimary, inputCls } from "../accounts/components/ui";
+import Activity from "./Activity";
 import DecideForm from "./DecideForm";
+import { OtherWorkRow } from "./otherWork/OtherWork";
 import { useAcknowledge, useAnswer, useCloseAction, useMarkReviewed, useReport } from "./api";
 import { KIND_TEXT, LOG_TEXT, REPEAT_DAYS, REPORT_STATUS, ROW_STATE, addDays, clock, count, dayText, dueText, fullDay, idOf, minutesText, stamp, taskPath } from "./utils";
 
-const HISTORY = { sent: "Sent", corrected: "Corrected", acknowledged: "Received", reviewed: "Reviewed" };
+const HISTORY = { other_work: "Other work approved", sent: "Sent", corrected: "Corrected", acknowledged: "Received", reviewed: "Reviewed" };
 
 /** One text box with an optional link: answering a question, or closing an action. */
 const ReplyBox = ({ label, button, busy, onSend }) => {
@@ -98,6 +100,7 @@ const Version = ({ version, employee }) => {
           </ul>
         </div>
       )}
+      <Activity activity={version.snapshot.activity} />
       {version.extras.length > 0 && (
         <div>
           <h4 className="text-sm font-bold text-slate-800">Other work</h4>
@@ -119,7 +122,7 @@ const Version = ({ version, employee }) => {
 };
 
 /** One report: the employee's day, and each decision about unfinished work. */
-const ReportDrawer = ({ id, onClose, onCorrect }) => {
+const ReportDrawer = ({ id, onClose, onCorrect, onOtherWork }) => {
   const { data, isLoading, isError, error, refetch } = useReport(id);
   const acknowledge = useAcknowledge();
   const review = useMarkReviewed();
@@ -176,6 +179,12 @@ const ReportDrawer = ({ id, onClose, onCorrect }) => {
             </section>
           )}
           {latest && <Version version={latest} employee={idOf(report.employee)} />}
+          {data.otherWork?.length > 0 && (
+            <section>
+              <h4 className="text-sm font-bold text-slate-800 mb-2">Other work of this day</h4>
+              <ul className="space-y-2">{data.otherWork.map((w) => <OtherWorkRow key={w._id} work={w} onOpen={onOtherWork} />)}</ul>
+            </section>
+          )}
           {reviewing && <Field label={`Remark for ${report.employeeName}`}><textarea className={inputCls} rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} /></Field>}
           {versions.length > 1 && (
             <section className="space-y-2">

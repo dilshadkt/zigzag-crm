@@ -38,6 +38,8 @@ const LEAVE_LABELS = {
   sick_leave: "Sick leave",
   remote_work: "Work remotely",
   unpaid_leave: "Unpaid leave",
+  on_duty: "On duty",
+  comp_off: "Comp-off",
 };
 
 const Vacations = () => {
@@ -181,6 +183,10 @@ const Vacations = () => {
       return ["#15C0E6", isApproved, isModifiedOut, isHalfDay, halfDayType];
     } else if (vacationOnDate.type === "unpaid_leave") {
       return ["#64748B", isApproved, isModifiedOut, isHalfDay, halfDayType];
+    } else if (vacationOnDate.type === "on_duty") {
+      return ["#F59E0B", isApproved, isModifiedOut, isHalfDay, halfDayType];
+    } else if (vacationOnDate.type === "comp_off") {
+      return ["#14B8A6", isApproved, isModifiedOut, isHalfDay, halfDayType];
     }
 
     return ["#F4F9FD", true, false, false, null];
@@ -204,6 +210,9 @@ const Vacations = () => {
           vacation: myVacationsData?.summary?.vacation || 0,
           sick_leave: myVacationsData?.summary?.sick_leave || 0,
           remote_work: myVacationsData?.summary?.remote_work || 0,
+          unpaid_leave: myVacationsData?.summary?.unpaid_leave || 0,
+          on_duty: myVacationsData?.summary?.on_duty || 0,
+          comp_off: myVacationsData?.summary?.comp_off || 0,
         },
         vacationRequests: (myVacationsData?.vacations || []).map(v => ({
           ...v,
@@ -479,7 +488,7 @@ const Vacations = () => {
                     </button>
                   </div>
                 )}
-                <div className="w-full grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="w-full grid grid-cols-2 lg:grid-cols-6 gap-4">
                   <div className="flex flex-col gap-y-1">
                     <span className="text-sm text-[#7D8592] font-medium">
                       Sick Leave
@@ -521,6 +530,28 @@ const Vacations = () => {
                       <div className="w-[10px] h-[10px] rounded-full bg-slate-500"></div>
                       <span>Approved</span>
                       <div className="w-[10px] ml-5 h-[10px] rounded-full border-2 border-slate-500 bg-slate-500/50"></div>
+                      <span>Pending</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-y-1">
+                    <span className="text-sm text-[#7D8592] font-medium">
+                      On Duty
+                    </span>
+                    <div className="flexStart gap-x-2">
+                      <div className="w-[10px] h-[10px] rounded-full bg-amber-500"></div>
+                      <span>Approved</span>
+                      <div className="w-[10px] ml-5 h-[10px] rounded-full border-2 border-amber-500 bg-amber-500/50"></div>
+                      <span>Pending</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-y-1">
+                    <span className="text-sm text-[#7D8592] font-medium">
+                      Comp-Off
+                    </span>
+                    <div className="flexStart gap-x-2">
+                      <div className="w-[10px] h-[10px] rounded-full bg-teal-500"></div>
+                      <span>Approved</span>
+                      <div className="w-[10px] ml-5 h-[10px] rounded-full border-2 border-teal-500 bg-teal-500/50"></div>
                       <span>Pending</span>
                     </div>
                   </div>
@@ -582,7 +613,7 @@ const Vacations = () => {
           )}
           {canCreateVacationRequest && currentUserOnProbation && (
             <div className="hidden md:block px-4 py-2 rounded-2xl bg-amber-50 border border-amber-100 text-[11px] font-semibold text-amber-700">
-              Probation: unpaid leave only
+              Probation: unpaid leave, on duty or comp-off
             </div>
           )}
         </div>

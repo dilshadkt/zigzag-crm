@@ -10,6 +10,7 @@ import {
   FiEdit2,
   FiInfo,
 } from "react-icons/fi";
+import { getRemoteQuota } from "../../../utils/leaveEntitlement";
 
 const DEFAULT_LEAVE_TYPES = [
   {
@@ -41,13 +42,31 @@ const DEFAULT_LEAVE_TYPES = [
   },
 ];
 
+// Remote work was not a policy entry before: its quota followed Unpaid Leave.
+// The card starts from that figure, so saving changes nothing until it is edited.
+const withRemoteWork = (policy) => {
+  if (policy.some((type) => type.id === "remote")) return policy;
+  return [
+    ...policy,
+    {
+      id: "remote",
+      name: "Remote Work",
+      yearlyQuota: getRemoteQuota(policy),
+      distribution: "none",
+      description: "Working days from home, never salary deduction",
+      icon: "🏠",
+      color: "bg-violet-50 text-violet-600 border-violet-100",
+    },
+  ];
+};
+
 const LeavePolicySection = ({ policy, isLoading, error, onSave, isSaving }) => {
-  const [localPolicy, setLocalPolicy] = useState(DEFAULT_LEAVE_TYPES);
+  const [localPolicy, setLocalPolicy] = useState(() => withRemoteWork(DEFAULT_LEAVE_TYPES));
   const [isDirty, setIsDirty] = useState(false);
 
   useEffect(() => {
     if (policy && policy.length > 0) {
-      setLocalPolicy(policy);
+      setLocalPolicy(withRemoteWork(policy));
     }
   }, [policy]);
 
@@ -84,7 +103,7 @@ const LeavePolicySection = ({ policy, isLoading, error, onSave, isSaving }) => {
   return (
     <div className="flex flex-col gap-4">
       {/* ── Leave Policy Cards ── */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {localPolicy.map((type) => (
           <div
             key={type.id}
@@ -117,6 +136,13 @@ const LeavePolicySection = ({ policy, isLoading, error, onSave, isSaving }) => {
                     Days/Year
                   </div>
                 </div>
+                {(type.id === "unpaid" || type.id === "remote") && (
+                  <p className="mt-1.5 text-[10px] font-medium text-gray-400">
+                    {type.id === "unpaid"
+                      ? "0 means no limit."
+                      : "0 means no remote days. A limit set on an employee's own profile is used instead."}
+                  </p>
+                )}
               </div>
 
               {/* Distribution */}
@@ -160,7 +186,7 @@ const LeavePolicySection = ({ policy, isLoading, error, onSave, isSaving }) => {
           </div>
           <div>
             <h5 className="text-[13px] font-bold text-gray-800">Policy Summary</h5>
-            <p className="text-[11px] text-gray-400">Total yearly leave allowance: {localPolicy.reduce((acc, curr) => acc + (curr.yearlyQuota || 0), 0)} days</p>
+            <p className="text-[11px] text-gray-400">Total yearly leave allowance: {localPolicy.filter((t) => t.id !== "remote").reduce((acc, curr) => acc + (curr.yearlyQuota || 0), 0)} days</p>
           </div>
           {isDirty && (
             <span className="ml-2 text-[10px] font-bold text-amber-600 bg-amber-50 border border-amber-100 px-2 py-0.5 rounded-md uppercase tracking-tight">

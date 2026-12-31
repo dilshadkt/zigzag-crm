@@ -12,6 +12,8 @@ import { IoIosArrowBack, IoIosArrowForward } from "react-icons/io";
 import { useGetMyVacations, useGetLeavePolicy } from "../../../api/hooks";
 import { useAuth } from "../../../hooks/useAuth";
 import { useGetEmployeeVacations } from "../hooks/useVacations";
+import WorkedDayField from "./WorkedDay";
+import { compOffProblem } from "../../../utils/compOff";
 import { findLeaveConflict, describeLeaveConflict } from "../../../utils/leaveConflicts";
 import {
   getLeaveLimits,
@@ -27,6 +29,8 @@ const LEAVE_TYPES = [
   { key: "sick_leave", label: "sick leave" },
   { key: "remote_work", label: "remote work" },
   { key: "unpaid_leave", label: "unpaid leave" },
+  { key: "on_duty", label: "on duty" },
+  { key: "comp_off", label: "comp-off" },
 ];
 
 // ownerEdit: the requester changing their own pending request (no admin notes)
@@ -37,6 +41,7 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
     endDate: format(new Date(request?.endDate || new Date()), "yyyy-MM-dd"),
     notes: request?.notes || "",
     reason: request?.reason || "",
+    compOffFor: (request?.compOffFor || "").slice(0, 10),
   });
   const [selectionMode, setSelectionMode] = useState("start");
   const [currentMonth, setCurrentMonth] = useState(
@@ -93,6 +98,7 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
       : null;
   const availableLabel = (type) => {
     if (!balancesReady) return "";
+    if (type === "comp_off") return "For a day worked";
     if (limits[type] == null) return "Unlimited";
     const left = Math.max(0, limits[type] - used[type]);
     return `${left} ${left === 1 ? "day" : "days"} left`;
@@ -126,7 +132,11 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
       ? `Sick leave of more than ${SICK_LEAVE_DOCUMENT_AFTER_DAYS} days can be approved only after a medical document is uploaded.`
       : "";
 
-  const blockedMessage = conflictMessage || balanceMessage || medicalMessage;
+  const compOffMessage = isActive
+    ? compOffProblem({ ...edited, compOffFor: formData.compOffFor }, others)
+    : "";
+
+  const blockedMessage = conflictMessage || balanceMessage || medicalMessage || compOffMessage;
 
   // The requester writes the reason. An admin only fills one in when it is missing.
   const hadReason = Boolean(request?.reason?.trim());
@@ -139,6 +149,7 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
       endDate: format(new Date(request?.endDate || new Date()), "yyyy-MM-dd"),
       notes: request?.notes || "",
       reason: request?.reason || "",
+      compOffFor: (request?.compOffFor || "").slice(0, 10),
     });
     setCurrentMonth(new Date(request?.startDate || new Date()));
     setSelectedType(request?.type || "vacation");
@@ -164,6 +175,7 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
         startDate: new Date(formData.startDate).toISOString(),
         endDate: new Date(formData.endDate).toISOString(),
         type: selectedType,
+        ...(selectedType === "comp_off" ? { compOffFor: formData.compOffFor } : {}),
         ...(reasonLocked ? {} : { reason: formData.reason.trim() }),
         // The list does not carry existing notes, so only send them when edited
         ...(ownerEdit || formData.notes === (request?.notes || "") ? {} : { notes: formData.notes }),
@@ -202,7 +214,8 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
         startDate: format(date, "yyyy-MM-dd"),
         endDate: format(date, "yyyy-MM-dd"),
       }));
-      setSelectionMode("end");
+      // One comp-off is one day
+      if (selectedType !== "comp_off") setSelectionMode("end");
     } else {
       const startDate = parseISO(formData.startDate);
       if (isBefore(date, startDate)) {
@@ -346,7 +359,10 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
                         key={key}
                         type="button"
                         disabled={unavailable}
-                        onClick={() => setSelectedType(key)}
+                        onClick={() => {
+                          setSelectedType(key);
+                          if (key === "comp_off") setSelectionMode("start");
+                        }}
                         className={`py-2 px-3 rounded-xl text-[10px] font-bold transition-all capitalize flex items-center justify-between gap-2
                           ${selectedType === key
                             ? "bg-indigo-600 text-white shadow-lg shadow-indigo-100"
@@ -362,6 +378,15 @@ const ModifyDatesModal = ({ isOpen, onClose, request, onSave, ownerEdit = false,
                   })}
                 </div>
               </div>
+
+              {selectedType === "comp_off" && (
+                <WorkedDayField
+                  value={formData.compOffFor}
+                  onChange={(compOffFor) => setFormData((prev) => ({ ...prev, compOffFor }))}
+                  employeeId={ownerEdit ? null : employeeId}
+                  excludeId={requestId}
+                />
+              )}
 
               <div>
                 <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 ml-1">

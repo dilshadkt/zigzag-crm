@@ -8,6 +8,8 @@ const TYPE_LABELS = {
   sick_leave: "sick leave",
   remote_work: "remote work",
   unpaid_leave: "unpaid leave",
+  on_duty: "on duty",
+  comp_off: "comp-off",
 };
 
 // "yyyy-MM-dd" form values are used as they are; stored ISO timestamps are read

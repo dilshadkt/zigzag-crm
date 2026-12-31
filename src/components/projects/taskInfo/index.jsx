@@ -8,6 +8,7 @@ import {
   useUpdateTaskById,
 } from "../../../api/hooks";
 import TimeTrackingCard from "./TimeTrackingCard";
+import ComplexityField from "../../../features/kpi/ComplexityField";
 import { toast } from "react-hot-toast";
 import Modal from "../../shared/modal";
 import { formatDate, getMonthKey, formatMonthKeyShort } from "../../../lib/dateUtils";
@@ -202,6 +203,7 @@ const TaskInfo = ({ taskDetails, onTaskDeleted, computedProgress, teams = [], su
               <span className="text-sm">{taskDetails?.priority}</span>
             </div>
           </div>
+          <ComplexityField taskId={taskDetails?._id} />
         </div>
 
         <div className="rounded-2xl mt-5 p-4 bg-[#F4F9FD] flex flex-col">

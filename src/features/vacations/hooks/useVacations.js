@@ -16,6 +16,7 @@ import {
   undoLeaveCoverApi,
   uploadMedicalDocumentApi,
   rejectMedicalDocumentApi,
+  getWorkedDayApi,
 } from "../api/vacationApi";
 
 export const useGetEmployeeVacations = (employeeId, month, year, options = {}) => {
@@ -76,6 +77,16 @@ function refreshVacationQueries(queryClient) {
     "attention",
   ].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
 }
+
+// What the records say about the day a comp-off is claimed for
+export const useWorkedDay = ({ date, employeeId, excludeId }) =>
+  useQuery({
+    queryKey: ["workedDay", date, employeeId, excludeId],
+    queryFn: () =>
+      getWorkedDayApi({ date, employeeId: employeeId || undefined, excludeId: excludeId || undefined }),
+    enabled: Boolean(date),
+    retry: false,
+  });
 
 export const useUploadMedicalDocument = () => {
   const queryClient = useQueryClient();

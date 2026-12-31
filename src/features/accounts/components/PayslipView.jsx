@@ -41,6 +41,13 @@ const PayslipView = forwardRef(function PayslipView({ payslip, business = {}, fo
       </div>
 
       <div className="kv" style={{ marginTop: 10 }}>
+        {(a.remoteDays > 0 || a.onDutyDays > 0) && (
+          <>
+            <div><b>Remote work days</b>{a.remoteDays || 0}</div>
+            <div><b>On duty days</b>{a.onDutyDays || 0}</div>
+          </>
+        )}
+        {a.compOffDays > 0 && <div><b>Comp-off days (paid)</b>{a.compOffDays}</div>}
         {a.payType === "hourly" ? (
           <>
             <div><b>Hourly rate</b>{fmtMoney(a.hourlyRate, symbol)}</div>

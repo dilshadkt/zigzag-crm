@@ -75,6 +75,13 @@ export const academyApi = {
   facultyWork: (batchId) => get(`/batches/${batchId}/work`),
   createFacultyWork: ({ batchId, ...body }) => post(`/batches/${batchId}/work`, body),
   deleteFacultyWork: (taskId) => del(`/work/${taskId}`),
+  previewBatchPlan: ({ batchId, ...body }) => post(`/batches/${batchId}/plan/preview`, body),
+  createBatchPlan: ({ batchId, ...body }) => post(`/batches/${batchId}/plan`, body),
+  previewReschedule: ({ batchId, ...body }) => post(`/batches/${batchId}/reschedule/preview`, body),
+  saveLesson: ({ taskId, ...body }) => put(`/work/${taskId}/lesson`, body),
+  delivery: () => get("/delivery"),
+  reopenDay: ({ batchId, day }) => del(`/batches/${batchId}/closed-days/${day}`),
+  applyReschedule: ({ batchId, ...body }) => post(`/batches/${batchId}/reschedule`, body),
 
   leaves: (params) => get("/leaves", params),
   createLeave: (body) => post("/leaves", body),

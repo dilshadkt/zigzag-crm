@@ -18,6 +18,8 @@ export const PERSON_STATE = {
   missing: { label: "Not sent", cls: "bg-red-50 text-red-700" },
   working: { label: "Still working", cls: "bg-blue-50 text-blue-700" },
   leave: { label: "On leave", cls: "bg-slate-100 text-slate-600" },
+  on_duty: { label: "On duty", cls: "bg-amber-50 text-amber-700" },
+  remote: { label: "Remote work", cls: "bg-violet-50 text-violet-700" },
   off: { label: "Day off", cls: "bg-slate-100 text-slate-600" },
   not_in: { label: "Not clocked in", cls: "bg-slate-100 text-slate-600" },
   absent: { label: "No attendance", cls: "bg-slate-100 text-slate-600" },
@@ -65,8 +67,8 @@ export const dueText = ({ dueDay, originalDueDay }) =>
   [dueDay && `due ${dayText(dueDay)}`, originalDueDay && originalDueDay !== dueDay && `first due ${dayText(originalDueDay)}`].filter(Boolean).join(", ");
 export const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** A plain page with one table, for the browser's Print / Save as PDF. */
-export const printTable = (title, subtitle, [head, ...rows]) => {
+/** A plain page for the browser's Print / Save as PDF. `blocks`: [{ heading, text, table: [head, ...rows] }] */
+export const printPage = (title, subtitle, blocks) => {
   const page = window.open("", "_blank");
   if (!page) return false;
   const doc = page.document;
@@ -77,18 +79,24 @@ export const printTable = (title, subtitle, [head, ...rows]) => {
     return el;
   };
   doc.title = title;
-  add(doc.head, "style", "body{font:12px Arial,sans-serif;color:#1e293b;margin:24px}h1{font-size:18px;margin:0}p{color:#64748b;margin:4px 0 16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd5e1;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f1f5f9}tr{break-inside:avoid}@page{size:landscape}");
+  add(doc.head, "style", "body{font:12px Arial,sans-serif;color:#1e293b;margin:24px}h1{font-size:18px;margin:0}h2{font-size:13px;margin:18px 0 4px;break-after:avoid}p{color:#475569;margin:4px 0 12px;white-space:pre-wrap}table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd5e1;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f1f5f9}tr{break-inside:avoid}@page{size:landscape}");
   add(doc.body, "h1", title);
   add(doc.body, "p", subtitle);
-  const table = add(doc.body, "table");
-  const headRow = add(add(table, "thead"), "tr");
-  head.forEach((cell) => add(headRow, "th", cell));
-  const body = add(table, "tbody");
-  rows.forEach((row) => {
-    const tr = add(body, "tr");
-    row.forEach((cell) => add(tr, "td", cell));
+  blocks.forEach(({ heading, text, table: rows }) => {
+    if (heading) add(doc.body, "h2", heading);
+    if (text) add(doc.body, "p", text);
+    if (!rows) return;
+    const table = add(doc.body, "table");
+    const headRow = add(add(table, "thead"), "tr");
+    rows[0].forEach((cell) => add(headRow, "th", cell));
+    const body = add(table, "tbody");
+    rows.slice(1).forEach((row) => {
+      const tr = add(body, "tr");
+      row.forEach((cell) => add(tr, "td", cell));
+    });
   });
   page.focus();
   page.print();
   return true;
 };
+export const printTable = (title, subtitle, table) => printPage(title, subtitle, [{ table }]);

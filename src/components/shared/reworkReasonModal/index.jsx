@@ -64,6 +64,7 @@ const ReworkReasonModal = ({
   const [selectedIds, setSelectedIds] = useState([]);
   const [dueDates, setDueDates] = useState({});
   const [faultUserId, setFaultUserId] = useState(NO_FAULT);
+  const [severity, setSeverity] = useState("");
   const [attachments, setAttachments] = useState([]);
   const [isUploadingFile, setIsUploadingFile] = useState(false);
   const [linkInput, setLinkInput] = useState("");
@@ -94,6 +95,7 @@ const ReworkReasonModal = ({
     setShowVoiceRecorder(false);
     setAttachments([]);
     setLinkInput("");
+    setSeverity("");
     const origin = originId || personId(subtasks[0]);
     setSelectedIds(origin ? [origin] : []);
     const nextDates = {};
@@ -137,6 +139,7 @@ const ReworkReasonModal = ({
       voiceNoteUrl,
       attachments: source === "client" ? attachments : [],
       faultUserId: faultUserId === NO_FAULT ? null : faultUserId,
+      severity: faultUserId === NO_FAULT ? undefined : severity || undefined,
       items: selectedIds.map((id) => ({
         subTaskId: id,
         newDueDate: dueDates[id],
@@ -318,6 +321,25 @@ const ReworkReasonModal = ({
                 : "Defaults to the assignee of this subtask. Change it if the work is being redone because of someone else."}
             </p>
           </div>
+
+          {faultUserId !== NO_FAULT && (
+            <div>
+              <label htmlFor="rework-severity" className="block text-sm font-medium text-gray-700 mb-2">
+                How serious is it? (optional)
+              </label>
+              <select
+                id="rework-severity"
+                value={severity}
+                onChange={(e) => setSeverity(e.target.value)}
+                className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+              >
+                <option value="">Not set</option>
+                <option value="minor">Minor: a small correction</option>
+                <option value="major">Major: the work has to be done again in part</option>
+                <option value="critical">Critical: wrong brief, brand or facts, or it reached the client</option>
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">

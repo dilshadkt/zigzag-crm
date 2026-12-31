@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import ReviewReminder from "../../features/kpi/ReviewReminder";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { FiUsers, FiAlertCircle, FiGrid } from "react-icons/fi";
 import { useGetDepartmentDashboard, useGetDepartmentConflicts } from "../../api/hooks";
@@ -80,6 +81,7 @@ const DepartmentDashboard = () => {
 
   return (
     <section className="flex min-h-0 h-full flex-col gap-y-3">
+      <ReviewReminder />
       <div className="flexBetween flex-col md:flex-row gap-2 shrink-0">
         <Header>Department Dashboard</Header>
         <div className="flex items-center gap-2">

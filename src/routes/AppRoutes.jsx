@@ -27,12 +27,15 @@ const Accounts = lazy(() => import("../features/accounts"));
 const MyExpenses = lazy(() => import("../features/accounts/MyExpenses"));
 const TaskRequests = lazy(() => import("../features/taskRequests"));
 const DailyReports = lazy(() => import("../features/dailyReports"));
+const MyKpi = lazy(() => import("../features/kpi"));
+const KpiSetup = lazy(() => import("../features/kpi/setup"));
 const MyPayslips = lazy(() => import("../features/accounts/MyPayslips"));
 const SharedDocument = lazy(() => import("../features/accounts/SharedDocument"));
 const Academy = lazy(() => import("../features/academy"));
 const HR = lazy(() => import("../features/hr"));
 const MyInterviews = lazy(() => import("../features/hr/interviewer/MyInterviews"));
 const MyPolicies = lazy(() => import("../features/hr/policies/MyPolicies"));
+const MyJourney = lazy(() => import("../features/hr/lifecycle/MyJourney"));
 const CandidateDetailsForm = lazy(() => import("../features/hr/public/CandidateDetailsForm"));
 const Website = lazy(() => import("../features/website"));
 const StudentLogin = lazy(() => import("../features/academy/portal/StudentLogin"));
@@ -364,6 +367,9 @@ const AppRoutes = () => {
           <Route path="interviews/:id" element={<MyInterviews />} />
           {/* Every staff member: HR policies and notices to read and acknowledge */}
           <Route path="policies" element={<MyPolicies />} />
+          {/* Every staff member: own onboarding and reviews; managers see their team here */}
+          <Route path="my-journey" element={<MyJourney />} />
+          <Route path="my-journey/:id" element={<MyJourney />} />
           <Route path="website/*" element={<RouteAccess><Website /></RouteAccess>} />
           {/* Every staff member: ask for an expense to be paid, and see their own requests */}
           <Route path="my-expenses" element={<MyExpenses />} />
@@ -371,6 +377,8 @@ const AppRoutes = () => {
           <Route path="task-requests" element={<TaskRequests />} />
           {/* Every staff member: own reports; heads and management review here */}
           <Route path="daily-reports" element={<DailyReports />} />
+          {/* Own KPI score; heads and management review here */}
+          <Route path="my-kpi" element={<MyKpi />} />
           <Route path="my-payslips" element={<RouteAccess><MyPayslips /></RouteAccess>} />
           <Route path="employees" element={<RouteAccess><Employees /></RouteAccess>} />
           <Route
@@ -624,6 +632,8 @@ const AppRoutes = () => {
                 </RouteAccess>
               }
             />
+            {/* The API decides who may see or change it */}
+            <Route path="kpi" element={<RouteAccess><KpiSetup /></RouteAccess>} />
             {["company/flows/new", "company/flows/:flowId"].map((path) => (
               <Route
                 key={path}

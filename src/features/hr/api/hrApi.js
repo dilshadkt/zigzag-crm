@@ -88,6 +88,11 @@ export const hrApi = {
   completeExit: (id) => post(`/exits/${id}/complete`),
   person: (userId) => get(`/people/${userId}`),
 
+  // Employee lifecycle
+  lifecycle: () => get("/lifecycle"),
+  myLifecycle: () => get("/my/lifecycle"),
+  lifecyclePerson: (id) => get(`/lifecycle/${id}`),
+
   // Policies and notices (HR side)
   policies: (params) => get("/policies", params),
   policy: (id) => get(`/policies/${id}`),

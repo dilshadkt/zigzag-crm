@@ -1,5 +1,6 @@
 import React from "react";
 import { format, differenceInCalendarDays } from "date-fns";
+import { workedDayLabel } from "../../../utils/compOff";
 
 const formatStamp = (value) => format(new Date(value), "MMM d, yyyy, h:mm a");
 
@@ -15,6 +16,10 @@ const LeaveCard = ({ request }) => {
         return "#6D5DD3";
       case "unpaid_leave":
         return "#64748B";
+      case "on_duty":
+        return "#F59E0B";
+      case "comp_off":
+        return "#14B8A6";
       default:
         return "#91929E";
     }
@@ -79,6 +84,9 @@ const LeaveCard = ({ request }) => {
           <span className="text-xs text-gray-500 mt-1">
             Project: {request.project}
           </span>
+        )}
+        {request?.compOffFor && (
+          <span className="text-xs text-gray-500 mt-1">For work on {workedDayLabel(request.compOffFor)}</span>
         )}
         {request?.reason && (
           <p className="text-xs text-gray-600 mt-2 line-clamp-2">

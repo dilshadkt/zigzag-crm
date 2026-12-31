@@ -3,8 +3,19 @@ import { FiBriefcase, FiSend, FiTrash2 } from "react-icons/fi";
 import { Drawer, EmptyState, ErrorState, Field, SegmentedTabs, Spinner, StatusBadge, btnPrimary, inputCls, selectCls } from "../../accounts/components/ui";
 import { useCreateFacultyWork, useDeleteFacultyWork, useFacultyWork, useTrainers } from "../hooks/useAcademy";
 import { CLASS_DAYS, fmtDay, todayKey } from "../utils";
+import BatchPlanPanel from "./BatchPlanPanel";
+import CategorySelect from "./CategorySelect";
+import { useAuth } from "../../../hooks/useAuth";
+import LessonForm from "./LessonForm";
+import ReschedulePanel from "./ReschedulePanel";
 
-const KIND_LABELS = { class: "Class", practical: "Practical session", duty: "Academic duty" };
+const MODES = [
+  { value: "send", label: "Send dates" },
+  { value: "plan", label: "Plan from syllabus" },
+  { value: "move", label: "Move classes" },
+];
+
+const KIND_LABELS = { class: "Class", practical: "Practical session", guest: "Guest lecture", special: "Special class", duty: "Academic duty" };
 
 // Main Tasks statuses, as people see them on the board
 const TASK_STATUS = {
@@ -19,19 +30,23 @@ const TASK_STATUS = {
   "client-approved": { label: "Approved", cls: "bg-emerald-50 text-emerald-700" },
 };
 
-const emptyForm = () => ({ kind: "class", module: "", faculty: "", fromDay: todayKey(), toDay: todayKey(), hours: "", title: "", notes: "" });
+const emptyForm = () => ({ kind: "class", module: "", faculty: "", category: "", fromDay: todayKey(), toDay: todayKey(), hours: "", title: "", notes: "" });
 
 /**
  * A batch's classes, practicals and duties in the main Tasks module: the
  * faculty sees them on their board and calendar, and they count in their
  * performance like any other task.
  */
-const FacultyWorkDrawer = ({ batch, course, canManage, onClose }) => {
+const FacultyWorkDrawer = ({ batch, course, canManage, canRecord, onClose }) => {
   const { data, isLoading, isError, error, refetch } = useFacultyWork(batch?._id);
   const { data: trainerData } = useTrainers();
+  const { user } = useAuth();
   const create = useCreateFacultyWork();
   const remove = useDeleteFacultyWork();
   const [form, setForm] = useState(emptyForm);
+  const [mode, setMode] = useState("send");
+  const [openLesson, setOpenLesson] = useState(null); // task whose lesson is open
+  const [extraFor, setExtraFor] = useState(null); // class that needs another one
   if (!batch) return null;
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
@@ -39,6 +54,8 @@ const FacultyWorkDrawer = ({ batch, course, canManage, onClose }) => {
   const days = (batch.classDays || []).map((d) => CLASS_DAYS.find(([k]) => k === d)?.[1]).filter(Boolean);
   const isDuty = form.kind === "duty";
   const tasks = data?.tasks || [];
+  const categories = data?.categories || [];
+  const category = form.category || data?.defaultCategories?.[form.kind] || "";
 
   const submit = () =>
     create.mutate(
@@ -47,6 +64,7 @@ const FacultyWorkDrawer = ({ batch, course, canManage, onClose }) => {
         kind: form.kind,
         module: form.module || undefined,
         faculty: form.faculty || undefined,
+        category: category || undefined,
         fromDay: form.fromDay,
         toDay: form.toDay,
         hours: form.hours === "" ? undefined : Number(form.hours),
@@ -59,13 +77,33 @@ const FacultyWorkDrawer = ({ batch, course, canManage, onClose }) => {
   return (
     <Drawer isOpen onClose={onClose} title="Faculty tasks" subtitle={`${course?.name || ""} · ${batch.name}`} width="max-w-2xl">
       <div className="space-y-5">
-        {canManage && (
+        {canManage && <SegmentedTabs value={mode} onChange={setMode} tabs={MODES} />}
+
+        {canManage && mode === "plan" && (
+          <section className="rounded-2xl border border-slate-200 p-4">
+            <BatchPlanPanel
+              key={batch._id}
+              batch={batch}
+              categories={categories}
+              defaultCategory={data?.defaultCategories?.class}
+              trainers={trainerData?.trainers || []}
+            />
+          </section>
+        )}
+
+        {canManage && mode === "move" && (
+          <section className="rounded-2xl border border-slate-200 p-4">
+            <ReschedulePanel key={`${batch._id}${extraFor?._id || ""}`} batch={batch} closedDays={data?.closedDays || []} extraFor={extraFor} onExtraDone={() => setExtraFor(null)} />
+          </section>
+        )}
+
+        {canManage && mode === "send" && (
           <section className="rounded-2xl border border-slate-200 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-bold text-slate-800">Send to Tasks</p>
               <SegmentedTabs
                 value={form.kind}
-                onChange={(kind) => set({ kind })}
+                onChange={(kind) => set({ kind, category: "" })}
                 tabs={Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }))}
               />
             </div>
@@ -97,6 +135,7 @@ const FacultyWorkDrawer = ({ batch, course, canManage, onClose }) => {
               <Field label={isDuty ? "Due" : "To"} required>
                 <input type="date" className={inputCls} value={form.toDay} min={form.fromDay} onChange={(e) => set({ toDay: e.target.value })} />
               </Field>
+              <CategorySelect categories={categories} value={category} onChange={(value) => set({ category: value })} className="sm:col-span-2" />
               <Field label="Title" hint="Optional" className="sm:col-span-2">
                 <input
                   className={inputCls}
@@ -137,14 +176,28 @@ const FacultyWorkDrawer = ({ batch, course, canManage, onClose }) => {
           ) : (
             <ul className="divide-y divide-slate-50 rounded-xl border border-slate-100">
               {tasks.map((t) => (
-                <li key={t._id} className="flex items-center justify-between gap-3 px-3.5 py-2.5" data-testid="faculty-task">
+                <li key={t._id} className="px-3.5 py-2.5" data-testid="faculty-task">
+                <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-700 truncate">{t.title}</p>
                     <p className="text-xs text-slate-400">
                       {fmtDay(t.day)} · {KIND_LABELS[t.kind] || t.kind} · {t.assignees.map((a) => a.name).join(", ") || "Nobody assigned"}
+                      {t.originalDay && t.originalDay !== t.day ? ` · moved from ${fmtDay(t.originalDay)}` : ""}
                     </p>
+                    {t.kind !== "duty" && t.day <= data.today && !t.attendanceMarked && (
+                      <p className="text-xs text-amber-700">Attendance not marked{t.pointsHeld ? ": points wait for it" : ""}</p>
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {t.kind !== "duty" && (
+                      <button
+                        className={`px-2.5 h-8 rounded-lg text-xs font-semibold ${t.lesson?.recordedAt ? "text-emerald-700 bg-emerald-50" : "text-slate-600 bg-slate-100"}`}
+                        onClick={() => setOpenLesson(openLesson === t._id ? null : t._id)}
+                        aria-expanded={openLesson === t._id}
+                      >
+                        {t.lesson?.recordedAt ? "Taught ✓" : "Lesson"}
+                      </button>
+                    )}
                     <StatusBadge status={t.status} map={TASK_STATUS} />
                     {canManage && t.status === "todo" && (
                       <button
@@ -157,6 +210,23 @@ const FacultyWorkDrawer = ({ batch, course, canManage, onClose }) => {
                       </button>
                     )}
                   </div>
+                </div>
+                {openLesson === t._id && (
+                  <LessonForm
+                    task={t}
+                    module={modules.find((m) => m._id === t.module)}
+                    today={data.today}
+                    canEdit={canManage || canRecord || t.assignees.some((a) => a._id === user?._id)}
+                    onExtra={
+                      canManage
+                        ? () => {
+                            setExtraFor(t);
+                            setMode("move");
+                          }
+                        : undefined
+                    }
+                  />
+                )}
                 </li>
               ))}
             </ul>

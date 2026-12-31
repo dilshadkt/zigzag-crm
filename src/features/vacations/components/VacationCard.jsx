@@ -6,6 +6,8 @@ import ApprovalMenu from "./ApprovalMenu";
 import ModifyDatesModal from "./ModifyDatesModal";
 import MedicalDocumentBox from "./MedicalDocumentBox";
 import { medicalDocumentState } from "../../../utils/leaveEntitlement";
+import { WorkedDayRecord } from "./WorkedDay";
+import { workedDayLabel } from "../../../utils/compOff";
 import OverlappingTasks from "./OverlappingTasks";
 import { useGetEmployeeVacations } from "../hooks/useVacations";
 
@@ -54,6 +56,7 @@ const mapEmployeeVacations =(vacations = []) =>
   vacations.map((vacation) => ({
     id: vacation.id || vacation._id,
     type: vacation.type,
+    compOffFor: vacation.compOffFor || null,
     status: vacation.status,
     startDate: vacation.startDate,
     endDate: vacation.endDate,
@@ -234,6 +237,14 @@ const VacationCard = ({
                 <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
                 Unpaid: <span className="text-gray-600">{item?.vacations?.unpaid_leave || 0}d</span>
               </span>
+              <span className="text-[10px] text-gray-400 font-medium flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                Duty: <span className="text-gray-600">{item?.vacations?.on_duty || 0}d</span>
+              </span>
+              <span className="text-[10px] text-gray-400 font-medium flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
+                Comp: <span className="text-gray-600">{item?.vacations?.comp_off || 0}d</span>
+              </span>
             </div>
           </div>
         </div>
@@ -307,6 +318,22 @@ const VacationCard = ({
                       </span>
                     )}
                   </div>
+
+                  {request.type === "comp_off" && request.compOffFor && (
+                    <div>
+                      <p className="text-[10px] text-gray-500 leading-snug">
+                        <span className="font-semibold text-gray-600">For work on: </span>
+                        {workedDayLabel(request.compOffFor)}
+                      </p>
+                      {request.status === "pending" && (isOwnCard || canApproveVacations) && (
+                        <WorkedDayRecord
+                          date={request.compOffFor.slice(0, 10)}
+                          employeeId={isOwnCard ? null : employeeId}
+                          excludeId={request.id}
+                        />
+                      )}
+                    </div>
+                  )}
 
                   {request.createdAt && (
                     <p className="text-[10px] text-gray-500 leading-snug">

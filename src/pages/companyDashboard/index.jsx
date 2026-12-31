@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import ReviewReminder from "../../features/kpi/ReviewReminder";
 import { createPortal } from "react-dom";
 import {
   MdOutlineKeyboardArrowRight,
@@ -220,6 +221,7 @@ const CompanyDashboard = () => {
       {canSeeAttention ? <AttentionPanel month={taskMonth} /> : <ActionRequiredBanner />}
 
       {/* Bug reports and feature requests of theirs that are now Done */}
+      <ReviewReminder />
       <PolicyPendingNotice />
       <SupportDoneNotice />
 

@@ -20,7 +20,7 @@ const ATTENDANCE_LABEL = {
   absent: "Marked absent",
 };
 
-const LEAVE_LABEL = { vacation: "vacation", sick_leave: "sick leave", unpaid_leave: "unpaid leave" };
+const LEAVE_LABEL = { vacation: "vacation", sick_leave: "sick leave", unpaid_leave: "unpaid leave", on_duty: "on duty", comp_off: "comp-off" };
 
 const since = (date) => {
   if (!date) return "";

@@ -8,6 +8,11 @@ import ReportForm from "./ReportForm";
 import Summary from "./Summary";
 import TeamDay from "./TeamDay";
 import Unfinished from "./Unfinished";
+import Management from "./management";
+import Decisions from "./management/Decisions";
+import { useOverview } from "./management/api";
+import OtherWork from "./otherWork/OtherWork";
+import OtherWorkDrawer from "./otherWork/OtherWorkDrawer";
 import { useMyActions, useMyReports, useWaiting } from "./api";
 import { REPORT_STATUS, dayText, fullDay } from "./utils";
 
@@ -79,6 +84,7 @@ const DailyReports = () => {
   const [params, setParams] = useSearchParams();
   const { data: waiting, isLoading } = useWaiting();
   const isEmployee = user?.role === "employee";
+  const { data: overview } = useOverview(Boolean(waiting));
   const go = (patch) => {
     const next = new URLSearchParams(params);
     Object.entries(patch).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
@@ -88,17 +94,20 @@ const DailyReports = () => {
   if (isLoading) return <section className="rounded-2xl bg-white h-full"><Spinner /></section>;
 
   const tabs = [
-    ...(isEmployee ? [{ value: "mine", label: "My reports" }, { value: "actions", label: "For me to do", count: waiting?.actions || undefined }] : []),
+    ...(isEmployee ? [{ value: "mine", label: "My reports" }, { value: "actions", label: "For me to do", count: (waiting?.actions || 0) + (waiting?.myActions || 0) || undefined }] : []),
+    ...(waiting && (isEmployee || waiting.approves || waiting.cashier) ? [{ value: "other", label: "Other work", count: (waiting.otherToReview || 0) + (waiting.otherAsked || 0) + (waiting.cashOpen || 0) || undefined }] : []),
     ...(waiting?.reviews
       ? [{ value: "team", label: "Team", count: waiting.toReview || undefined }, { value: "open", label: "Unfinished work", count: waiting.escalated || undefined }, { value: "summary", label: "Week and month" }]
       : []),
+    // Heads and management, and staff with a report form of their own
+    ...(waiting?.reviews || overview?.rows.length > 0 || params.get("view") === "management" ? [{ value: "management", label: waiting?.reviews ? "Management" : "My other reports", count: overview?.toReview || undefined }] : []),
   ];
   const view = tabs.find((t) => t.value === params.get("view"))?.value || (isEmployee ? "mine" : "team");
   const toSend = waiting?.toSend;
 
   return (
     <section className="rounded-2xl bg-white h-full overflow-auto p-4 md:p-6">
-      <div className={`${view === "summary" || view === "open" ? "max-w-5xl" : "max-w-3xl"} mx-auto`}>
+      <div className={`${["summary", "open", "management"].includes(view) ? "max-w-5xl" : "max-w-3xl"} mx-auto`}>
         <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
           <div>
             <h2 className="text-lg font-bold text-slate-800">Daily reports</h2>
@@ -106,14 +115,17 @@ const DailyReports = () => {
           </div>
           {toSend && <button className={btnPrimary} onClick={() => go({ write: toSend })}>{toSend === waiting.today ? "Send today's report" : `Send report of ${dayText(toSend)}`}</button>}
         </div>
-        {tabs.length > 1 && <div className="mb-4"><SegmentedTabs tabs={tabs} value={view} onChange={(v) => go({ view: v, state: "", id: "" })} /></div>}
+        {tabs.length > 1 && <div className="mb-4"><SegmentedTabs tabs={tabs} value={view} onChange={(v) => go({ view: v, state: "", id: "", tab: "" })} /></div>}
         {view === "mine" && <MyReports onOpen={(r) => (r.status === "draft" ? go({ write: r.day }) : open(r._id))} />}
-        {view === "actions" && <MyActions onOpen={open} />}
+        {view === "actions" && <div className="space-y-4"><Decisions mine /><MyActions onOpen={open} /></div>}
+        {view === "other" && waiting && <OtherWork waiting={waiting} isEmployee={isEmployee} onOpen={(id) => go({ other: id })} />}
+        {view === "management" && <Management params={params} go={go} all={Boolean(waiting?.all)} reviews={Boolean(waiting?.reviews)} />}
         {view === "team" && <TeamDay day={params.get("day") || ""} onDay={(day) => go({ day })} onOpen={open} />}
         {view === "open" && <Unfinished state={params.get("state") || "waiting"} onState={(state) => go({ state })} onOpen={open} />}
         {view === "summary" && waiting && <Summary today={waiting.today} onOpen={open} />}
       </div>
-      <ReportDrawer key={params.get("id") || "none"} id={params.get("id")} onClose={() => go({ id: "" })} onCorrect={(day) => go({ id: "", write: day })} />
+      <ReportDrawer key={params.get("id") || "none"} id={params.get("id")} onClose={() => go({ id: "" })} onCorrect={(day) => go({ id: "", write: day })} onOtherWork={(id) => go({ id: "", other: id })} />
+      <OtherWorkDrawer id={params.get("other")} onClose={() => go({ other: "" })} />
       <ReportForm day={params.get("write")} onClose={() => go({ write: "" })} />
     </section>
   );
