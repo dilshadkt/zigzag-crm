@@ -4,6 +4,7 @@ import { FiAlertCircle, FiAward, FiBookOpen, FiCalendar, FiClipboard, FiDollarSi
 import { Card, ErrorState, PageHeader, Spinner, StatCard, StatusBadge } from "../../accounts/components/ui";
 import { useAcademyOverview } from "../hooks/useAcademy";
 import { useAcademy } from "../context";
+import DeliveryCard from "../components/DeliveryCard";
 import { ENROLLMENT_STATUS, PAYMENT_MODE_LABELS, fmtCompact, fmtDay, fmtMoney } from "../utils";
 
 const Overview = () => {
@@ -44,6 +45,8 @@ const Overview = () => {
           </>
         )}
       </div>
+
+      <DeliveryCard />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {attention && (

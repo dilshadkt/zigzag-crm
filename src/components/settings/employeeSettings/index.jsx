@@ -368,7 +368,7 @@ const Vacations = ({ employeeId, selectedMonth, selectedYear, employee }) => {
             Don't have paid leave in probation
           </h3>
           <p className="text-sm text-gray-500 mb-5">
-            Only unpaid leave can be requested during probation.
+            Only unpaid leave or on duty can be requested during probation.
           </p>
           <p className="text-sm font-medium text-slate-600">
             Unpaid leave: {unpaidRemaining == null ? "Unlimited" : formatLeaveBalance(unpaidRemaining, unpaidLimit)}
@@ -447,6 +447,29 @@ const Vacations = ({ employeeId, selectedMonth, selectedYear, employee }) => {
         </div>
       </div>
 
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <div className="p-6 rounded-3xl bg-white">
+          <h4 className="font-semibold text-gray-800">Unpaid Leave</h4>
+          <p className="text-xs text-gray-400 font-medium mt-1">
+            {unpaidLimit == null
+              ? `${summary?.unpaid_leave || 0} days used, no limit`
+              : `${Math.max(0, unpaidLimit - (summary?.unpaid_leave || 0))}/${unpaidLimit} days available`}
+          </p>
+        </div>
+        <div className="p-6 rounded-3xl bg-white">
+          <h4 className="font-semibold text-gray-800">On Duty</h4>
+          <p className="text-xs text-gray-400 font-medium mt-1">
+            {summary?.on_duty || 0} days this year, counted as work
+          </p>
+        </div>
+        <div className="p-6 rounded-3xl bg-white">
+          <h4 className="font-semibold text-gray-800">Comp-Off</h4>
+          <p className="text-xs text-gray-400 font-medium mt-1">
+            {summary?.comp_off || 0} days this year, paid, for days worked
+          </p>
+        </div>
+      </div>
+
       <div>
         <h3 className="text-lg font-bold mb-3 text-gray-800">
           My Vacation Requests
@@ -459,6 +482,7 @@ const Vacations = ({ employeeId, selectedMonth, selectedYear, employee }) => {
                 request={{
                   id: vacation._id,
                   type: vacation.type,
+                  compOffFor: vacation.compOffFor,
                   status: vacation.status,
                   startDate: vacation.startDate,
                   endDate: vacation.endDate,

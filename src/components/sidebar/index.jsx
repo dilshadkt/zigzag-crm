@@ -14,6 +14,7 @@ import { useIsReporter } from "../../api/hooks/dashboard";
 import { useTicketCounts } from "../../features/tickets/hooks/useTickets";
 import SupportSection from "./SupportSection";
 import { useMyPolicies } from "../../features/hr/hooks/useHr";
+import { useKpiWaiting } from "../../features/kpi/api";
 import { signOutOfApp } from "../../pwa/closeGuard";
 import SidebarMenu from "./SidebarMenu";
 import SidebarRail from "./SidebarRail";
@@ -21,7 +22,7 @@ import logo from "../../assets/icons/logo.svg";
 
 const ALWAYS_ACCESSIBLE_ROUTES = ["dashboard", "board", "settings", "tickets"];
 // Staff only (clients never see these)
-const STAFF_ROUTES = ["policies", "my-expenses", "task-requests", "daily-reports"];
+const STAFF_ROUTES = ["policies", "my-journey", "my-expenses", "task-requests", "daily-reports"];
 
 const Sidebar = () => {
   const { user, companyId } = useAuth();
@@ -57,6 +58,10 @@ const Sidebar = () => {
   // Policies and notices this person still has to acknowledge
   const { data: myPolicies } = useMyPolicies(!!user && user.role !== "client");
   const policyCount = myPolicies?.pending || 0;
+  // KPI shows once it is set up: to reviewers, and to staff when their score is open to them
+  const { data: kpi } = useKpiWaiting(!!user && user.role !== "client");
+  const showKpi = Boolean(kpi?.enabled && (kpi.visible || kpi.access?.reviews || kpi.access?.adjust));
+  const kpiCount = (kpi?.review?.length || 0) + (kpi?.calibrate?.length || 0) + (kpi?.approve?.length || 0) + (kpi?.adjustments || 0) + (kpi?.appeals || 0);
 
   // Check if user has admin dashboard access permission
   const isCompanyAdmin = user?.role === "company-admin";
@@ -201,6 +206,15 @@ const Sidebar = () => {
             routeKey: "settings",
           });
         }
+
+        if (["configure", "reviewAll", "calibrate", "approve"].some((key) => hasPermission("kpi", key))) {
+          settingsChildren.push({
+            id: 1209,
+            title: "KPI Setup",
+            path: "/settings/kpi",
+            routeKey: "settings",
+          });
+        }
       }
 
       // Return a collapsible settings menu
@@ -216,6 +230,8 @@ const Sidebar = () => {
 
   // Filter sidebar items based on user's position allowed routes
   const filteredSidebar = sidebarMenuItems.filter((item) => {
+    if (item.routeKey === "my-kpi") return showKpi;
+
     // Company admins have full access to all menu items
     if (isCompanyAdmin) {
       return true;
@@ -264,6 +280,9 @@ const Sidebar = () => {
     }
     if (menuItem.routeKey === "messenger" && unreadMessageCount > 0) {
       return unreadMessageCount;
+    }
+    if (menuItem.routeKey === "my-kpi" && kpiCount > 0) {
+      return kpiCount;
     }
     if (menuItem.routeKey === "policies" && policyCount > 0) {
       return policyCount;

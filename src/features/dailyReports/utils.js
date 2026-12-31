@@ -18,6 +18,8 @@ export const PERSON_STATE = {
   missing: { label: "Not sent", cls: "bg-red-50 text-red-700" },
   working: { label: "Still working", cls: "bg-blue-50 text-blue-700" },
   leave: { label: "On leave", cls: "bg-slate-100 text-slate-600" },
+  on_duty: { label: "On duty", cls: "bg-amber-50 text-amber-700" },
+  remote: { label: "Remote work", cls: "bg-violet-50 text-violet-700" },
   off: { label: "Day off", cls: "bg-slate-100 text-slate-600" },
   not_in: { label: "Not clocked in", cls: "bg-slate-100 text-slate-600" },
   absent: { label: "No attendance", cls: "bg-slate-100 text-slate-600" },

@@ -65,6 +65,9 @@ export const createVacationRequestApi = ({ medicalDocument, ...data }) => {
   return apiClient.post("/vacations", data).then((res) => res.data);
 };
 
+export const getWorkedDayApi = (params) =>
+  apiClient.get("/vacations/worked-day", { params }).then((res) => res.data);
+
 export const uploadMedicalDocumentApi = ({ vacationId, file }) =>
   apiClient
     .post(`/vacations/${vacationId}/medical-document`, asForm({}, file), MULTIPART)

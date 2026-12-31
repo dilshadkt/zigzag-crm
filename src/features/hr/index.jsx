@@ -11,6 +11,8 @@ import Interns from "./pages/Interns";
 import Exits from "./pages/Exits";
 import Report from "./pages/Report";
 import Policies from "./pages/Policies";
+import Lifecycle from "./lifecycle/Lifecycle";
+import LifecyclePerson from "./lifecycle/LifecyclePerson";
 
 const HR = () => {
   const { data, isLoading, isError, error, refetch } = useHrMeta();
@@ -32,6 +34,7 @@ const HR = () => {
     { to: "/hr/hiring", label: "Hiring", show: p.view },
     { to: "/hr/interviews", label: "Interviews", show: p.view },
     { to: "/hr/jobs", label: "Jobs", show: p.view },
+    { to: "/hr/lifecycle", label: "Employee Lifecycle", show: p.view },
     { to: "/hr/interns", label: "Interns", show: p.view },
     { to: "/hr/exits", label: "Exits", show: p.view },
     { to: "/hr/policies", label: "Policies", show: p.view },
@@ -70,6 +73,8 @@ const HR = () => {
             {p.view && <Route path="candidates/:id" element={<CandidateDetail />} />}
             {p.view && <Route path="interviews" element={<Interviews />} />}
             {p.view && <Route path="jobs" element={<Jobs />} />}
+            {p.view && <Route path="lifecycle" element={<Lifecycle />} />}
+            {p.view && <Route path="lifecycle/:id" element={<LifecyclePerson />} />}
             {p.view && <Route path="interns" element={<Interns />} />}
             {p.view && <Route path="exits" element={<Exits />} />}
             {p.view && <Route path="policies" element={<Policies />} />}

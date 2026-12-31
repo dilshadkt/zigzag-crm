@@ -31,6 +31,7 @@ import {
   FiGlobe,
   FiUserPlus,
   FiFileText,
+  FiCompass,
   FiCheckSquare,
 } from "react-icons/fi";
 import { MdOutlineLeaderboard, MdPayments } from "react-icons/md";
@@ -237,11 +238,25 @@ export const SIDE_MENU = [
     routeKey: "daily-reports",
   },
   {
+    id: 29,
+    title: "KPI",
+    icon: FiTarget,
+    path: "/my-kpi",
+    routeKey: "my-kpi",
+  },
+  {
     id: 24,
     title: "Policies",
     icon: FiFileText,
     path: "/policies",
     routeKey: "policies",
+  },
+  {
+    id: 28,
+    title: "My Journey",
+    icon: FiCompass,
+    path: "/my-journey",
+    routeKey: "my-journey",
   },
   {
     id: 25,
@@ -578,5 +593,11 @@ export const SETTINGS = [
     title: "Rules",
     icon: FaScaleBalanced,
     path: "rules",
+  },
+  {
+    id: 9,
+    title: "KPI Setup",
+    icon: FiTarget,
+    path: "kpi",
   },
 ];

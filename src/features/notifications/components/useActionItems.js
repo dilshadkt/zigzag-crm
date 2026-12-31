@@ -1,10 +1,12 @@
-import { FiAlertCircle, FiCheckSquare, FiClipboard, FiCreditCard, FiFileText } from "react-icons/fi";
+import { FiAlertCircle, FiCheckSquare, FiClipboard, FiCreditCard, FiFileText, FiTarget } from "react-icons/fi";
 import { useAuth } from "../../../hooks/useAuth";
 import { usePermissions } from "../../../hooks/usePermissions";
 import { useExpenseRequests } from "../../accounts/hooks/useAccounts";
 import { accountsGrid } from "../../accounts/permissions";
 import { useReviewRequests } from "../../taskRequests/api";
 import { useWaiting } from "../../dailyReports/api";
+import { useKpiWaiting } from "../../kpi/api";
+import { waitingParts } from "../../kpi/ReviewReminder";
 import { useMyPolicies } from "../../hr/hooks/useHr";
 import { useAttention, useCanSeeAttention } from "../../../components/dashboard/attention/api";
 
@@ -32,6 +34,8 @@ export const useActionItems = (category = "all") => {
 
   const { data: reports } = useWaiting(isStaff);
 
+  const { data: kpi } = useKpiWaiting(isStaff);
+
   const items = [];
   if (category === "all" || category === "hr") {
     for (const doc of (policies?.documents || []).filter((d) => d.todo)) {
@@ -55,6 +59,21 @@ export const useActionItems = (category = "all") => {
       sub: "Employees waiting for an answer",
       to: "/accounts/expenses?view=requests",
     });
+  }
+  const kpiParts = waitingParts(kpi);
+  if ((category === "all" || category === "hr") && kpiParts.length > 0) {
+    const team = kpi.review.length + kpi.calibrate.length + kpi.approve.length + kpi.appeals > 0;
+    items.push({
+      key: "kpi",
+      icon: FiTarget,
+      urgent: false,
+      title: `KPI: ${kpiParts.join(", ")}`,
+      sub: `Monthly review of ${kpi.monthLabel}`,
+      to: team ? `/my-kpi?tab=team&month=${kpi.month}` : "/my-kpi?tab=adjustments",
+    });
+  }
+  if ((category === "all" || category === "hr") && kpi?.setupItems > 0) {
+    items.push({ key: "kpi-setup", icon: FiTarget, urgent: false, title: `${kpi.setupItems} KPI setup ${kpi.setupItems === 1 ? "change" : "changes"} to approve`, sub: "Sent for approval", to: "/settings/kpi" });
   }
   const tasksToDecide = taskRequests?.toDecide || 0;
   if ((category === "all" || category === "tasks") && tasksToDecide > 0) {

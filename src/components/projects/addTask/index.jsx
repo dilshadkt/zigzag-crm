@@ -81,6 +81,7 @@ const formatConflictRange = (start, end) => {
 const getConflictTypeMeta = (type) => {
   if (type === "sick_leave") return { label: "Sick leave", className: "bg-rose-50 text-rose-700 border-rose-100" };
   if (type === "vacation") return { label: "Annual leave", className: "bg-amber-50 text-amber-700 border-amber-100" };
+  if (type === "comp_off") return { label: "Comp-off", className: "bg-teal-50 text-teal-700 border-teal-100" };
   if (type === "subtask") return { label: "Subtask", className: "bg-indigo-50 text-indigo-700 border-indigo-100" };
   if (type === "task") return { label: "Task", className: "bg-blue-50 text-blue-700 border-blue-100" };
   return { label: String(type || "Conflict").replace("_", " "), className: "bg-gray-50 text-gray-600 border-gray-100" };
@@ -88,7 +89,7 @@ const getConflictTypeMeta = (type) => {
 
 const getConflictCounts = (items = []) => {
   const taskCount = items.filter((d) => d.type === "task" || d.type === "subtask").length;
-  const leaveCount = items.filter((d) => d.type === "vacation" || d.type === "sick_leave").length;
+  const leaveCount = items.filter(isLeaveItem).length;
   return { taskCount, leaveCount, total: items.length };
 };
 
@@ -179,7 +180,7 @@ const daysApart = (fromKey, toKey) =>
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-const isLeaveItem = (item) => item.type === "vacation" || item.type === "sick_leave";
+const isLeaveItem = (item) => ["vacation", "sick_leave", "comp_off"].includes(item.type);
 
 // How full one day is for the person, from the server's time load (minutes).
 // Only days inside the assignment's dates are sent; others give null.

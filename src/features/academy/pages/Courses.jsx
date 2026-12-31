@@ -148,7 +148,7 @@ const CourseDrawer = ({ course, isOpen, onClose }) => {
 };
 
 // ---------- batch drawer ----------
-const emptyBatch = () => ({ name: "", timing: "", classDays: ["mon", "tue", "wed", "thu", "fri", "sat"], startDate: "", endDate: "", trainer: "", capacity: "", status: "upcoming" });
+const emptyBatch = () => ({ name: "", timing: "", classDays: ["mon", "tue", "wed", "thu", "fri", "sat"], startDate: "", endDate: "", trainer: "", capacity: "", status: "upcoming", startTime: "", endTime: "", mode: "", location: "", meetingLink: "", backupFaculty: [] });
 
 const BatchDrawer = ({ batch, course, onClose }) => {
   const isOpen = Boolean(course);
@@ -169,6 +169,7 @@ const BatchDrawer = ({ batch, course, onClose }) => {
             endDate: dayKey(batch.endDate),
             trainer: batch.trainer?._id || batch.trainer || "",
             capacity: batch.capacity || "",
+            backupFaculty: batch.backupFaculty || [],
           }
         : emptyBatch()
     );
@@ -189,6 +190,12 @@ const BatchDrawer = ({ batch, course, onClose }) => {
       trainer: form.trainer || null,
       capacity: Number(form.capacity) || 0,
       status: form.status,
+      startTime: form.startTime || "",
+      endTime: form.endTime || "",
+      mode: form.mode || "",
+      location: form.location || "",
+      meetingLink: form.meetingLink || "",
+      backupFaculty: form.backupFaculty,
     };
     if (batch?._id) update.mutate({ id: batch._id, ...body }, { onSuccess: onClose });
     else create.mutate({ ...body, course: course._id }, { onSuccess: onClose });
@@ -217,6 +224,26 @@ const BatchDrawer = ({ batch, course, onClose }) => {
         </Field>
         <Field label="Timing">
           <input className={inputCls} value={form.timing} onChange={set("timing")} placeholder="9:30 AM – 12:30 PM" />
+        </Field>
+        <Field label="Class starts at" hint="Set both times to block overlapping classes">
+          <input type="time" className={inputCls} value={form.startTime} onChange={set("startTime")} />
+        </Field>
+        <Field label="Class ends at">
+          <input type="time" className={inputCls} value={form.endTime} onChange={set("endTime")} />
+        </Field>
+        <Field label="Mode">
+          <select className={selectCls} value={form.mode} onChange={set("mode")}>
+            <option value="">Same as the course</option>
+            <option value="offline">Offline</option>
+            <option value="online">Online</option>
+            <option value="hybrid">Hybrid</option>
+          </select>
+        </Field>
+        <Field label="Branch and room">
+          <input className={inputCls} value={form.location} onChange={set("location")} placeholder="e.g. Main branch, Room 2" />
+        </Field>
+        <Field label="Online class link" className="sm:col-span-2">
+          <input className={inputCls} value={form.meetingLink} onChange={set("meetingLink")} placeholder="Shown to this batch's students" />
         </Field>
         <Field label="Class days" className="sm:col-span-2">
           <div className="flex flex-wrap gap-1.5">
@@ -250,6 +277,34 @@ const BatchDrawer = ({ batch, course, onClose }) => {
               </option>
             ))}
           </select>
+        </Field>
+        <Field label="Backup faculty" hint="Offered first when the faculty is on leave">
+          <select
+            className={selectCls}
+            value=""
+            onChange={(e) => e.target.value && setForm((f) => ({ ...f, backupFaculty: [...new Set([...f.backupFaculty, e.target.value])] }))}
+          >
+            <option value="">Add…</option>
+            {(trainerData?.trainers || [])
+              .filter((t) => !form.backupFaculty.includes(t._id))
+              .map((t) => (
+                <option key={t._id} value={t._id}>
+                  {t.name}
+                </option>
+              ))}
+          </select>
+          <span className="flex flex-wrap gap-1 mt-1">
+            {form.backupFaculty.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className="text-xs rounded-full bg-slate-100 px-2 py-0.5 text-slate-600"
+                onClick={() => setForm((f) => ({ ...f, backupFaculty: f.backupFaculty.filter((x) => x !== id) }))}
+              >
+                {(trainerData?.trainers || []).find((t) => t._id === id)?.name || "Faculty"} ×
+              </button>
+            ))}
+          </span>
         </Field>
         <Field label="Seats" hint="0 = no limit">
           <input type="number" min={0} className={inputCls} value={form.capacity} onChange={set("capacity")} />
@@ -498,7 +553,7 @@ const Courses = () => {
       <BatchDrawer course={batchDrawer?.course} batch={batchDrawer?.batch} onClose={() => setBatchDrawer(null)} />
       <RosterDrawer batchId={roster} onClose={() => setRoster(null)} />
       <SyllabusDrawer course={courses.find((c) => c._id === syllabusFor)} canEdit={Boolean(p.manageCourses)} onClose={() => setSyllabusFor(null)} />
-      <FacultyWorkDrawer batch={workFor?.batch} course={workFor?.course} canManage={Boolean(p.manageCourses)} onClose={() => setWorkFor(null)} />
+      <FacultyWorkDrawer batch={workFor?.batch} course={workFor?.course} canManage={Boolean(p.manageCourses)} canRecord={Boolean(p.markAttendance)} onClose={() => setWorkFor(null)} />
       <BatchSyllabusDrawer
         batchId={coverageFor}
         canMark={Boolean(p.manageCourses || p.markAttendance)}

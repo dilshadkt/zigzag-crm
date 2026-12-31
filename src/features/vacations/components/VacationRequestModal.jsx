@@ -24,7 +24,12 @@ import {
   UNPAID_LEAVE_TYPE,
 } from "../../../utils/leaveEntitlement";
 import { MEDICAL_ACCEPT, medicalFileProblem } from "./MedicalDocumentBox";
+import WorkedDayField from "./WorkedDay";
+import { compOffProblem } from "../../../utils/compOff";
 import { findLeaveConflict, describeLeaveConflict } from "../../../utils/leaveConflicts";
+
+// What can be requested during probation
+const PROBATION_TYPES = [UNPAID_LEAVE_TYPE, "on_duty", "comp_off"];
 
 const VacationRequestModal = ({ onClose }) => {
   const [formData, setFormData] = useState({
@@ -36,6 +41,7 @@ const VacationRequestModal = ({ onClose }) => {
     employeeId: "",
     isHalfDay: false,
     halfDayType: "",
+    compOffFor: "",
   });
   const [selectionMode, setSelectionMode] = useState("start");
   const [currentMonth, setCurrentMonth] = useState(new Date());
@@ -76,7 +82,7 @@ const VacationRequestModal = ({ onClose }) => {
   useEffect(() => {
     if (targetOnProbation) {
       setFormData((prev) =>
-        prev.type === UNPAID_LEAVE_TYPE
+        PROBATION_TYPES.includes(prev.type)
           ? prev
           : { ...prev, type: UNPAID_LEAVE_TYPE }
       );
@@ -117,7 +123,10 @@ const VacationRequestModal = ({ onClose }) => {
         exceeded.remaining === 0 || exceeded.remaining > 1 ? "days" : "day"
       } left for ${exceeded.year}. Choose fewer days or another leave type.`
     : "";
-  const blockedMessage = conflictMessage || balanceMessage;
+  // A missing worked day is only pointed out on submit
+  const compOffIssue = compOffProblem(formData, existingRequests);
+  const blockedMessage =
+    conflictMessage || balanceMessage || (formData.compOffFor ? compOffIssue : "");
 
   // Long sick leave is approved only with a medical document: it can come now
   // or later from the dashboard
@@ -136,7 +145,10 @@ const VacationRequestModal = ({ onClose }) => {
     setFormData((prev) => ({
       ...prev,
       type,
+      // One comp-off is one day
+      ...(type === "comp_off" ? { endDate: prev.startDate } : {}),
     }));
+    if (type === "comp_off") setSelectionMode("start");
   };
 
   const handleSubmit = async (e) => {
@@ -144,9 +156,9 @@ const VacationRequestModal = ({ onClose }) => {
     setIsSubmitting(true);
     setSubmitError("");
 
-    if (targetOnProbation && formData.type !== UNPAID_LEAVE_TYPE) {
+    if (targetOnProbation && !PROBATION_TYPES.includes(formData.type)) {
       setSubmitError(
-        "During probation only unpaid leave can be requested."
+        "During probation only unpaid leave, on duty or comp-off can be requested."
       );
       setIsSubmitting(false);
       return;
@@ -166,8 +178,8 @@ const VacationRequestModal = ({ onClose }) => {
       return;
     }
 
-    if (blockedMessage) {
-      setSubmitError(blockedMessage);
+    if (blockedMessage || compOffIssue) {
+      setSubmitError(blockedMessage || compOffIssue);
       setIsSubmitting(false);
       return;
     }
@@ -186,6 +198,7 @@ const VacationRequestModal = ({ onClose }) => {
         startDate: new Date(formData.startDate).toISOString(),
         endDate: new Date(formData.endDate).toISOString(),
         reason: formData.reason.trim(),
+        compOffFor: formData.type === "comp_off" ? formData.compOffFor : undefined,
         project: formData.project || undefined,
         employeeId: formData.employeeId || undefined,
         isHalfDay: formData.isHalfDay,
@@ -235,7 +248,7 @@ const VacationRequestModal = ({ onClose }) => {
         isHalfDay: false,
         halfDayType: "",
       }));
-      setSelectionMode("end");
+      if (formData.type !== "comp_off") setSelectionMode("end");
     } else {
       const startDate = parseISO(formData.startDate);
       if (isBefore(date, startDate)) {
@@ -317,7 +330,7 @@ const VacationRequestModal = ({ onClose }) => {
             <h2 className="text-base font-bold text-slate-800 tracking-tight">Request Leave</h2>
             <p className="text-[11px] text-slate-400 font-medium">
               {targetOnProbation
-                ? "Probation: only unpaid leave is available."
+                ? "Probation: unpaid leave, on duty or comp-off only."
                 : "Pick dates, type, and reason."}
             </p>
           </div>
@@ -417,7 +430,7 @@ const VacationRequestModal = ({ onClose }) => {
               <h2 className="text-lg font-bold text-slate-800 tracking-tight">Request Leave</h2>
               <p className="text-[11px] text-slate-400 font-medium">
                 {targetOnProbation
-                  ? "Probation: only unpaid leave is available."
+                  ? "Probation: unpaid leave, on duty or comp-off only."
                   : "Select type and provide a reason."}
               </p>
             </div>
@@ -425,16 +438,20 @@ const VacationRequestModal = ({ onClose }) => {
             <div className="space-y-5 sm:space-y-6 flex-1">
               <div>
                 <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3 ml-1">Type</label>
-                <div className={`grid gap-2 p-1 bg-slate-50 rounded-xl border border-slate-100 ${
-                  targetOnProbation ? "grid-cols-1" : "grid-cols-2"
-                }`}>
+                <div className="grid grid-cols-2 gap-2 p-1 bg-slate-50 rounded-xl border border-slate-100">
                   {(targetOnProbation
-                    ? [{ key: UNPAID_LEAVE_TYPE, label: "unpaid leave" }]
+                    ? [
+                        { key: UNPAID_LEAVE_TYPE, label: "unpaid leave" },
+                        { key: "on_duty", label: "on duty" },
+                        { key: "comp_off", label: "comp-off" },
+                      ]
                     : [
                     { key: "vacation", label: "casual leave" },
                     { key: "sick_leave", label: "sick leave" },
                     { key: "remote_work", label: "remote work" },
                     { key: UNPAID_LEAVE_TYPE, label: "unpaid leave" },
+                    { key: "on_duty", label: "on duty" },
+                    { key: "comp_off", label: "comp-off" },
                   ]).map(({ key, label }) => (
                     <button
                       key={key}
@@ -448,12 +465,24 @@ const VacationRequestModal = ({ onClose }) => {
                     >
                       <span>{label.replace("_", " ")}</span>
                       <span className="text-[9px] sm:text-[8px] font-medium text-slate-400 mt-0.5">
-                        ({balanceOf(key)} days)
+                        {key === "on_duty"
+                          ? "(field work)"
+                          : key === "comp_off"
+                            ? "(for a day worked)"
+                            : `(${balanceOf(key)} days)`}
                       </span>
                     </button>
                   ))}
                 </div>
               </div>
+
+              {formData.type === "comp_off" && (
+                <WorkedDayField
+                  value={formData.compOffFor}
+                  onChange={(compOffFor) => setFormData((prev) => ({ ...prev, compOffFor }))}
+                  employeeId={formData.employeeId}
+                />
+              )}
 
               <div>
                 <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3 ml-1">Reason <span className="text-rose-500">*</span></label>
@@ -462,7 +491,13 @@ const VacationRequestModal = ({ onClose }) => {
                   value={formData.reason}
                   onChange={handleChange}
                   required
-                  placeholder="Explain your leave request..."
+                  placeholder={
+                    formData.type === "on_duty"
+                      ? "Client or shoot location, and the purpose..."
+                      : formData.type === "comp_off"
+                        ? "What you worked on that day..."
+                        : "Explain your leave request..."
+                  }
                   className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-xs focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all outline-none min-h-[80px] sm:min-h-[90px] resize-none font-medium text-slate-600"
                 />
               </div>
@@ -583,7 +618,7 @@ const VacationRequestModal = ({ onClose }) => {
 
               {targetOnProbation && (
                 <div className="p-3 bg-amber-50 border border-amber-100 rounded-xl text-amber-700 text-[11px] font-semibold text-center">
-                  Don't have paid leave in probation. Unpaid leave can be requested.
+                  Don't have paid leave in probation. Unpaid leave, on duty or comp-off can be requested.
                 </div>
               )}
 

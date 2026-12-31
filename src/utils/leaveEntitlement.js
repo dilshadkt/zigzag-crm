@@ -38,6 +38,14 @@ const getUnpaidLimit = (employee, leavePolicy = []) => {
   return policyQuota;
 };
 
+// Remote work has its own "remote" policy entry. Until it is saved it follows the
+// unpaid quota, as before. Same rule as the API.
+export const getRemoteQuota = (leavePolicy = []) => {
+  const own = findPolicyType(leavePolicy, "remote", "remote");
+  if (own) return own.yearlyQuota ?? 0;
+  return findPolicyQuota(leavePolicy, "unpaid", "unpaid", 50);
+};
+
 export const getLeaveLimits = (employee, leavePolicy = []) => {
   const unpaidLeave = getUnpaidLimit(employee, leavePolicy);
 
@@ -47,6 +55,8 @@ export const getLeaveLimits = (employee, leavePolicy = []) => {
       sick_leave: 0,
       remote_work: 0,
       unpaid_leave: unpaidLeave,
+      on_duty: null,
+      comp_off: null,
     };
   }
 
@@ -61,11 +71,10 @@ export const getLeaveLimits = (employee, leavePolicy = []) => {
       custom.sick_leave,
       findPolicyQuota(leavePolicy, "sick", "sick", 12)
     ),
-    remote_work: pickQuota(
-      custom.remote_work,
-      findPolicyQuota(leavePolicy, "unpaid", "unpaid", 50)
-    ),
+    remote_work: pickQuota(custom.remote_work, getRemoteQuota(leavePolicy)),
     unpaid_leave: unpaidLeave,
+    on_duty: null,
+    comp_off: null,
   };
 };
 
@@ -83,7 +92,7 @@ export const leaveDaysInYear = (leave, year) => {
 
 // Days per type taken in a year; pending requests reserve their days too
 export const leaveUsedInYear = (vacations, year) => {
-  const used = { vacation: 0, sick_leave: 0, remote_work: 0, unpaid_leave: 0 };
+  const used = { vacation: 0, sick_leave: 0, remote_work: 0, unpaid_leave: 0, on_duty: 0, comp_off: 0 };
   (vacations || []).forEach((leave) => {
     if (!["pending", "approved"].includes(leave.status)) return;
     used[leave.type] += leaveDaysInYear(leave, year);

@@ -8,6 +8,9 @@ import UserProfile from "../../components/settings/profile";
 import EmployeeSettings from "../../components/settings/employeeSettings";
 import PageSuspense from "../../components/shared/PageSuspense";
 
+const canSetUpKpi = (hasPermission) =>
+  ["configure", "reviewAll", "calibrate", "approve"].some((key) => hasPermission("kpi", key));
+
 const SettingsLayout = () => {
   const [selected, setSelected] = useState(SETTINGS[0].id);
   const { user } = useAuth();
@@ -24,7 +27,8 @@ const SettingsLayout = () => {
                                hasPermission("settings", "managePositions") || 
                                hasPermission("settings", "manageTaskFlows") ||
                                hasPermission("settings", "manageSecurity") ||
-                               hasPermission("settings", "manageMaster");
+                               hasPermission("settings", "manageMaster") ||
+                               canSetUpKpi(hasPermission);
 
   // Filter settings based on user's route access and granular permissions
   const accessibleSettings = SETTINGS.filter((setting) => {
@@ -56,6 +60,11 @@ const SettingsLayout = () => {
       // 4. Master: Available if they have manageMaster
       if (setting.path === "master" || setting.path === "rules") {
         return hasPermission("settings", "manageMaster");
+      }
+
+      // KPI Setup: whoever sets it up, reviews everyone or approves
+      if (setting.path === "kpi") {
+        return canSetUpKpi(hasPermission);
       }
 
       // 5. Billing: Strictly admin only

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import ReviewReminder from "../../features/kpi/ReviewReminder";
 import { attendanceApi } from "../../features/attendance/api/attendanceApi";
 import { useGetAllEmployees } from "../../api/hooks";
 import { FiClock, FiCalendar, FiCoffee, FiAlertCircle, FiDownload, FiSearch } from "react-icons/fi";
@@ -37,6 +38,8 @@ const LEAVE_TYPE_LABELS = {
     sick_leave: "Sick Leave",
     remote_work: "Work Remotely",
     unpaid_leave: "Unpaid Leave",
+    on_duty: "On Duty",
+    comp_off: "Comp-Off",
 };
 
 const leaveTypeLabel = (type) =>
@@ -263,11 +266,11 @@ const HRDashboardPage = () => {
         if (!reportData) return;
 
         let csvContent = "data:text/csv;charset=utf-8,";
-        csvContent += "Staff Name,Email,Position,Present Days,Leave Days,Total Worked Hours,Total Break Time (mins),Overtime (hrs),Late Arrivals,Days Without Break,All Clocked Hours\r\n";
+        csvContent += "Staff Name,Email,Position,Present Days,Leave Days,Comp-Off Days (in Leave Days),Remote Days,On Duty Days,Total Worked Hours,Total Break Time (mins),Overtime (hrs),Late Arrivals,Days Without Break,All Clocked Hours\r\n";
 
         if (Array.isArray(reportData)) {
             reportData.forEach(row => {
-                csvContent += `"${row.employee?.name}","${row.employee?.email}","${row.employee?.position || "N/A"}",${row.presentDays},${row.leaveDays},${workedHours(row).toFixed(2)},${row.totalBreakDuration},${row.totalOvertimeHours},${row.lateDaysCount},${row.noBreakDaysCount || 0},${row.totalWorkingHours}\r\n`;
+                csvContent += `"${row.employee?.name}","${row.employee?.email}","${row.employee?.position || "N/A"}",${row.presentDays},${row.leaveDays},${row.compOffDays || 0},${row.remoteDays || 0},${row.onDutyDays || 0},${workedHours(row).toFixed(2)},${row.totalBreakDuration},${row.totalOvertimeHours},${row.lateDaysCount},${row.noBreakDaysCount || 0},${row.totalWorkingHours}\r\n`;
             });
         }
 
@@ -296,6 +299,9 @@ const HRDashboardPage = () => {
                 return {
                     presentDays: empReport.presentDays || 0,
                     leaveDays: empReport.leaveDays || 0,
+                    compOffDays: empReport.compOffDays || 0,
+                    remoteDays: empReport.remoteDays || 0,
+                    onDutyDays: empReport.onDutyDays || 0,
                     workingHours: workedHours(empReport),
                     breakTime: empReport.totalBreakDuration || 0,
                     overtime: empReport.totalOvertimeHours || 0,
@@ -307,12 +313,15 @@ const HRDashboardPage = () => {
         return reportData.reduce((acc, curr) => {
             acc.presentDays += curr.presentDays || 0;
             acc.leaveDays += curr.leaveDays || 0;
+            acc.compOffDays += curr.compOffDays || 0;
+            acc.remoteDays += curr.remoteDays || 0;
+            acc.onDutyDays += curr.onDutyDays || 0;
             acc.workingHours += workedHours(curr);
             acc.breakTime += curr.totalBreakDuration || 0;
             acc.overtime += curr.totalOvertimeHours || 0;
             acc.lateCount += curr.lateDaysCount || 0;
             return acc;
-        }, { presentDays: 0, leaveDays: 0, workingHours: 0, breakTime: 0, overtime: 0, lateCount: 0 });
+        }, { presentDays: 0, leaveDays: 0, compOffDays: 0, remoteDays: 0, onDutyDays: 0, workingHours: 0, breakTime: 0, overtime: 0, lateCount: 0 });
     }, [reportData, selectedEmployeeId]);
 
     const hoursNotes = workedHoursNotes(singleEmployeeReport);
@@ -412,6 +421,11 @@ const HRDashboardPage = () => {
             });
         });
         const todayYmd = toYmd(new Date());
+        // Remote work and on duty: working days, shown apart from leave
+        const awayByYmd = {};
+        (singleEmployeeReport.workingAway || []).forEach((away) => {
+            awayByYmd[away.date] = away;
+        });
 
         const calendarDays = singleEmployeeReport.calendarDays;
         if (!calendarDays) {
@@ -429,9 +443,11 @@ const HRDashboardPage = () => {
         return calendarDays.map((day) => {
             const log = logByYmd[day.date];
             const leave = leaveByYmd[day.date];
+            const away = awayByYmd[day.date];
             let status;
             if (log) status = "present";
             else if (leave) status = "leave";
+            else if (away) status = away.type === "on_duty" ? "onDuty" : "remote";
             else if (day.isHoliday) status = "holiday";
             else if (day.isWeeklyOff) status = "weeklyOff";
             else if (day.date > todayYmd) status = "upcoming";
@@ -468,6 +484,8 @@ const HRDashboardPage = () => {
     const DAY_STATUS_STYLES = {
         present: { label: "Present", badge: "bg-emerald-50 text-emerald-600 border-emerald-100", row: "" },
         leave: { label: "On Leave", badge: "bg-red-50 text-red-600 border-red-100", row: "bg-red-50/30" },
+        onDuty: { label: "On Duty", badge: "bg-amber-50 text-amber-600 border-amber-100", row: "bg-amber-50/30" },
+        remote: { label: "Remote Work", badge: "bg-violet-50 text-violet-600 border-violet-100", row: "bg-violet-50/30" },
         holiday: { label: "Holiday", badge: "bg-purple-50 text-purple-600 border-purple-100", row: "bg-purple-50/40" },
         weeklyOff: { label: "Office Off Day", badge: "bg-slate-100 text-slate-600 border-slate-200", row: "bg-slate-100/70" },
         absent: { label: "Absent", badge: "bg-orange-50 text-orange-600 border-orange-100", row: "bg-orange-50/30" },
@@ -496,6 +514,7 @@ const HRDashboardPage = () => {
 
             {/* Leaves with work due, covers to undo (shown only to those who can act) */}
             <AttentionPanel />
+            <ReviewReminder />
 
             {/* Hiring, interns and exits (people with HR access) */}
             <HrSummaryStrip />
@@ -684,6 +703,11 @@ const HRDashboardPage = () => {
                         </div>
                         <span className="text-xs font-medium text-slate-400 tracking-wider mt-1">Present Days</span>
                         <h3 className="text-xl font-bold text-slate-800">{totals.presentDays}</h3>
+                        {(totals.remoteDays > 0 || totals.onDutyDays > 0) && (
+                            <span className="text-[10px] font-medium text-slate-500">
+                                Remote {totals.remoteDays} · On duty {totals.onDutyDays}
+                            </span>
+                        )}
                     </div>
 
                     {/* Card 2 */}
@@ -696,6 +720,9 @@ const HRDashboardPage = () => {
                         </div>
                         <span className="text-xs font-medium text-slate-400 tracking-wider mt-1">Leave Days</span>
                         <h3 className="text-xl font-bold text-slate-800">{totals.leaveDays}</h3>
+                        {totals.compOffDays > 0 && (
+                            <span className="text-[10px] font-medium text-slate-500">Includes comp-off {totals.compOffDays}</span>
+                        )}
                         {selectedEmployeeId && totals.leaveDays > 0 && (
                             <span className="text-[10px] font-medium text-red-500">{showLeaveDates ? "Hide dates" : "Click to view dates"}</span>
                         )}

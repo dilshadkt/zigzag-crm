@@ -56,6 +56,25 @@ export const useCreateFacultyWork = () =>
   });
 export const useDeleteFacultyWork = () => useWrite(academyApi.deleteFacultyWork, { success: "Task removed" });
 
+// Previews change nothing, so they do not refresh the academy queries
+export const usePreviewBatchPlan = () =>
+  useMutation({ mutationFn: academyApi.previewBatchPlan, onError: (e) => toast.error(errorMessage(e)) });
+export const usePreviewReschedule = () =>
+  useMutation({ mutationFn: academyApi.previewReschedule, onError: (e) => toast.error(errorMessage(e)) });
+export const useCreateBatchPlan = () =>
+  useWrite(academyApi.createBatchPlan, {
+    success: (d) => `${d.created} class${d.created === 1 ? "" : "es"} sent to Tasks${d.remaining ? ` · ${d.remaining} more to create` : ""}`,
+  });
+export const useApplyReschedule = () =>
+  useWrite(academyApi.applyReschedule, {
+    success: (d) =>
+      [d.moved && `${d.moved} moved`, d.substituted && `${d.substituted} given to a substitute`, d.extra && "1 extra class added"].filter(Boolean).join(" · ") ||
+      "Cancelled dates saved",
+  });
+export const useSaveLesson = () => useWrite(academyApi.saveLesson, { success: "Lesson saved" });
+export const useDelivery = () => useRead("delivery", academyApi.delivery);
+export const useReopenDay = () => useWrite(academyApi.reopenDay, { success: "Day reopened" });
+
 export const useLeaves = (params) => useRead("leaves", academyApi.leaves, params, { placeholderData: keepPreviousData });
 export const useCreateLeave = () => useWrite(academyApi.createLeave, { success: (d) => (d.leave?.status === "approved" ? "Leave added and approved" : "Leave request added") });
 export const useDecideLeave = () =>
