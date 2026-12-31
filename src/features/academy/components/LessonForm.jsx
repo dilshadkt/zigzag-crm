@@ -12,9 +12,10 @@ const PLAN = [
 
 /**
  * One class's lesson plan and, from its day on, what was really taught.
- * Topics ticked here are ticked in the batch syllabus as well.
+ * Topics ticked here are ticked in the batch syllabus as well (only this
+ * batch's, when the class is combined).
  */
-const LessonForm = ({ task, module, today, canEdit, onExtra }) => {
+const LessonForm = ({ task, batchId, module, today, canEdit, onExtra }) => {
   const save = useSaveLesson();
   const lesson = task.lesson || {};
   const held = task.day <= today;
@@ -33,7 +34,7 @@ const LessonForm = ({ task, module, today, canEdit, onExtra }) => {
 
   const submit = (recordTaught) => {
     const { coveredTopics, actualMinutes, ...rest } = form;
-    save.mutate({ taskId: task._id, ...rest, ...(recordTaught ? { coveredTopics, actualMinutes: Number(actualMinutes) || 0 } : {}) });
+    save.mutate({ taskId: task._id, batch: batchId, ...rest, ...(recordTaught ? { coveredTopics, actualMinutes: Number(actualMinutes) || 0 } : {}) });
   };
 
   return (
@@ -45,6 +46,9 @@ const LessonForm = ({ task, module, today, canEdit, onExtra }) => {
           </Field>
         ))}
       </div>
+      {task.combinedWith?.length > 0 && (
+        <p className="text-xs text-slate-500">The plan, minutes and notes are shared by the combined batches. Topics taught are for this batch only.</p>
+      )}
       {held ? (
         <>
           {topics.length > 0 && (

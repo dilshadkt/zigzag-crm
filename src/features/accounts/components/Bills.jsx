@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { FiChevronLeft, FiChevronRight, FiExternalLink, FiFileText, FiPaperclip, FiX } from "react-icons/fi";
+import BillsUpload from "./BillsUpload";
+import { FiChevronLeft, FiChevronRight, FiExternalLink, FiFileText, FiX } from "react-icons/fi";
 
 const nameOf = (file) => file.name || "Bill";
 // Older files may have no saved type, so the name and link are checked too
@@ -42,7 +43,7 @@ export const BillViewer = ({ files = [], index, onIndex, onClose }) => {
   const type = typeOf(file);
   const url = safeUrl(file);
   return createPortal(
-    <div className="fixed inset-0 z-[10030] bg-slate-900/90 flex flex-col" role="dialog" aria-modal="true" aria-label={`Bill: ${nameOf(file)}`}>
+    <div className="fixed inset-0 z-[10030] bg-slate-900/90 flex flex-col" role="dialog" aria-modal="true" aria-label={`Bill: ${nameOf(file)}`} onClick={(e) => e.stopPropagation()}>
       <div className="flex items-center justify-between gap-3 px-4 py-3 text-white">
         <p className="text-sm font-semibold truncate">
           {nameOf(file)}
@@ -118,19 +119,82 @@ export const BillTiles = ({ files = [], onRemove }) => {
   );
 };
 
-/** "1 bill" in a list row. Opens the bills without opening the record. */
+/** A small picture of a bill. `livePdf` draws a PDF's first page, for forms that show only a few. */
+const BillThumb = ({ file, livePdf }) => {
+  const [broken, setBroken] = useState(false);
+  const url = safeUrl(file);
+  const type = typeOf(file);
+  if (type === "image" && url && !broken) {
+    return <img src={url} alt="" loading="lazy" onError={() => setBroken(true)} className="w-full h-full object-cover object-top" />;
+  }
+  // Phones mostly can't draw a PDF inside a page; they get the icon
+  if (livePdf && type === "pdf" && url && navigator.pdfViewerEnabled) {
+    return <iframe src={`${url}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`} title="" tabIndex={-1} aria-hidden="true" className="w-[400%] h-[400%] origin-top-left scale-25 pointer-events-none bg-white" />;
+  }
+  return (
+    <span className="w-full h-full flex flex-col items-center justify-center text-slate-400 text-[9px] font-bold">
+      <FiFileText className="w-4 h-4" />{type === "pdf" ? "PDF" : "File"}
+    </span>
+  );
+};
+
+/**
+ * The bills of a form, for the Drawer's `pinned` slot: always on screen with a preview of
+ * each file and the button to add more. A click opens one large.
+ */
+export const BillsBar = ({ files = [], onAdd, onRemove, onBusy, max, label = "Receipts & bills" }) => {
+  const [index, setIndex] = useState(null);
+  return (
+    <div role="group" aria-label={label}>
+      <p className="text-xs font-semibold text-slate-600 mb-1.5">{label}</p>
+      <ul className="flex gap-2 overflow-x-auto">
+        {files.map((file, i) => (
+          <li key={file.url} className="relative shrink-0 w-24 h-24 rounded-xl border border-slate-200 bg-white overflow-hidden">
+            <BillThumb file={file} livePdf />
+            <button type="button" onClick={() => setIndex(i)} className="absolute inset-0 rounded-xl hover:bg-slate-900/10" title={nameOf(file)} aria-label={`View ${nameOf(file)}`} />
+            <button type="button" onClick={() => onRemove(i)} className="absolute top-1 right-1 w-6 h-6 rounded-lg bg-white/90 border border-slate-200 text-slate-500 hover:text-red-500 flex items-center justify-center" aria-label={`Remove ${nameOf(file)}`}><FiX className="w-3.5 h-3.5" /></button>
+          </li>
+        ))}
+        <li className={files.length ? "shrink-0" : "flex-1"}>
+          <BillsUpload
+            onAdd={onAdd}
+            onBusy={onBusy}
+            disabled={Boolean(max) && files.length >= max}
+            label={files.length ? "Add more" : "Attach a photo or PDF"}
+            className={`${files.length ? "w-24 flex-col" : "w-full"} h-24 flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-white text-xs font-semibold text-[#3F8CFF] hover:bg-blue-50`}
+          />
+        </li>
+      </ul>
+      <BillViewer files={files} index={index} onIndex={setIndex} onClose={() => setIndex(null)} />
+    </div>
+  );
+};
+
+const SHOWN = 3;
+
+/** Small previews of the bills in a list row. Opens them without opening the record. */
 export const BillsChip = ({ files = [] }) => {
   const [index, setIndex] = useState(null);
-  if (!files.length) return null;
+  if (!files?.length) return null;
   return (
     <>
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); setIndex(0); }}
-        className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-[#3F8CFF] text-[11px] font-semibold hover:bg-blue-100"
-      >
-        <FiPaperclip className="w-3 h-3" /> {files.length} bill{files.length === 1 ? "" : "s"}
-      </button>
+      <span className="mt-1 flex items-center gap-1">
+        {files.slice(0, SHOWN).map((file, i) => (
+          <button
+            key={file.url}
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setIndex(i); }}
+            title={nameOf(file)}
+            aria-label={`View ${nameOf(file)}`}
+            className="w-10 h-10 shrink-0 rounded-lg border border-slate-200 bg-slate-50 overflow-hidden hover:border-[#3F8CFF]"
+          >
+            <BillThumb file={file} />
+          </button>
+        ))}
+        {files.length > SHOWN && (
+          <button type="button" onClick={(e) => { e.stopPropagation(); setIndex(SHOWN); }} className="h-10 px-2 rounded-lg bg-blue-50 text-[#3F8CFF] text-[11px] font-semibold hover:bg-blue-100" aria-label={`View ${files.length - SHOWN} more bills`}>+{files.length - SHOWN}</button>
+        )}
+      </span>
       <BillViewer files={files} index={index} onIndex={setIndex} onClose={() => setIndex(null)} />
     </>
   );

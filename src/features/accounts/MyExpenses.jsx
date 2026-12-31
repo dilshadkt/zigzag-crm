@@ -3,7 +3,7 @@ import { toast } from "react-hot-toast";
 import { FiCreditCard, FiPlus } from "react-icons/fi";
 import { useAddExpenseRequestBills, useMyExpenseRequests, useSaveExpenseRequest, useWithdrawExpenseRequest } from "./hooks/useAccounts";
 import { REQUEST_STATE, REQUEST_TYPES, fmtDate, fmtMoney, requestTypeLabel, toInputDate } from "./utils/format";
-import { BillTiles, BillsChip } from "./components/Bills";
+import { BillsBar, BillsChip } from "./components/Bills";
 import BillsUpload from "./components/BillsUpload";
 import { ConfirmModal, Drawer, EmptyState, ErrorState, Field, Pagination, Spinner, StatusBadge, btnGhost, btnPrimary, btnSmall, inputCls } from "./components/ui";
 
@@ -40,6 +40,15 @@ const RequestDrawer = ({ isOpen, request, onClose }) => {
       onClose={onClose}
       title={request ? "Edit request" : "Request an expense"}
       subtitle="Accounts will approve or reject it, and you'll be told either way."
+      pinned={
+        <BillsBar
+          files={form.attachments}
+          onBusy={setUploading}
+          max={MAX_BILLS}
+          onAdd={(files) => setForm((f) => ({ ...f, attachments: [...f.attachments, ...files].slice(0, MAX_BILLS) }))}
+          onRemove={(i) => setForm((f) => ({ ...f, attachments: f.attachments.filter((_, j) => j !== i) }))}
+        />
+      }
       footer={
         <>
           <button className={btnGhost} onClick={onClose}>Cancel</button>
@@ -75,12 +84,7 @@ const RequestDrawer = ({ isOpen, request, onClose }) => {
         <Field label="Client" hint="If it was for a client's work">
           <input className={inputCls} maxLength={200} value={form.clientName} onChange={(e) => set({ clientName: e.target.value })} />
         </Field>
-        <Field label="Bills" group hint={form.alreadyPaid ? "A photo or PDF of the bill helps it get approved" : "You can add the bill after it is approved"}>
-          <div className="space-y-2">
-            <BillTiles files={form.attachments} onRemove={(i) => set({ attachments: form.attachments.filter((_, j) => j !== i) })} />
-            <BillsUpload onBusy={setUploading} disabled={form.attachments.length >= MAX_BILLS} onAdd={(files) => setForm((f) => ({ ...f, attachments: [...f.attachments, ...files].slice(0, MAX_BILLS) }))} />
-          </div>
-        </Field>
+        <p className="text-[11px] text-slate-400">{form.alreadyPaid ? "A photo or PDF of the bill, attached above, helps it get approved." : "You can add the bill after it is approved."}</p>
         <Field label="Notes"><textarea className={inputCls} rows={2} maxLength={1000} value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
       </form>
     </Drawer>

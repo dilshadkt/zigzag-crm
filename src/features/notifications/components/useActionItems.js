@@ -7,6 +7,7 @@ import { useReviewRequests } from "../../taskRequests/api";
 import { useWaiting } from "../../dailyReports/api";
 import { useKpiWaiting } from "../../kpi/api";
 import { waitingParts } from "../../kpi/ReviewReminder";
+import { useIncentivesWaiting } from "../../incentives/api";
 import { useMyPolicies } from "../../hr/hooks/useHr";
 import { useAttention, useCanSeeAttention } from "../../../components/dashboard/attention/api";
 
@@ -35,6 +36,8 @@ export const useActionItems = (category = "all") => {
   const { data: reports } = useWaiting(isStaff);
 
   const { data: kpi } = useKpiWaiting(isStaff);
+
+  const { data: incentives } = useIncentivesWaiting(isStaff);
 
   const items = [];
   if (category === "all" || category === "hr") {
@@ -74,6 +77,9 @@ export const useActionItems = (category = "all") => {
   }
   if ((category === "all" || category === "hr") && kpi?.setupItems > 0) {
     items.push({ key: "kpi-setup", icon: FiTarget, urgent: false, title: `${kpi.setupItems} KPI setup ${kpi.setupItems === 1 ? "change" : "changes"} to approve`, sub: "Sent for approval", to: "/settings/kpi" });
+  }
+  if ((category === "all" || category === "hr") && incentives?.todo?.length > 0) {
+    items.push({ key: "incentives", icon: FiTarget, urgent: false, title: `Incentives: ${incentives.todo.join(", ")}`, sub: "Commission and team pool", to: incentives.rulesOnly ? "/incentives?tab=rules" : "/incentives?tab=month" });
   }
   const tasksToDecide = taskRequests?.toDecide || 0;
   if ((category === "all" || category === "tasks") && tasksToDecide > 0) {

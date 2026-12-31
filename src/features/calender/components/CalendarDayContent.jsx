@@ -10,7 +10,7 @@ const CalendarDayContent = ({
   isEmployee,
 }) => {
   // Get all items for this date
-  const { projects, tasks, subtasks, birthdays } =
+  const { projects, tasks, subtasks, birthdays, pastRounds = [] } =
     calendarData.getItemsForDate(date);
 
   // Check if this date is today
@@ -41,6 +41,7 @@ const CalendarDayContent = ({
     projects.length +
     orderedTasks.length +
     orderedSubtasks.length +
+    pastRounds.length +
     birthdays.length;
 
   // Combine all items with priority order
@@ -69,6 +70,12 @@ const CalendarDayContent = ({
       idx,
       priority: item.isCarriedTask ? 5 : 4, // Actual subtasks before carried subtasks
     })),
+    ...pastRounds.map((item, idx) => ({
+      type: "pastRound",
+      data: item,
+      idx,
+      priority: 4.5, // After what is due that day
+    })),
   ];
 
   // Sort by priority
@@ -96,6 +103,7 @@ const CalendarDayContent = ({
     ? projects.length +
       actualTasks.length +
       actualSubtasks.length +
+      pastRounds.length +
       birthdays.length
     : totalItems;
   const hasMore = actualTotalItems > itemsToShow;

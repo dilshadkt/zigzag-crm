@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useKpiWaiting } from "../../features/kpi/api";
+import { useIncentivesWaiting } from "../../features/incentives/api";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
@@ -253,10 +254,13 @@ const DashboardHeader = () => {
   // KPI shows once it is set up: to reviewers, and to staff when their score is open to them
   const { data: kpi } = useKpiWaiting(!!user && user.role !== "client");
   const showKpi = Boolean(kpi?.enabled && (kpi.visible || kpi.access?.reviews || kpi.access?.adjust));
+  const { data: incentives } = useIncentivesWaiting(!!user && user.role !== "client");
+  const showIncentives = Boolean(incentives?.access?.approve || (incentives?.enabled && (incentives.visible || incentives.access?.any)));
 
   // Filter sidebar menu based on user permissions
   const filteredSidebar = sidebarMenuItems.filter((item) => {
     if (item.routeKey === "my-kpi") return showKpi;
+    if (item.routeKey === "incentives") return showIncentives;
 
     // Company admins have full access to all menu items EXCEPT Company Dashboard
     if (isCompanyAdmin) {

@@ -395,8 +395,8 @@ const HRDashboardPage = () => {
                     current.earlyOutBy = Math.max(current.earlyOutBy, log.earlyOutBy || 0);
                 }
 
-                // Late logic
-                if (log.isLate && (!current.clockInTime || new Date(log.clockInTime) === new Date(current.clockInTime))) {
+                // Only the first session of a day can be flagged late
+                if (log.isLate) {
                     current.isLate = true;
                     if (log.lateBy > current.lateBy) current.lateBy = log.lateBy;
                 }
@@ -1122,6 +1122,8 @@ const HRDashboardPage = () => {
                                                                 <td className="py-2 px-3">
                                                                     {log.isLate ? (
                                                                         <span className="px-2 py-0.5 text-xs font-semibold bg-amber-50 text-amber-600 rounded-full border border-amber-100">Late by {log.lateBy}m</span>
+                                                                    ) : singleEmployeeReport?.hourBased ? (
+                                                                        <span className="px-2 py-0.5 text-xs font-semibold bg-slate-50 text-slate-500 rounded-full border border-slate-200" title="Judged on daily hours, not on a start time">Hour-based</span>
                                                                     ) : (
                                                                         <span className="px-2 py-0.5 text-xs font-semibold bg-emerald-50 text-emerald-600 rounded-full border border-emerald-100">On time</span>
                                                                     )}

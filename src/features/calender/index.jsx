@@ -232,7 +232,7 @@ const Calendar = () => {
 
   // Open modal with events for selected day
   const openEventsModal = (date) => {
-    const { projects, tasks, subtasks, birthdays } =
+    const { projects, tasks, subtasks, birthdays, pastRounds } =
       calendarData.getItemsForDate(date);
 
     setSelectedDayData({
@@ -241,6 +241,7 @@ const Calendar = () => {
       tasks,
       subtasks,
       birthdays,
+      pastRounds,
       formattedDate: format(date, "EEEE, MMMM d, yyyy"),
     });
     setModalOpen(true);

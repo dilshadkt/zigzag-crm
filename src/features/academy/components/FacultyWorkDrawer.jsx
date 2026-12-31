@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { FiBriefcase, FiSend, FiTrash2 } from "react-icons/fi";
-import { Drawer, EmptyState, ErrorState, Field, SegmentedTabs, Spinner, StatusBadge, btnPrimary, inputCls, selectCls } from "../../accounts/components/ui";
+import { ConfirmModal, Drawer, EmptyState, ErrorState, Field, SegmentedTabs, Spinner, StatusBadge, btnPrimary, inputCls, selectCls } from "../../accounts/components/ui";
 import { useCreateFacultyWork, useDeleteFacultyWork, useFacultyWork, useTrainers } from "../hooks/useAcademy";
 import { CLASS_DAYS, fmtDay, todayKey } from "../utils";
 import BatchPlanPanel from "./BatchPlanPanel";
 import CategorySelect from "./CategorySelect";
+import CombineBatches, { combineBody, matchModules } from "./CombineBatches";
 import { useAuth } from "../../../hooks/useAuth";
 import LessonForm from "./LessonForm";
 import ReschedulePanel from "./ReschedulePanel";
@@ -30,7 +31,7 @@ const TASK_STATUS = {
   "client-approved": { label: "Approved", cls: "bg-emerald-50 text-emerald-700" },
 };
 
-const emptyForm = () => ({ kind: "class", module: "", faculty: "", category: "", fromDay: todayKey(), toDay: todayKey(), hours: "", title: "", notes: "" });
+const emptyForm = () => ({ kind: "class", module: "", faculty: "", category: "", fromDay: todayKey(), toDay: todayKey(), hours: "", title: "", notes: "", combine: {} });
 
 /**
  * A batch's classes, practicals and duties in the main Tasks module: the
@@ -47,6 +48,8 @@ const FacultyWorkDrawer = ({ batch, course, canManage, canRecord, onClose }) => 
   const [mode, setMode] = useState("send");
   const [openLesson, setOpenLesson] = useState(null); // task whose lesson is open
   const [extraFor, setExtraFor] = useState(null); // class that needs another one
+  const [removing, setRemoving] = useState(null); // combined class about to be removed
+  const [clashes, setClashes] = useState([]); // classes just sent beside another one
   if (!batch) return null;
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
@@ -70,8 +73,14 @@ const FacultyWorkDrawer = ({ batch, course, canManage, canRecord, onClose }) => 
         hours: form.hours === "" ? undefined : Number(form.hours),
         title: form.title || undefined,
         notes: form.notes || undefined,
+        combine: isDuty ? undefined : combineBody(form.combine),
       },
-      { onSuccess: () => set({ title: "", notes: "" }) }
+      {
+        onSuccess: (d) => {
+          set({ title: "", notes: "" });
+          setClashes(d.clashes || []);
+        },
+      }
     );
 
   return (
@@ -109,7 +118,7 @@ const FacultyWorkDrawer = ({ batch, course, canManage, canRecord, onClose }) => 
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="Module" hint="Optional">
-                <select className={selectCls} value={form.module} onChange={(e) => set({ module: e.target.value })}>
+                <select className={selectCls} value={form.module} onChange={(e) => set({ module: e.target.value, combine: matchModules(form.combine, modules.find((m) => m._id === e.target.value)?.title) })}>
                   <option value="">Whole batch</option>
                   {modules.map((m) => (
                     <option key={m._id} value={m._id}>
@@ -135,6 +144,14 @@ const FacultyWorkDrawer = ({ batch, course, canManage, canRecord, onClose }) => 
               <Field label={isDuty ? "Due" : "To"} required>
                 <input type="date" className={inputCls} value={form.toDay} min={form.fromDay} onChange={(e) => set({ toDay: e.target.value })} />
               </Field>
+              {!isDuty && (
+                <CombineBatches
+                  batch={batch}
+                  moduleTitle={modules.find((m) => m._id === form.module)?.title}
+                  picked={form.combine}
+                  onChange={(combine) => set({ combine })}
+                />
+              )}
               <CategorySelect categories={categories} value={category} onChange={(value) => set({ category: value })} className="sm:col-span-2" />
               <Field label="Title" hint="Optional" className="sm:col-span-2">
                 <input
@@ -162,6 +179,12 @@ const FacultyWorkDrawer = ({ batch, course, canManage, canRecord, onClose }) => 
                 <FiSend /> {create.isPending ? "Sending…" : "Send to Tasks"}
               </button>
             </div>
+            {clashes.length > 0 && (
+              <p className="text-xs text-amber-800 bg-amber-50 rounded-lg px-3 py-2" data-testid="class-clashes">
+                The faculty also has {[...new Set(clashes.flatMap((c) => c.with))].join(", ")} on {clashes.map((c) => fmtDay(c.day)).join(", ")}. If it is the same
+                class, remove both tasks and send one with the batches combined, so the time and points count once.
+              </p>
+            )}
           </section>
         )}
 
@@ -184,6 +207,13 @@ const FacultyWorkDrawer = ({ batch, course, canManage, canRecord, onClose }) => 
                       {fmtDay(t.day)} · {KIND_LABELS[t.kind] || t.kind} · {t.assignees.map((a) => a.name).join(", ") || "Nobody assigned"}
                       {t.originalDay && t.originalDay !== t.day ? ` · moved from ${fmtDay(t.originalDay)}` : ""}
                     </p>
+                    {t.combinedWith?.length > 0 && <p className="text-xs text-blue-700">Combined with {t.combinedWith.map((b) => b.name).join(", ")}</p>}
+                    {t.attendanceMarked && t.day <= data.today && t.attendanceWaiting?.length > 0 && (
+                      <p className="text-xs text-amber-700">
+                        Attendance not marked for {t.attendanceWaiting.join(", ")}
+                        {t.pointsHeld ? ": points wait for it" : ""}
+                      </p>
+                    )}
                     {t.kind !== "duty" && t.day <= data.today && !t.attendanceMarked && (
                       <p className="text-xs text-amber-700">Attendance not marked{t.pointsHeld ? ": points wait for it" : ""}</p>
                     )}
@@ -202,7 +232,7 @@ const FacultyWorkDrawer = ({ batch, course, canManage, canRecord, onClose }) => 
                     {canManage && t.status === "todo" && (
                       <button
                         className="w-8 h-8 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center"
-                        onClick={() => remove.mutate(t._id)}
+                        onClick={() => (t.combinedWith?.length ? setRemoving(t) : remove.mutate(t._id))}
                         disabled={remove.isPending}
                         aria-label={`Remove ${t.title}`}
                       >
@@ -214,6 +244,7 @@ const FacultyWorkDrawer = ({ batch, course, canManage, canRecord, onClose }) => 
                 {openLesson === t._id && (
                   <LessonForm
                     task={t}
+                    batchId={batch._id}
                     module={modules.find((m) => m._id === t.module)}
                     today={data.today}
                     canEdit={canManage || canRecord || t.assignees.some((a) => a._id === user?._id)}
@@ -233,6 +264,16 @@ const FacultyWorkDrawer = ({ batch, course, canManage, canRecord, onClose }) => 
           )}
         </section>
       </div>
+      <ConfirmModal
+        isOpen={Boolean(removing)}
+        onClose={() => setRemoving(null)}
+        title="Remove combined class?"
+        message={`This is one class with ${removing?.combinedWith.map((b) => b.name).join(", ")}. It is removed for every batch.`}
+        confirmLabel="Remove"
+        danger
+        busy={remove.isPending}
+        onConfirm={() => remove.mutate(removing._id, { onSuccess: () => setRemoving(null) })}
+      />
     </Drawer>
   );
 };

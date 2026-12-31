@@ -22,6 +22,7 @@ import {
   FiActivity,
   FiCheckCircle,
   FiTarget,
+  FiAward,
   FiInstagram,
   FiAlertCircle,
   FiPhone,
@@ -243,6 +244,13 @@ export const SIDE_MENU = [
     icon: FiTarget,
     path: "/my-kpi",
     routeKey: "my-kpi",
+  },
+  {
+    id: 30,
+    title: "Incentives",
+    icon: FiAward,
+    path: "/incentives",
+    routeKey: "incentives",
   },
   {
     id: 24,

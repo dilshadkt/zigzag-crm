@@ -1,6 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { FaGift } from "react-icons/fa";
+import { FiCornerUpLeft } from "react-icons/fi";
 import {
   getProjectStyle,
   getTaskStyle,
@@ -28,7 +29,7 @@ const CalendarEventItem = ({ type, data, showExtraDetails = false }) => {
     let taskId;
 
     if (task.parentTask) {
-      projectId = task.project._id;
+      projectId = task.project?._id;
       taskId = task.parentTask._id;
     } else {
       projectId = task.project?._id;
@@ -63,6 +64,8 @@ const CalendarEventItem = ({ type, data, showExtraDetails = false }) => {
           showExtraDetails={showExtraDetails}
         />
       );
+    case "pastRound":
+      return <PastRoundItem round={data} onNavigate={handleTaskNavigation} showExtraDetails={showExtraDetails} />;
     case "birthday":
       return <BirthdayItem employee={data} />;
     default:
@@ -531,6 +534,15 @@ const SubtaskItem = ({ subtask, onNavigate, showExtraDetails }) => {
                     Subtask
                   </span>
                 )}
+                {subtask.reworkCount > 0 && (
+                  <span
+                    data-testid="rework-number"
+                    className="shrink-0 self-center rounded-sm bg-red-100 px-1 text-[9px] font-semibold text-red-700"
+                    title={`Sent back for re-work ${subtask.reworkCount} time${subtask.reworkCount === 1 ? "" : "s"}`}
+                  >
+                    {showExtraDetails ? `Re-work ${subtask.reworkCount}` : `R${subtask.reworkCount}`}
+                  </span>
+                )}
                 {isExtraSubtask && (
                   <span className="text-[10px] text-indigo-600 font-medium capitalize bg-indigo-100 px-1 rounded-sm flexCenter">
                     Extra
@@ -594,6 +606,45 @@ const SubtaskItem = ({ subtask, onNavigate, showExtraDetails }) => {
           </div>
         </div>
       </div>
+    </div>
+  );
+};
+
+const roundName = (n) => (n === 0 ? "Original work" : `Re-work ${n}`);
+
+// An earlier round of work that was sent back: stays on the day it was planned
+const PastRoundItem = ({ round, onNavigate, showExtraDetails }) => {
+  const people = (round.assignedTo || []).map((p) => p.name || p.firstName).filter(Boolean).join(", ");
+  const facts = [
+    round.submittedAt && `Submitted ${formatFullDate(round.submittedAt)}`,
+    `Sent back ${formatFullDate(round.sentBackAt)}${round.sentBackBy === "client" ? " by the client" : ""}`,
+    round.nextDate && `Re-work ${round.round + 1} due ${formatFullDate(round.nextDate)}`,
+  ].filter(Boolean);
+  return (
+    <div
+      data-testid="past-round"
+      data-round={round.round}
+      onClick={() => onNavigate(round)}
+      className="cursor-pointer rounded-md border-2 border-dashed border-gray-300 bg-gray-50 px-2 py-1.5 text-xs
+        text-gray-600 transition-all duration-200 hover:shadow-sm"
+      title={[`${roundName(round.round)}: ${round.title}`, people, ...facts, "Same subtask, not counted again"]
+        .filter(Boolean)
+        .join(" - ")}
+    >
+      <div className="flex items-center justify-between gap-1.5">
+        <span className="min-w-0 flex-1 truncate">{showExtraDetails ? round.title : truncateText(round.title, 10)}</span>
+        <span className="flex shrink-0 items-center gap-0.5 rounded bg-gray-200 px-1 text-[9px] font-semibold text-gray-700">
+          <FiCornerUpLeft /> {round.round === 0 ? "Original" : `R${round.round}`}
+        </span>
+      </div>
+      {showExtraDetails && (
+        <div className="mt-0.5 flex flex-col text-[11px] text-gray-500">
+          <span className="truncate">
+            {[round.parentTask?.title, round.project?.name || "No project", people].filter(Boolean).join(" · ")}
+          </span>
+          <span>{facts.join(" · ")}</span>
+        </div>
+      )}
     </div>
   );
 };

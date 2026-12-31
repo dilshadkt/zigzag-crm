@@ -8,6 +8,7 @@ import { useDeleteExpense, useDeletePayment, useExpense, usePartyStatement, useR
 import { EXPENSE_STATUS, INVOICE_STATUS, downloadCsv, errorMessage, fmtDate, fmtMoney, kindNoun, methodLabel, toInputDate } from "../utils/format";
 import { PartyBalanceBanner, balanceKind } from "./PartyBalance";
 import { ConfirmModal, Drawer, EmptyState, ErrorState, Field, Spinner, StatusBadge, Table, btnGhost, btnPrimary, inputCls, selectCls } from "./ui";
+import { BillsChip } from "./Bills";
 import { PaymentDrawer, paymentPurpose } from "../pages/Payments";
 import { ExpenseDrawer } from "../pages/Expenses";
 
@@ -270,6 +271,7 @@ const PartyStatement = ({ party, partyValue, name = "party" }) => {
                     {d.status}
                   </div>
                   {d.detail && <p className="text-xs text-slate-400">{d.detail}</p>}
+                  <BillsChip files={l.payment?.attachments} />
                 </div>
               );
             } },

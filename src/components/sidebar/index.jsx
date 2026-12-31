@@ -15,6 +15,7 @@ import { useTicketCounts } from "../../features/tickets/hooks/useTickets";
 import SupportSection from "./SupportSection";
 import { useMyPolicies } from "../../features/hr/hooks/useHr";
 import { useKpiWaiting } from "../../features/kpi/api";
+import { useIncentivesWaiting } from "../../features/incentives/api";
 import { signOutOfApp } from "../../pwa/closeGuard";
 import SidebarMenu from "./SidebarMenu";
 import SidebarRail from "./SidebarRail";
@@ -62,6 +63,9 @@ const Sidebar = () => {
   const { data: kpi } = useKpiWaiting(!!user && user.role !== "client");
   const showKpi = Boolean(kpi?.enabled && (kpi.visible || kpi.access?.reviews || kpi.access?.adjust));
   const kpiCount = (kpi?.review?.length || 0) + (kpi?.calibrate?.length || 0) + (kpi?.approve?.length || 0) + (kpi?.adjustments || 0) + (kpi?.appeals || 0);
+  // Incentives: always for the admin, who starts them; then for whoever works on them or earns
+  const { data: incentives } = useIncentivesWaiting(!!user && user.role !== "client");
+  const showIncentives = Boolean(incentives?.access?.approve || (incentives?.enabled && (incentives.visible || incentives.access?.any)));
 
   // Check if user has admin dashboard access permission
   const isCompanyAdmin = user?.role === "company-admin";
@@ -231,6 +235,7 @@ const Sidebar = () => {
   // Filter sidebar items based on user's position allowed routes
   const filteredSidebar = sidebarMenuItems.filter((item) => {
     if (item.routeKey === "my-kpi") return showKpi;
+    if (item.routeKey === "incentives") return showIncentives;
 
     // Company admins have full access to all menu items
     if (isCompanyAdmin) {
@@ -283,6 +288,9 @@ const Sidebar = () => {
     }
     if (menuItem.routeKey === "my-kpi" && kpiCount > 0) {
       return kpiCount;
+    }
+    if (menuItem.routeKey === "incentives" && incentives?.todo?.length > 0) {
+      return incentives.todo.length;
     }
     if (menuItem.routeKey === "policies" && policyCount > 0) {
       return policyCount;

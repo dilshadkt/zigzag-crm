@@ -136,6 +136,15 @@ const PERMISSION_CATEGORIES = {
       { key: "approve", label: "Approve", description: "Approves setup, adjustments and monthly results, answers appeals, and changes KPI settings" },
     ],
   },
+  incentives: {
+    label: "Incentives",
+    icon: <FiCreditCard />,
+    permissions: [
+      { key: "configure", label: "Set up rules", description: "Can write commission rules and choose who made each sale. An admin approves the rules" },
+      { key: "reconcile", label: "Check payments (accountant)", description: "Marks payments as cleared, records refunds, sees the company's profit and sends the month for review" },
+      { key: "review", label: "Review the month (HR)", description: "Sees everyone's incentive, answers staff questions and sends the month to the admin. Does not see the profit" },
+    ],
+  },
   attendance: {
     label: "Attendance Management",
     icon: <FiClock />,
@@ -293,6 +302,7 @@ const MODULES = [
   { id: "task-requests", type: "system", label: "Task Requests", path: "/task-requests", icon: <FiCheckSquare />, desc: "Task Requests page: ask for a task for work nobody assigned yet. Always visible to staff. Requests are decided by roles with both Tasks › Create and Assign, the client's reporters and manager, and department heads.", permissionKey: null },
   { id: "daily-reports", type: "system", label: "Daily Reports", path: "/daily-reports", icon: <FiFileText />, desc: "Daily Reports page: each person's report after clocking out. Always visible to staff. Department heads answer the reports of their own department.", permissionKey: "dailyReports" },
   { id: "kpi", type: "system", label: "KPI", path: "/my-kpi", icon: <FiCheckSquare />, desc: "KPI page: a person's own monthly score, and the reviews of the people they review. Shown once KPI is set up. Department heads review their own department.", permissionKey: "kpi" },
+  { id: "incentives", type: "system", label: "Incentives", path: "/incentives", icon: <FiCreditCard />, desc: "Incentives page: a person's own commission, and the monthly statement for the accountant and HR. Shown once an admin starts it. The final approval is always an admin's.", permissionKey: "incentives" },
   { id: "my-expenses", type: "system", label: "My Expenses", path: "/my-expenses", icon: <FiCreditCard />, desc: "My Expenses page: ask for an expense (transport, shoot, food...) to be paid, and follow one's own requests. Always visible to staff. Requests are decided by roles with Accounts › Expenses › Edit.", permissionKey: null },
   { id: "support", type: "system", label: "Support", path: "/support", icon: <FiLifeBuoy />, desc: "Support page (the Support button in the sidebar). Always visible: everyone can report CRM bugs, request features, vote and reply. The option below makes this role part of the support team.", permissionKey: "support" },
   { id: "settings", type: "system", label: "Settings", path: "/settings", icon: <FiSettings />, desc: "Settings page. Always visible; the options below control which settings sections the person can open.", permissionKey: "settings" },
@@ -332,6 +342,7 @@ const RolePermissionEditor = ({ role, onUpdate, onClose, companyId }) => {
         attendance: {},
         dailyReports: {},
         kpi: {},
+        incentives: {},
         leads: {},
         tickets: {},
         support: {},

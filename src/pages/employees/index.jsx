@@ -204,6 +204,8 @@ const Employees = () => {
         <PageNavigator
           currentPage={currentPage}
           totalPages={pagination.totalPages}
+          totalItems={pagination.total}
+          itemsPerPage={pagination.limit}
           onPageChange={handlePageChange}
         />
       </div>
