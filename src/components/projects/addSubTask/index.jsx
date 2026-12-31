@@ -13,6 +13,10 @@ import CategoryPicker, {
 import { useAddSubTaskForm } from "../../../hooks/useAddSubTaskForm";
 import Modal from "../../shared/modal";
 import DateChangeReasonModal from "../dateChangeReasonModal";
+import { capacityWindow, useCapacity } from "../../../features/capacity/api";
+import { dayKey, effortFor, roomFor } from "../../../features/capacity/rules";
+import CapacityAdvice from "../../../features/capacity/CapacityAdvice";
+import RoomBadge from "../../../features/capacity/RoomBadge";
 import {
   useGetProjectSocialMedia,
   useGetTaskCategories,
@@ -337,6 +341,31 @@ const AddSubTask = ({
     handleSubmit();
   };
 
+  // Room each person has on the days this subtask would land; when editing,
+  // its own hours are left out
+  const assigneeOptions =
+    teams?.map((member) => ({
+      label: `${member?.firstName || member?.name} (${member.position})`,
+      value: member._id,
+    })) || [];
+  const work = {
+    startKey: dayKey(values.startDate),
+    dueKey: dayKey(values.dueDate),
+    ...effortFor(selectedCategory || parentCategory, initialValues?.estimateMinutes),
+  };
+  const capacityDays = capacityWindow(work.startKey, work.dueKey);
+  const { data: capacity } = useCapacity({
+    userIds: assigneeOptions.map((option) => option.value),
+    from: capacityDays?.from,
+    to: capacityDays?.to,
+    excludeSubTaskId: isEdit ? initialValues?._id : undefined,
+    enabled: Boolean(isOpen && !isAssignee && capacityDays),
+  });
+  const roomOf = (userId) => {
+    const person = capacity?.get(String(userId));
+    return person && work.dueKey ? roomFor(person, work) : null;
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -454,12 +483,8 @@ const AddSubTask = ({
                         touched={touched}
                         name="assignedTo"
                         value={values?.assignedTo || []}
-                        options={
-                          teams?.map((member) => ({
-                            label: `${member?.firstName || member?.name} (${member.position})`,
-                            value: member._id,
-                          })) || []
-                        }
+                        options={assigneeOptions}
+                        renderMeta={(option) => <RoomBadge room={roomOf(option.value)} />}
                         placeholder="Select assignees"
                         disabled={isLoading}
                       />
@@ -499,6 +524,24 @@ const AddSubTask = ({
                       maxDate={parentDueDate}
                     />
                   </div>
+
+                  {!isAssignee && (
+                    <CapacityAdvice
+                      capacity={capacity}
+                      chosen={values.assignedTo || []}
+                      candidates={assigneeOptions}
+                      work={work}
+                      minKey={work.startKey}
+                      maxKey={dayKey(parentDueDate)}
+                      onReassign={(fromId, toId) =>
+                        setFieldValue(
+                          "assignedTo",
+                          (values.assignedTo || []).map((id) => (String(id) === String(fromId) ? toId : id))
+                        )
+                      }
+                      onMoveDate={(date) => handleDueDateChange({ target: { name: "dueDate", value: date } })}
+                    />
+                  )}
 
                   {!isAssignee && (
                     <div>

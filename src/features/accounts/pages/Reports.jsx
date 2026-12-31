@@ -4,9 +4,11 @@ import { FiDownload } from "react-icons/fi";
 import CashBookReport from "../components/CashBookReport";
 import { TransferButtons } from "../components/CashTransfer";
 import SalaryWarning from "../components/SalaryWarning";
+import CostAllocation from "../components/CostAllocation";
+import { ClientProfit, DirectShared } from "../components/ClientProfit";
 import { DivisionFilter } from "../components/Division";
 import { useAccountsContext } from "../context";
-import { useExpenseReport, useGst, usePayrollReport, usePnl, useProfitability, useReceivables, useSalesReport } from "../hooks/useAccounts";
+import { useExpenseReport, useGst, usePayrollReport, usePnl, useReceivables, useSalesReport } from "../hooks/useAccounts";
 import { BANK_METHODS, downloadCsv, fmtDate, fmtMoney, monthLabel, rangePresets } from "../utils/format";
 import { Card, DateRangeFilter, ErrorState, PageHeader, SegmentedTabs, Spinner, StatCard, Table, btnGhost, inputCls } from "../components/ui";
 
@@ -319,44 +321,14 @@ const ExpenseReport = ({ range, division, symbol }) => {
   );
 };
 
-const Profitability = ({ range, division, symbol }) => {
-  const navigate = useNavigate();
-  const q = useProfitability({ ...range, division });
-  return (
-    <Wrap q={q}>
-      {(d) => (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <StatCard label="Revenue" value={fmtMoney(d.totals.revenue, symbol)} />
-            <StatCard label="Direct expenses" value={fmtMoney(d.totals.expenses, symbol)} />
-            <StatCard label="Team cost" value={fmtMoney(d.totals.laborCost, symbol)} sub={`${d.totals.laborHours} hrs logged`} />
-            <StatCard label="Profit on clients" value={fmtMoney(d.totals.profit, symbol)} tone={d.totals.profit >= 0 ? "good" : "bad"} />
-          </div>
-          <Card title="Which clients make money" subtitle="Revenue minus direct expenses minus the salary cost of time logged on their tasks" padded={false}
-            actions={<ExportButton onClick={() => downloadCsv("client-profitability.csv", [["Client", "Revenue", "Expenses", "Hours", "Team cost", "Profit", "Margin %"], ...d.clients.map((c) => [c.name, c.revenue, c.expenses, c.laborHours, c.laborCost, c.profit, c.margin])])} />}>
-            <Table rows={d.clients} rowKey={(r) => r.project || r.accountClient || "unlinked"} onRowClick={(r) => navigate(r.project ? `/accounts/clients/${r.project}` : "/accounts/invoices")} empty={<p className="p-8 text-center text-sm text-slate-400">No client activity in this period.</p>} columns={[
-              { key: "n", title: "Client", render: (r) => <span className="font-semibold text-slate-800">{r.name}{r.unlinked && <span className="ml-2 text-xs font-normal text-amber-600">open each invoice and pick its client</span>}</span> },
-              { key: "r", title: "Revenue", align: "right", render: (r) => fmtMoney(r.revenue, symbol) },
-              { key: "e", title: "Expenses", align: "right", render: (r) => fmtMoney(r.expenses, symbol) },
-              { key: "h", title: "Hours", align: "right", render: (r) => r.laborHours },
-              { key: "l", title: "Team cost", align: "right", render: (r) => fmtMoney(r.laborCost, symbol) },
-              { key: "p", title: "Profit", align: "right", render: (r) => <span className={`font-semibold ${r.profit < 0 ? "text-red-600" : "text-emerald-600"}`}>{fmtMoney(r.profit, symbol)}</span> },
-              { key: "m", title: "Margin", align: "right", render: (r) => (r.margin === null ? "—" : `${r.margin}%`) },
-            ]} />
-          </Card>
-          <p className="text-xs text-slate-500">Team cost uses each person's monthly cost to company divided by the costing hours per month in Settings. It only covers time logged with the task timer.</p>
-        </div>
-      )}
-    </Wrap>
-  );
-};
-
 const REPORTS = [
   { value: "pnl", label: "Profit & loss" },
   { value: "sales", label: "Sales" },
   { value: "cash", label: "Cash report" },
   { value: "bank", label: "Bank report" },
   { value: "profit", label: "Client profitability" },
+  { value: "costs", label: "Cost allocation" },
+  { value: "direct", label: "Direct vs shared" },
   { value: "receivables", label: "Receivables" },
   { value: "gst", label: "GST" },
   { value: "payroll", label: "Payroll" },
@@ -377,9 +349,9 @@ const Reports = () => {
       <PageHeader title="Reports" subtitle="Numbers for you, your CA and your tax filings." actions={(tab === "cash" || tab === "bank") && <TransferButtons division={division} />} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <SegmentedTabs tabs={tabs} value={tab} onChange={setTab} />
-        <DivisionFilter value={division} onChange={setDivision} />
+        {tab !== "costs" && <DivisionFilter value={division} onChange={setDivision} />}
       </div>
-      {tab !== "receivables" && (
+      {tab !== "receivables" && tab !== "costs" && (
         <div className="mb-4">
           <DateRangeFilter value={range} onChange={setRange} fyStartMonth={settings?.financialYearStartMonth}>
             {tab === "bank" && (
@@ -394,7 +366,9 @@ const Reports = () => {
       {tab === "pnl" && <Pnl range={range} division={division} symbol={symbol} />}
       {tab === "sales" && <SalesReport range={range} division={division} symbol={symbol} />}
       {(tab === "cash" || tab === "bank") && <CashBookReport key={tab} book={tab} range={range} division={division} method={tab === "bank" ? method : ""} />}
-      {tab === "profit" && <Profitability range={range} division={division} symbol={symbol} />}
+      {tab === "profit" && <ClientProfit range={range} division={division} symbol={symbol} />}
+      {tab === "costs" && <CostAllocation symbol={symbol} />}
+      {tab === "direct" && <DirectShared range={range} division={division} symbol={symbol} />}
       {tab === "receivables" && <Receivables division={division} symbol={symbol} />}
       {tab === "gst" && <Gst range={range} division={division} symbol={symbol} />}
       {tab === "payroll" && <PayrollReport range={range} division={division} symbol={symbol} />}

@@ -1,3 +1,4 @@
+import MeetingsInLeave from "./MeetingsInLeave";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
 import { RiCheckLine, RiErrorWarningLine, RiUserSharedLine, RiCalendarScheduleLine, RiArrowGoBackLine } from "react-icons/ri";
@@ -117,6 +118,7 @@ const LeaveCoverPanel = ({ vacationId, onlySubTaskIds = null, onApplied, showHis
 
   return (
     <div className="space-y-3" data-testid="leave-cover">
+      <MeetingsInLeave meetings={data?.meetings} />
       <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 px-3 py-2.5">
         <p className="text-xs font-semibold text-indigo-900">
           {withdrawn

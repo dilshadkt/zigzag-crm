@@ -8,6 +8,7 @@ import { useCreateRun, useRuns, useSalaries } from "../hooks/useAccounts";
 import { RUN_STATUS, currentMonthKey, errorMessage, fmtDate, fmtMoney, monthLabel } from "../utils/format";
 import SalaryDrawer from "../components/SalaryDrawer";
 import AdvancesPanel from "../components/AdvancesPanel";
+import SalaryAllocation from "../components/SalaryAllocation";
 import { EmptyState, ErrorState, Field, PageHeader, SegmentedTabs, Spinner, StatCard, StatusBadge, Table, btnGhost, btnPrimary, btnSmall, inputCls } from "../components/ui";
 
 const NewRunModal = ({ isOpen, onClose, existing }) => {
@@ -90,7 +91,7 @@ const Payroll = () => {
         <StatCard label="Latest net pay" value={latest ? fmtMoney(latest.totals.net, symbol) : "—"} sub={latest ? `${latest.totals.employees} employees` : undefined} />
       </div>
 
-      <div className="mb-4"><SegmentedTabs tabs={[{ value: "runs", label: "Payroll runs" }, { value: "salaries", label: "Salary structures" }, { value: "advances", label: "Advances" }]} value={tab} onChange={setTab} /></div>
+      <div className="mb-4"><SegmentedTabs tabs={[{ value: "runs", label: "Payroll runs" }, { value: "salaries", label: "Salary structures" }, { value: "allocation", label: "Salary allocation" }, { value: "advances", label: "Advances" }]} value={tab} onChange={setTab} /></div>
 
       {tab === "runs" && (
         <div className="bg-white border border-slate-100 rounded-2xl">
@@ -156,6 +157,8 @@ const Payroll = () => {
           )}
         </div>
       )}
+
+      {tab === "allocation" && <SalaryAllocation />}
 
       {tab === "advances" && <AdvancesPanel employees={all} />}
 

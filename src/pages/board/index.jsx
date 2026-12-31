@@ -3,6 +3,7 @@ import React from "react";
 // Components
 import AddTask from "../../components/projects/addTask";
 import BoardFilters from "./components/BoardFilters";
+import BoardCapacity from "../../features/capacity/BoardCapacity";
 import BoardStatusColumn from "./components/BoardStatusColumn";
 import { statusConfig } from "./components/StatusConfig";
 
@@ -40,6 +41,11 @@ const Board = () => {
     handleTaskDrop,
   } = useBoard();
 
+  // Admins: the filtered person, or the team. Everyone else: their own days.
+  const chosen = assignees?.find((person) => person._id === selectedAssignee);
+  const capacityPeople =
+    user?.role !== "company-admin" ? (user?._id ? [user] : []) : chosen ? [chosen] : assignees || [];
+
   return (
     <div className="col-span-4 overflow-hidden h-full flex flex-col">
       <BoardFilters
@@ -67,6 +73,11 @@ const Board = () => {
         Main tasks filed under this month and subtasks that start in it, by their status now. For work by the day it was
         finished, see the Calendar.
       </p>
+
+      <BoardCapacity
+        single={capacityPeople.length === 1}
+        people={capacityPeople}
+      />
 
       <div className="flex h-full  overflow-x-auto pb-2 scrollbar-thin 
       scrollbar-thumb-gray-300 scrollbar-track-gray-100 project-details-scroll">
