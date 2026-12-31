@@ -156,6 +156,7 @@ export const useBoard = () => {
     }, [queryClient, user?._id]);
 
     const handleRefresh = () => {
+        queryClient.invalidateQueries({ queryKey: ["capacity"] });
         queryClient.invalidateQueries({ queryKey: [BOARD_QUERY_KEY] });
         queryClient.invalidateQueries({ queryKey: [BOARD_META_KEY] });
     };

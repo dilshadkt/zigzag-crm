@@ -43,6 +43,11 @@ import {
   parseDayValue,
 } from "../../../utils/workingDayUtils";
 import { useCheckAvailability } from "../../../features/vacations/hooks/useVacations";
+import { capacityWindow, useCapacity } from "../../../features/capacity/api";
+import { dayKey as dayKeyOf, effortFor, roomFor, roomLabel } from "../../../features/capacity/rules";
+import CapacityAdvice from "../../../features/capacity/CapacityAdvice";
+import Reservations from "../../../features/capacity/Reservations";
+import RoomBadge from "../../../features/capacity/RoomBadge";
 import { useGetCampaignsByCompany } from "../../../api/campaigns";
 import {
   extraWorkTypeValueFromName,
@@ -81,6 +86,7 @@ const formatConflictRange = (start, end) => {
 const getConflictTypeMeta = (type) => {
   if (type === "sick_leave") return { label: "Sick leave", className: "bg-rose-50 text-rose-700 border-rose-100" };
   if (type === "vacation") return { label: "Annual leave", className: "bg-amber-50 text-amber-700 border-amber-100" };
+  if (type === "unpaid_leave") return { label: "Unpaid leave", className: "bg-slate-100 text-slate-700 border-slate-200" };
   if (type === "comp_off") return { label: "Comp-off", className: "bg-teal-50 text-teal-700 border-teal-100" };
   if (type === "subtask") return { label: "Subtask", className: "bg-indigo-50 text-indigo-700 border-indigo-100" };
   if (type === "task") return { label: "Task", className: "bg-blue-50 text-blue-700 border-blue-100" };
@@ -180,7 +186,10 @@ const daysApart = (fromKey, toKey) =>
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-const isLeaveItem = (item) => ["vacation", "sick_leave", "comp_off"].includes(item.type);
+const isLeaveItem = (item) => ["vacation", "sick_leave", "unpaid_leave", "comp_off"].includes(item.type);
+
+// A half day still leaves half a day to work in, so it does not rule the day out
+const isAwayAllDay = (items = []) => items.some((item) => !item.isHalfDay);
 
 // How full one day is for the person, from the server's time load (minutes).
 // Only days inside the assignment's dates are sent; others give null.
@@ -243,7 +252,7 @@ const ConflictCalendar = ({ conflict, weeklyOffs = [], holidays = [] }) => {
           (day) =>
             day.date !== windowEnd &&
             day.capacity > 0 &&
-            !(leaveByDay[day.date] || []).length &&
+            !isAwayAllDay(leaveByDay[day.date]) &&
             day.load + addedMinutes <= day.capacity
         )
         .map((day) => ({ key: day.date, load: day.load, offset: daysApart(windowEnd, day.date) }))
@@ -259,7 +268,7 @@ const ConflictCalendar = ({ conflict, weeklyOffs = [], holidays = [] }) => {
       if (date < earliest) continue;
       const key = toLocalKey(date);
       if (isWeeklyOff(date, weeklyOffs) || isHoliday(date, holidays)) continue;
-      if ((leaveByDay[key] || []).length > 0) continue;
+      if (isAwayAllDay(leaveByDay[key])) continue;
       const load = (tasksByDay[key] || []).length;
       if (load + 1 > limit) continue;
       out.push({ key, load, offset });
@@ -275,7 +284,7 @@ const ConflictCalendar = ({ conflict, weeklyOffs = [], holidays = [] }) => {
   const dueDayIsFine =
     windowEnd &&
     (timeBased ? dueInfo && dueInfo.capacity > 0 && dueInfo.load <= dueInfo.capacity : dueLoad + 1 <= limit) &&
-    !(leaveByDay[windowEnd] || []).length;
+    !isAwayAllDay(leaveByDay[windowEnd]);
   const dueLoadText = timeBased
     ? dueInfo
       ? `${formatHoursShort(dueInfo.load)} of ${formatHoursShort(dueInfo.capacity)}`
@@ -553,7 +562,7 @@ const ConflictCalendar = ({ conflict, weeklyOffs = [], holidays = [] }) => {
           ) : (
             <>
               <p className="mt-1 text-xs text-gray-500">
-                {formatConflictDate(windowEnd)} is {(leaveByDay[windowEnd] || []).length ? "a leave day" : timeBased ? `too full (${dueLoadText})` : `over the limit (${dueLoadText})`}. These days have room:
+                {formatConflictDate(windowEnd)} is {isAwayAllDay(leaveByDay[windowEnd]) ? "a leave day" : timeBased ? `too full (${dueLoadText})` : `over the limit (${dueLoadText})`}. These days have room:
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {suggestions.map((s) => (
@@ -573,6 +582,12 @@ const ConflictCalendar = ({ conflict, weeklyOffs = [], holidays = [] }) => {
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-gray-100 bg-white p-3">
+          {dayInfo.get(selectedDay)?.reservations?.length > 0 && (
+            <div className="mb-3">
+              <p className="mb-1.5 text-xs font-semibold text-gray-700">Shoots and meetings, {formatConflictDate(selectedDay)}</p>
+              <Reservations list={dayInfo.get(selectedDay).reservations} />
+            </div>
+          )}
           <p className="mb-2 text-xs font-semibold text-gray-700">
             Conflicting tasks ({tasks.length})
           </p>
@@ -669,7 +684,7 @@ const loadSummary = (conflict) => {
       ? `This assignment exceeds the daily task limit (${conflict.dailyTaskLimit}). Would have ${projected} task(s) on a single day (${conflict.maxTasksInOneDay} already assigned).`
       : `Workload is within the daily limit (${conflict.dailyTaskLimit}). Would have ${projected} task(s) on a single day (${conflict.maxTasksInOneDay} already assigned).`;
   }
-  const added = Number(conflict.addedMinutes) > 0 ? ` This subtask counts for ${formatDuration(conflict.addedMinutes)}.` : "";
+  const added = Number(conflict.addedMinutes) > 0 ? ` This ${conflict.label === "main" ? "task" : "subtask"} counts for ${formatDuration(conflict.addedMinutes)}.` : "";
   if (!conflict.peakDay) return `${firstName} has no working day in these dates.${added}`;
   const day = `${firstName}, ${formatConflictDate(conflict.peakDay)}: ${formatHoursShort(conflict.peakMinutes)} of ${formatHoursShort(conflict.dailyMinutes)}`;
   if (conflict.isOverloaded) return `${day}, more than their working hours.${added}`;
@@ -1094,6 +1109,14 @@ const AddTask = ({
           startDate: values.startDate,
           endDate: values.dueDate,
           label: "main",
+          // With subtasks the hours are on them
+          ...(hasSubtasks
+            ? {}
+            : {
+                countTime: true,
+                taskCategory: values.taskCategory?._id || values.taskCategory || undefined,
+                estimateMinutes: Number(values.timeEstimate) || undefined,
+              }),
         });
       });
     }
@@ -1142,6 +1165,7 @@ const AddTask = ({
     values.dueDate,
     values.taskFlow, // Also check when flow changes as it updates subtasks
     values.taskCategory, // a stage's time can be a share of the task category's time
+    values.timeEstimate,
     taskCategories,
   ]);
 
@@ -1981,7 +2005,61 @@ const AddTask = ({
     setPendingNewDueDate(null);
   };
 
+  // Room each possible assignee has on the days this work would land. Hours this
+  // form already gives a person count too; when editing, the task's own do not.
+  const assigneeOptions = getAssigneeOptions();
+  const capacityDays = capacityWindow(
+    [values.startDate, ...(values.subtasks || []).map((step) => step.startDate)].filter(Boolean).map(dayKeyOf).sort()[0],
+    [values.dueDate, ...(values.subtasks || []).map((step) => step.dueDate)].filter(Boolean).map(dayKeyOf).sort().pop()
+  );
+  const { data: capacity } = useCapacity({
+    userIds: assigneeOptions.map((option) => option.value),
+    from: capacityDays?.from,
+    to: capacityDays?.to,
+    excludeTaskId: isEdit ? initialValues?._id : undefined,
+    enabled: Boolean(isOpen && capacityDays),
+  });
+
   if (!isOpen) return null;
+
+  const categoryOf = (id) =>
+    (Array.isArray(taskCategories) ? taskCategories : []).find((category) => String(category._id) === String(id?._id || id || ""));
+  const stepEfforts = (values.subtasks || []).map((step) => {
+    const estimate = stageEstimate({
+      step,
+      taskCategoryId: values.taskCategory,
+      categories: taskCategories,
+      totalWeight: totalWeightOf(values.subtasks),
+    });
+    return {
+      userId: String(step.assignee?._id || step.assignee || ""),
+      startKey: dayKeyOf(step.startDate),
+      dueKey: dayKeyOf(step.dueDate),
+      ...effortFor(categoryOf(step.taskCategory) || categoryOf(values.taskCategory), estimate.minutes),
+    };
+  });
+  const workOfStep = (index) => ({
+    ...stepEfforts[index],
+    taken: (userId, day) =>
+      stepEfforts.reduce(
+        (sum, other, at) =>
+          at !== index && other.userId === userId && other.dueKey === day
+            ? sum + (other.minutes ?? capacity?.get(userId)?.fallbackMinutes ?? 0)
+            : sum,
+        0
+      ),
+  });
+  const mainWork = {
+    startKey: dayKeyOf(values.startDate),
+    dueKey: dayKeyOf(values.dueDate),
+    ...effortFor(categoryOf(values.taskCategory), values.timeEstimate),
+  };
+  // With subtasks the hours are on them, so the main people are only checked for being away
+  if (values.subtasks?.length) mainWork.minutes = 0;
+  const roomOf = (userId, work) => {
+    const person = capacity?.get(String(userId));
+    return person && work.dueKey ? roomFor(person, work) : null;
+  };
 
   const mainConflicts = availabilityConflicts.filter((c) => c.label === "main");
   const allConflicts = availabilityConflicts;
@@ -2398,7 +2476,8 @@ const AddTask = ({
                 touched={touched}
                 name={"assignedTo"}
                 value={values?.assignedTo || []}
-                options={getAssigneeOptions()}
+                options={assigneeOptions}
+                renderMeta={(option) => <RoomBadge room={roomOf(option.value, mainWork)} />}
                 placeholder={
                   (isOtherProjectSelected || isNoProjectSelected) &&
                     isLoadingEmployees
@@ -2423,6 +2502,22 @@ const AddTask = ({
                 disabled={false}
               />
               </div>
+              {!values.subtasks?.length && (
+                <CapacityAdvice
+                  capacity={capacity}
+                  chosen={values.assignedTo || []}
+                  candidates={assigneeOptions}
+                  work={mainWork}
+                  minKey={mainWork.startKey}
+                  onReassign={(fromId, toId) =>
+                    setFieldValue(
+                      "assignedTo",
+                      (values.assignedTo || []).map((id) => (String(id) === String(fromId) ? toId : id))
+                    )
+                  }
+                  onMoveDate={(date) => handleDueDateChange({ target: { name: "dueDate", value: date } })}
+                />
+              )}
 
               <div className="rounded-2xl border border-gray-100 bg-[#F8FAFC] p-4">
                 <div className="mb-3 flex items-center gap-2">
@@ -2654,7 +2749,6 @@ const AddTask = ({
                       </div>
                     )}
                     {values.subtasks?.map((step, index) => {
-                      const assigneeOptions = getAssigneeOptions();
                       const currentAssigneeId = typeof step.assignee === "object" ? step.assignee?._id : step.assignee;
                       const stepConflicts = availabilityConflicts.filter((c) => c.label === `subtask-${index}`);
                       const estimate = stageEstimate({
@@ -2755,25 +2849,29 @@ const AddTask = ({
                             >
                               <option value="">Assign to...</option>
                               {(() => {
+                                const labelOf = (opt) => {
+                                  const room = roomLabel(roomOf(opt.value, workOfStep(index)));
+                                  return room ? `${opt.label}: ${room}` : opt.label;
+                                };
                                 const candidates = new Set((step.candidateIds || []).map(String));
                                 const preferred = assigneeOptions.filter((opt) => candidates.has(String(opt.value)));
                                 if (preferred.length === 0) {
                                   return assigneeOptions.map((opt) => (
-                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                    <option key={opt.value} value={opt.value}>{labelOf(opt)}</option>
                                   ));
                                 }
                                 return (
                                   <>
                                     <optgroup label={step.role ? `${step.role} on this project` : "Suggested"}>
                                       {preferred.map((opt) => (
-                                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                        <option key={opt.value} value={opt.value}>{labelOf(opt)}</option>
                                       ))}
                                     </optgroup>
                                     <optgroup label="Everyone else">
                                       {assigneeOptions
                                         .filter((opt) => !candidates.has(String(opt.value)))
                                         .map((opt) => (
-                                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                          <option key={opt.value} value={opt.value}>{labelOf(opt)}</option>
                                         ))}
                                     </optgroup>
                                   </>
@@ -2910,6 +3008,21 @@ const AddTask = ({
                                   ? ` If you save anyway, the task work type (${parentCategory.name}, ${parentCategory.points} pts) is used as a fallback.`
                                   : " Completing it will not credit category points."}
                               </p>
+                            </div>
+                          )}
+
+                          {currentAssigneeId && (
+                            <div className="mt-3">
+                              <CapacityAdvice
+                                capacity={capacity}
+                                chosen={[currentAssigneeId]}
+                                candidates={assigneeOptions}
+                                work={workOfStep(index)}
+                                minKey={stepEfforts[index]?.startKey}
+                                maxKey={taskDueDay || null}
+                                onReassign={(_from, toId) => handleSubtaskChange(index, "assignee", toId)}
+                                onMoveDate={(date) => handleSubtaskDateChange(index, "dueDate", date)}
+                              />
                             </div>
                           )}
 

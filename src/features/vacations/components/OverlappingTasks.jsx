@@ -4,6 +4,7 @@ import { RiErrorWarningLine, RiNotification3Line, RiCheckLine, RiCheckboxCircleF
 import { RxCross2 } from "react-icons/rx";
 import { useGetOverlappingTasks, useNotifyReporter } from "../hooks/useVacations";
 import LeaveCoverPanel from "./LeaveCoverPanel";
+import MeetingsInLeave from "./MeetingsInLeave";
 
 // canPlanCover: admins and HR see "Plan cover" (suggested moves and people) first
 const OverlappingTasks = ({ vacationId, canPlanCover = false }) => {
@@ -65,12 +66,13 @@ const OverlappingTasks = ({ vacationId, canPlanCover = false }) => {
   }
 
   const tasks = data?.tasks || [];
+  const meetings = data?.meetings || [];
   // Cover already moved the work off this leave: keep a way back to it (Undo)
-  const coverOnly = tasks.length === 0 && canPlanCover && (data?.covers || 0) > 0;
+  const coverOnly = tasks.length === 0 && meetings.length === 0 && canPlanCover && (data?.covers || 0) > 0;
 
   // Nothing clashes: no chip. An open window stays open (e.g. right after an
   // undo) so the result can be read; it then shows the cover view only.
-  const nothingToShow = tasks.length === 0 && !coverOnly;
+  const nothingToShow = tasks.length === 0 && meetings.length === 0 && !coverOnly;
   if (nothingToShow && !isModalOpen) {
     return null; // No overlapping tasks
   }
@@ -111,10 +113,10 @@ const OverlappingTasks = ({ vacationId, canPlanCover = false }) => {
       >
         <div className="flex items-center gap-1.5 text-[10px] font-bold text-red-600 uppercase tracking-wider">
           <RiErrorWarningLine size={12} />
-          Overlapping Tasks
+          {tasks.length ? (meetings.length ? "Overlapping Work" : "Overlapping Tasks") : "Meetings In Leave"}
         </div>
         <div className="text-[10px] font-bold text-white bg-red-500 px-1.5 py-0.5 rounded shadow-sm">
-          {tasks.length}
+          {tasks.length + meetings.length}
         </div>
       </div>
       )}
@@ -137,7 +139,9 @@ const OverlappingTasks = ({ vacationId, canPlanCover = false }) => {
                 </h2>
                 <p className="text-[11px] text-slate-500 font-medium mt-0.5">
                   {coverView
-                    ? "No work is due on this leave any more. What was changed is below."
+                    ? meetings.length
+                      ? "No task is due on this leave, but a meeting falls in it."
+                      : "No work is due on this leave any more. What was changed is below."
                     : `The employee has ${tasks.length} tasks scheduled during this leave period.`}
                 </p>
               </div>
@@ -176,6 +180,11 @@ const OverlappingTasks = ({ vacationId, canPlanCover = false }) => {
               </div>
             ) : (
             <>
+            {meetings.length > 0 && (
+              <div className="mb-3">
+                <MeetingsInLeave meetings={meetings} />
+              </div>
+            )}
             {/* Select All Bar */}
             {unnotifiedTasks.length > 0 && (
               <div className="flex items-center gap-2 mb-3 px-1">

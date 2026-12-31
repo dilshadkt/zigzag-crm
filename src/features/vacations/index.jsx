@@ -1,3 +1,4 @@
+import { strongestPerDay } from "../../utils/leaveDays";
 import React, { useState } from "react";
 import PrimaryButton from "../../components/shared/buttons/primaryButton";
 import ButtonToggle from "../../components/shared/buttons/buttonToggle";
@@ -235,6 +236,8 @@ const Vacations = () => {
           date: format(curr, "yyyy-MM-dd"),
           type: vacation.type,
           status: vacation.status,
+          isHalfDay: Boolean(vacation.isHalfDay),
+          halfDayType: vacation.halfDayType || null,
           isOriginal: true,
         });
         curr.setDate(curr.getDate() + 1);
@@ -250,7 +253,7 @@ const Vacations = () => {
           isOnProbation: Boolean(user?.isOnProbation),
           joiningDate: user?.joiningDate || null,
         },
-        dates: myDates,
+        dates: strongestPerDay(myDates),
       }
     ];
   } else if (!canViewAll && user?._id) {

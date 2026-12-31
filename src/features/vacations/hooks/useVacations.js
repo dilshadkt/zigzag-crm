@@ -75,6 +75,8 @@ function refreshVacationQueries(queryClient) {
     "leaveCover",
     "departmentConflicts",
     "attention",
+    "dailyLoad",
+    "capacity",
   ].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
 }
 
@@ -124,13 +126,7 @@ export const useCreateVacationRequest = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createVacationRequestApi,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["vacations"] });
-      queryClient.invalidateQueries({ queryKey: ["myVacations"] });
-      queryClient.invalidateQueries({ queryKey: ["vacationsCalendar"] });
-      queryClient.invalidateQueries({ queryKey: ["companyVacations"] });
-      queryClient.invalidateQueries({ queryKey: ["employeeVacations"] });
-    },
+    onSuccess: () => refreshVacationQueries(queryClient),
   });
 };
 
@@ -166,7 +162,10 @@ export const useApplyLeaveCover = () => {
         success: true,
         cover: data.cover,
         history: data.history,
+        meetings: queryClient.getQueryData(["leaveCover", vacationId])?.meetings,
       });
+      queryClient.invalidateQueries({ queryKey: ["capacity"] });
+      queryClient.invalidateQueries({ queryKey: ["dailyLoad"] });
       queryClient.invalidateQueries({ queryKey: ["overlappingTasks", vacationId] });
       queryClient.invalidateQueries({ queryKey: ["departmentConflicts"] });
       queryClient.invalidateQueries({ queryKey: ["calendarData"] });
@@ -187,7 +186,13 @@ export const useUndoLeaveCover = () => {
   return useMutation({
     mutationFn: undoLeaveCoverApi,
     onSuccess: (data, { vacationId }) => {
-      queryClient.setQueryData(["leaveCover", vacationId], { success: true, cover: data.cover, history: data.history });
+      queryClient.setQueryData(["leaveCover", vacationId], {
+        success: true,
+        cover: data.cover,
+        history: data.history,
+        meetings: queryClient.getQueryData(["leaveCover", vacationId])?.meetings,
+      });
+      queryClient.invalidateQueries({ queryKey: ["capacity"] });
       queryClient.invalidateQueries({ queryKey: ["overlappingTasks", vacationId] });
       queryClient.invalidateQueries({ queryKey: ["departmentConflicts"] });
       queryClient.invalidateQueries({ queryKey: ["calendarData"] });

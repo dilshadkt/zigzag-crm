@@ -11,6 +11,8 @@ const MultiSelect = ({
   touched,
   disabled = false,
   required = false,
+  // Optional: something small to show at the end of an option, e.g. a badge
+  renderMeta,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -190,10 +192,11 @@ const MultiSelect = ({
                       isSelected ? "bg-blue-50 text-blue-700" : "text-gray-700"
                     }`}
                   >
-                    <span>{option.label}</span>
+                    <span className="flex-1">{option.label}</span>
+                    {renderMeta?.(option)}
                     {isSelected && (
                       <svg
-                        className="w-4 h-4 text-blue-600"
+                        className="w-4 h-4 ml-2 flex-shrink-0 text-blue-600"
                         fill="currentColor"
                         viewBox="0 0 20 20"
                       >
