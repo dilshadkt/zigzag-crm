@@ -43,7 +43,7 @@ const SECTIONS = [
     key: "my-space",
     title: "My Space",
     icon: FiUser,
-    items: ["daily-reports", "my-kpi", "my-expenses", "my-payslips", "policies", "my-journey"],
+    items: ["daily-reports", "my-kpi", "incentives", "my-expenses", "my-payslips", "policies", "my-journey"],
   },
 ];
 

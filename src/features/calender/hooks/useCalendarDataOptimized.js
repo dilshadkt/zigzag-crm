@@ -12,6 +12,7 @@ const emptyDay = () => ({
   tasks: [],
   subtasks: [],
   birthdays: [],
+  pastRounds: [],
 });
 
 export const useCalendarDataOptimized = (
@@ -48,6 +49,11 @@ export const useCalendarDataOptimized = (
       }
     });
 
+    // Work sent back for re-work, on the days it was planned before
+    (payload.reworkRounds || []).forEach((round) => {
+      if (round?.dueDate) ensure(dateKey(round.dueDate)).pastRounds.push(round);
+    });
+
     (payload.birthdays || []).forEach((birthday) => {
       const dob = birthday.dob ? new Date(birthday.dob) : null;
       if (!dob || Number.isNaN(dob.getTime())) return;
@@ -71,23 +77,25 @@ export const useCalendarDataOptimized = (
       );
     }
 
+    const matchesFilters = (task) => {
+      if (
+        assignerFilter?.length &&
+        !(task.assignedTo || []).some((assignee) => assignerFilter.includes(assignee._id))
+      ) {
+        return false;
+      }
+      if (projectFilter?.length) {
+        const projectId = task.project?._id || task.project?.id;
+        return Boolean(projectId && projectFilter.includes(projectId));
+      }
+      return true;
+    };
+
     let allTasks = [...bucket.tasks, ...bucket.subtasks];
     if (publishPendingOnly) {
       allTasks = allTasks.filter((task) => task.isPublishPending === true);
     }
-    if (assignerFilter?.length) {
-      allTasks = allTasks.filter((task) =>
-        (task.assignedTo || []).some((assignee) =>
-          assignerFilter.includes(assignee._id)
-        )
-      );
-    }
-    if (projectFilter?.length) {
-      allTasks = allTasks.filter((task) => {
-        const projectId = task.project?._id || task.project?.id;
-        return projectId && projectFilter.includes(projectId);
-      });
-    }
+    allTasks = allTasks.filter(matchesFilters);
 
     const tasks =
       eventFilters.tasks || publishPendingOnly
@@ -100,7 +108,11 @@ export const useCalendarDataOptimized = (
     const birthdays =
       !publishPendingOnly && eventFilters.birthdays ? [...bucket.birthdays] : [];
 
-    return { projects, tasks, subtasks, birthdays };
+    // Shown only: never part of the day's task or subtask counts
+    const pastRounds =
+      !publishPendingOnly && eventFilters.subtasks ? bucket.pastRounds.filter(matchesFilters) : [];
+
+    return { projects, tasks, subtasks, birthdays, pastRounds };
   };
 
   return {

@@ -1,12 +1,18 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { FiPaperclip } from "react-icons/fi";
 import { uploadSingleFile } from "../../../api/service";
 import { btnSmall } from "./ui";
 
 /** Button that uploads bills (photos or PDFs) and hands them over as { url, name, mimeType }. */
-export const BillsUpload = ({ onAdd, onBusy, disabled, label = "Attach bill" }) => {
+export const BillsUpload = ({ onAdd, onBusy, disabled, label = "Attach bill", className = btnSmall }) => {
   const [uploading, setUploading] = useState(false);
+  // A form closed mid-upload must not pass its file on to the next one opened
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const attach = async (files) => {
     if (!files.length) return;
@@ -22,11 +28,11 @@ export const BillsUpload = ({ onAdd, onBusy, disabled, label = "Attach bill" }) 
     }
     setUploading(false);
     onBusy?.(false);
-    if (added.length) onAdd(added);
+    if (added.length && mounted.current) onAdd(added);
   };
 
   return (
-    <label className={`${btnSmall} cursor-pointer ${disabled || uploading ? "opacity-50" : ""}`}>
+    <label className={`${className} cursor-pointer ${disabled || uploading ? "opacity-50" : ""}`}>
       <FiPaperclip /> {uploading ? "Uploading…" : label}
       <input
         type="file"

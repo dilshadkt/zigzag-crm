@@ -28,6 +28,7 @@ const MyExpenses = lazy(() => import("../features/accounts/MyExpenses"));
 const TaskRequests = lazy(() => import("../features/taskRequests"));
 const DailyReports = lazy(() => import("../features/dailyReports"));
 const MyKpi = lazy(() => import("../features/kpi"));
+const Incentives = lazy(() => import("../features/incentives"));
 const KpiSetup = lazy(() => import("../features/kpi/setup"));
 const MyPayslips = lazy(() => import("../features/accounts/MyPayslips"));
 const SharedDocument = lazy(() => import("../features/accounts/SharedDocument"));
@@ -379,6 +380,8 @@ const AppRoutes = () => {
           <Route path="daily-reports" element={<DailyReports />} />
           {/* Own KPI score; heads and management review here */}
           <Route path="my-kpi" element={<MyKpi />} />
+          {/* Own commission; the accountant, HR and admin work on the month here */}
+          <Route path="incentives" element={<Incentives />} />
           <Route path="my-payslips" element={<RouteAccess><MyPayslips /></RouteAccess>} />
           <Route path="employees" element={<RouteAccess><Employees /></RouteAccess>} />
           <Route

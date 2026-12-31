@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { FiCheck, FiCopy, FiDownload, FiEdit2, FiPaperclip, FiPlus, FiSearch, FiTrash2, FiX } from "react-icons/fi";
-import { uploadSingleFile } from "../../../api/service";
+import { FiCheck, FiCopy, FiDownload, FiEdit2, FiPlus, FiSearch, FiTrash2, FiX } from "react-icons/fi";
 import { useAccountsContext } from "../context";
 import {
   useAccountClients,
@@ -28,7 +27,7 @@ import {
 import ExpenseRequests from "../components/ExpenseRequests";
 import VendorDrawer from "../components/VendorDrawer";
 import ItemPicker from "../components/ItemPicker";
-import { BillTiles, BillsChip } from "../components/Bills";
+import { BillsBar, BillsChip } from "../components/Bills";
 import ClientDrawer from "../components/ClientDrawer";
 import { useMarkUnpaid } from "../components/MarkUnpaid";
 import { useMarkPaid } from "../components/MarkPaid";
@@ -493,20 +492,6 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
     });
   const removePayment = (i) => set({ payments: form.payments.filter((_, j) => j !== i) });
 
-  const attach = async (file) => {
-    if (!file) return;
-    setUploading(true);
-    const data = new FormData();
-    data.append("file", file);
-    const res = await uploadSingleFile(data);
-    setUploading(false);
-    if (!res.success || !res.fileUrl) {
-      toast.error("Could not upload the file");
-      return;
-    }
-    set({ attachments: [...form.attachments, { url: res.fileUrl, name: res.originalName || file.name, mimeType: res.mimeType || file.type }] });
-  };
-
   const submit = async (e) => {
     e.preventDefault();
     if (!form.category || !form.description.trim() || form.unitPrice === "" || !(Number(form.unitPrice) >= 0)) {
@@ -613,18 +598,6 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
       <input type="date" className={inputCls} value={form.paidOn} onChange={(e) => set({ paidOn: e.target.value })} />
     </Field>
   );
-  // First thing on a saved record, so its bill is seen on opening; near the end of a new one
-  const billsField = (
-    <Field label="Receipts & bills" group>
-      <div className="space-y-2">
-        <BillTiles files={form.attachments} onRemove={(i) => set({ attachments: form.attachments.filter((_, j) => j !== i) })} />
-        <label className={`${btnSmall} cursor-pointer`}>
-          <FiPaperclip /> {uploading ? "Uploading…" : "Attach file"}
-          <input type="file" className="hidden" accept="image/*,.pdf" disabled={uploading} onChange={(e) => { attach(e.target.files?.[0]); e.target.value = ""; }} />
-        </label>
-      </div>
-    </Field>
-  );
   return (
     <>
     <Drawer
@@ -632,6 +605,14 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
       onClose={onClose}
       title={expense ? `Edit ${noun}` : copyOf ? `Duplicate ${noun}` : isAsset ? "Add asset" : `Add ${noun}`}
       subtitle={copyOf ? "Check the details and save. The original stays as it is." : isAsset ? "Its cost reaches profit month by month, as depreciation." : undefined}
+      pinned={
+        <BillsBar
+          files={form.attachments}
+          onBusy={setUploading}
+          onAdd={(files) => setForm((f) => ({ ...f, attachments: [...f.attachments, ...files] }))}
+          onRemove={(i) => setForm((f) => ({ ...f, attachments: f.attachments.filter((_, j) => j !== i) }))}
+        />
+      }
       footer={
         <>
           <button className={btnGhost} onClick={onClose}>Cancel</button>
@@ -640,7 +621,6 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
       }
     >
       <form onSubmit={submit} className="space-y-3">
-        {expense && billsField}
         {expense && !expense.asset?.alreadyOwned && (
           <ExpensePaymentPanel expense={expense} onLink={() => setLinking(true)} onRecord={setRecording} />
         )}
@@ -902,7 +882,6 @@ export const ExpenseDrawer = ({ isOpen, onClose, expense, kind = "expense", staf
         )}
 
         {!expense && paidOnField}
-        {!expense && billsField}
         <Field label="Notes"><textarea className={inputCls} rows={2} value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
       </form>
     </Drawer>

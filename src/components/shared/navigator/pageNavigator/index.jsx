@@ -1,10 +1,15 @@
 import React from "react";
 import { IoArrowUpOutline } from "react-icons/io5";
 
-const PageNavigator = ({ currentPage, totalPages, onPageChange }) => {
-  const itemsPerPage = 10;
-  const startItem = (currentPage - 1) * itemsPerPage + 1;
-  const endItem = Math.min(currentPage * itemsPerPage, totalPages * itemsPerPage);
+const PageNavigator = ({
+  currentPage,
+  totalPages,
+  totalItems,
+  itemsPerPage = 10,
+  onPageChange,
+}) => {
+  const startItem = totalItems ? (currentPage - 1) * itemsPerPage + 1 : 0;
+  const endItem = Math.min(currentPage * itemsPerPage, totalItems);
 
   const handlePrevPage = () => {
     if (currentPage > 1) {
@@ -20,7 +25,7 @@ const PageNavigator = ({ currentPage, totalPages, onPageChange }) => {
 
   return (
     <div className="h-11 flexCenter gap-x-3 bg-white px-4 rounded-[14px]">
-      <span>{startItem}-{endItem} of {totalPages * itemsPerPage}</span>
+      <span>{startItem}-{endItem} of {totalItems}</span>
       <div className="flexStart gap-x-1">
         <button 
           onClick={handlePrevPage}
@@ -31,8 +36,8 @@ const PageNavigator = ({ currentPage, totalPages, onPageChange }) => {
         </button>
         <button 
           onClick={handleNextPage}
-          disabled={currentPage === totalPages}
-          className={`cursor-pointer hover:scale-70 transition-all duration-100 ${currentPage === totalPages ? 'opacity-50 cursor-not-allowed' : ''}`}
+          disabled={currentPage >= totalPages}
+          className={`cursor-pointer hover:scale-70 transition-all duration-100 ${currentPage >= totalPages ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
           <IoArrowUpOutline className="text-xl text-[#3F8CFF] rotate-90 w-5" />
         </button>

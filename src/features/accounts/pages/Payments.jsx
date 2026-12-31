@@ -7,9 +7,12 @@ import { useCreatePayment, useDeletePayment, useInvoices, useOpenExpenses, usePa
 import { splitParty, usePartyOptions } from "../hooks/useParties";
 import { canAnyExpense } from "../permissions";
 import SearchableSelect from "../components/SearchableSelect";
+import { BillsBar, BillsChip } from "../components/Bills";
 import { DepartmentField, DivisionBadge, DivisionFilter } from "../components/Division";
 import { PAYMENT_METHODS, RETURN_KINDS, downloadCsv, errorMessage, fmtDate, fmtMoney, kindNoun, methodLabel, rangePresets, returnKindLabel, toInputDate, departmentPayload, departmentText, divisionOf, splitOf } from "../utils/format";
 import { ConfirmModal, DateRangeFilter, Drawer, EmptyState, ErrorState, Field, PageHeader, Pagination, Spinner, StatCard, Table, btnGhost, btnPrimary, inputCls, selectCls } from "../components/ui";
+
+const MAX_BILLS = 10; // the API takes no more
 
 const blank = (direction = "in") => ({
   direction,
@@ -24,6 +27,7 @@ const blank = (direction = "in") => ({
   method: "bank_transfer",
   reference: "",
   notes: "",
+  attachments: [],
   returnKind: "profit_share",
 });
 
@@ -140,6 +144,7 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
   const fixedParty = Boolean(staff || investor || payment);
   const partyOptions = usePartyOptions(isOpen && !fixedParty, { investors: true });
   const [form, setForm] = useState(blank());
+  const [uploading, setUploading] = useState(false);
   const editing = Boolean(payment);
   // A payment recorded on an invoice is changed through the invoice
   const onInvoiceOnly = payment?.source === "invoice";
@@ -159,6 +164,7 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
         method: payment.method || "bank_transfer",
         reference: payment.reference || "",
         notes: payment.notes || "",
+        attachments: payment.attachments || [],
         returnKind: payment.returnKind || "profit_share",
       });
     } else if (forExpense) {
@@ -309,7 +315,7 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
 
   const submit = async (e) => {
     e?.preventDefault();
-    if (busy) return;
+    if (busy || uploading) return;
     if (!form.party) return toast.error("Choose the party");
     if (!(Number(form.amount) > 0)) return toast.error("Enter an amount greater than zero");
     const returnKind = isInvestor && !isIn ? form.returnKind : undefined;
@@ -337,7 +343,7 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
     }
     try {
       if (editing) {
-        const fields = { amount: Number(form.amount), date: form.date, method: form.method, reference: form.reference, notes: form.notes };
+        const fields = { amount: Number(form.amount), date: form.date, method: form.method, reference: form.reference, notes: form.notes, attachments: form.attachments };
         if (onInvoiceOnly) {
           await updateOnInvoice.mutateAsync({ id: payment.invoice._id, paymentId: payment._id, data: fields });
         } else {
@@ -393,10 +399,19 @@ export const PaymentDrawer = ({ isOpen, onClose, direction, staff, investor, pay
       onClose={onClose}
       title={title}
       width="max-w-md"
+      pinned={
+        <BillsBar
+          files={form.attachments}
+          onBusy={setUploading}
+          max={MAX_BILLS}
+          onAdd={(files) => setForm((f) => ({ ...f, attachments: [...f.attachments, ...files].slice(0, MAX_BILLS) }))}
+          onRemove={(i) => setForm((f) => ({ ...f, attachments: f.attachments.filter((_, j) => j !== i) }))}
+        />
+      }
       footer={
         <>
           <button className={btnGhost} onClick={onClose}>Cancel</button>
-          <button className={btnPrimary} onClick={submit} disabled={busy}>{busy ? "Saving…" : saveLabel}</button>
+          <button className={btnPrimary} onClick={submit} disabled={busy || uploading}>{busy ? "Saving…" : saveLabel}</button>
         </>
       }
     >
@@ -699,6 +714,7 @@ const Payments = () => {
                       {r.direction === "out" && !r.expense && ["vendor", "staff"].includes(partyOf(r).type) ? " · not linked to a bill" : ""}
                       {r.notes ? ` · ${r.notes}` : ""}
                     </p>
+                    <BillsChip files={r.attachments} />
                   </div>
                 ) },
                 { key: "amount", title: "Amount", align: "right", render: (r) => (

@@ -6,6 +6,7 @@ import { useDeletePayment, useInvestor } from "../hooks/useAccounts";
 import { DivisionBadge } from "../components/Division";
 import InvestorDrawer from "../components/InvestorDrawer";
 import { PaymentDrawer } from "./Payments";
+import { BillsChip } from "../components/Bills";
 import { downloadCsv, fmtDate, fmtMoney, methodLabel, returnKindLabel, toInputDate } from "../utils/format";
 import { ConfirmModal, EmptyState, ErrorState, PageHeader, Spinner, StatCard, Table, btnGhost, btnPrimary } from "../components/ui";
 
@@ -73,7 +74,7 @@ const InvestorDetail = ({ investorId }) => {
             ) },
             { key: "division", title: "Department", render: (p) => <DivisionBadge value={p.division} split={p.split} /> },
             { key: "method", title: "Method", render: (p) => <span className="inline-block whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">{methodLabel(p.method)}</span> },
-            { key: "details", title: "Details", render: (p) => <span className="text-xs text-slate-500">{[p.reference, p.receiptNumber, p.notes].filter(Boolean).join(" · ")}</span> },
+            { key: "details", title: "Details", render: (p) => <div className="text-xs text-slate-500">{[p.reference, p.receiptNumber, p.notes].filter(Boolean).join(" · ")}<BillsChip files={p.attachments} /></div> },
             { key: "amount", title: "Amount", align: "right", render: (p) => (
               <span className={`font-semibold whitespace-nowrap ${p.direction === "in" ? "text-emerald-600" : "text-amber-600"}`}>{p.direction === "in" ? "+" : "−"}{fmtMoney(p.amount, symbol)}</span>
             ) },

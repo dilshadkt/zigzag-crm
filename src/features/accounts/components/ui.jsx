@@ -151,7 +151,7 @@ export const Pagination = ({ page, pages, total, onPage }) => {
   );
 };
 
-export const Drawer = ({ isOpen, onClose, title, subtitle, children, footer, width = "max-w-xl" }) => {
+export const Drawer = ({ isOpen, onClose, title, subtitle, children, footer, pinned, width = "max-w-xl" }) => {
   useEffect(() => {
     if (!isOpen) return undefined;
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -177,7 +177,9 @@ export const Drawer = ({ isOpen, onClose, title, subtitle, children, footer, wid
             <FiX />
           </button>
         </header>
-        <div className="flex-1 overflow-y-auto p-5">{children}</div>
+        {/* Stays on screen while the rest scrolls */}
+        {pinned && <div className="shrink-0 px-5 py-3 border-b border-slate-100 bg-slate-50">{pinned}</div>}
+        <div className="flex-1 min-h-0 overflow-y-auto p-5">{children}</div>
         {footer && <footer className="px-5 py-3 border-t border-slate-100 flex items-center justify-end gap-2">{footer}</footer>}
       </aside>
     </div>

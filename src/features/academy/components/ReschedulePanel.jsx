@@ -127,7 +127,10 @@ const ReschedulePanel = ({ batch, closedDays, extraFor, onExtraDone }) => {
               <p className="text-sm font-semibold text-slate-700">
                 {fmtDay(a.day)} · {a.reason}
               </p>
-              <p className="text-xs text-slate-400 mb-1.5">{a.title}</p>
+              <p className="text-xs text-slate-400 mb-1.5">
+                {a.title}
+                {a.alsoFor?.length ? ` · also changes for ${a.alsoFor.join(", ")}` : ""}
+              </p>
               <select
                 className={selectCls}
                 value={a.substitute || ""}
@@ -172,6 +175,7 @@ const ReschedulePanel = ({ batch, closedDays, extraFor, onExtraDone }) => {
                     </p>
                     <p className="text-xs text-slate-400">
                       {m.title} · {m.faculty} · {m.reason}
+                      {m.alsoFor?.length ? ` · also moves for ${m.alsoFor.join(", ")}` : ""}
                     </p>
                   </li>
                 ))}

@@ -25,7 +25,8 @@ const timeOf = (value) =>
 
 /**
  * Work really done on a day, e.g. "3 done": next to the planned hours, never
- * mixed with them. "1 update" is a day with only approvals or work sent back.
+ * mixed with them. "1 submitted" is work handed in that day and sent back since;
+ * "1 update" is a day with only approvals or work sent back.
  */
 export const ActualWorkBadge = ({ day, onClick }) => {
   if (!day?.items.length) return null;
@@ -47,8 +48,10 @@ export const ActualWorkBadge = ({ day, onClick }) => {
       }`}
     >
       {finished > 0 && <FiCheckCircle />}
-      {finished || day.items.length}
-      <span className="hidden md:inline">{finished ? "done" : day.items.length === 1 ? "update" : "updates"}</span>
+      {finished || submitted || day.items.length}
+      <span className="hidden md:inline">
+        {finished ? "done" : submitted ? "submitted" : day.items.length === 1 ? "update" : "updates"}
+      </span>
       {finished > 0 && sentBack > 0 && (
         <span className="ml-0.5 inline-flex items-center">
           <FiCornerUpLeft />
@@ -100,7 +103,7 @@ export const ActualWorkList = ({ day }) => {
       <ul className="flex flex-col gap-y-1">
         {day.items.map((item) => (
           <li
-            key={item.subTaskId}
+            key={`${item.subTaskId}-${item.assignedTo.map((p) => p._id).join("-")}`}
             data-testid="actual-row"
             className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs"
           >

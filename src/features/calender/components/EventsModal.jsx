@@ -42,9 +42,9 @@ const EventsModal = ({
 }) => {
   if (!isOpen || !selectedDayData) return null;
 
-  const { projects, tasks, subtasks, birthdays, formattedDate } = selectedDayData;
+  const { projects, tasks, subtasks, birthdays, pastRounds = [], formattedDate } = selectedDayData;
   const totalEvents =
-    projects.length + tasks.length + subtasks.length + birthdays.length;
+    projects.length + tasks.length + subtasks.length + birthdays.length + pastRounds.length;
   // Upcoming work pulled onto today is due on another day
   const due = (items) => items.filter((item) => !item.isCarriedTask);
 
@@ -147,6 +147,29 @@ const EventsModal = ({
                     key={`modal-subtask-${idx}`}
                     type="subtask"
                     data={subtask}
+                    isEmployee={isEmployee}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Work planned here before it was sent back; the same subtask, due on another day now */}
+          {pastRounds.length > 0 && (
+            <div className="mb-4" data-testid="past-rounds">
+              <h4 className="text-sm font-medium text-gray-700">
+                Planned here, later sent back for re-work ({pastRounds.length})
+              </h4>
+              <p className="mb-2 text-[11px] text-gray-500">
+                The same subtasks, now on their re-work date. Not counted again.
+              </p>
+              <div className="flex flex-col gap-y-1">
+                {pastRounds.map((round) => (
+                  <CalendarEventItem
+                    showExtraDetails={true}
+                    key={`modal-round-${round._id}-${round.round}`}
+                    type="pastRound"
+                    data={round}
                     isEmployee={isEmployee}
                   />
                 ))}
